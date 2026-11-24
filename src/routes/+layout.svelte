@@ -2,6 +2,8 @@
 	import type { Path } from '$app/types';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { ModeWatcher } from 'mode-watcher';
+	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
@@ -12,7 +14,11 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<title>TimeTrack</title>
 </svelte:head>
+
+<ModeWatcher />
+<Toaster richColors position="bottom-right" />
 
 {@render children()}
 
