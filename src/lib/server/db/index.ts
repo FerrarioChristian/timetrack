@@ -1,19 +1,36 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import postgres, { type Sql } from 'postgres';
 import * as schema from './schema';
 
-const connectionString = process.env.DATABASE_URL;
+export type Database = PostgresJsDatabase<typeof schema>;
 
-if (!connectionString) {
-	throw new Error('DATABASE_URL environment variable is not set');
+let _client: Sql | null = null;
+let _db: Database | null = null;
+
+function initDb(): { client: Sql; db: Database } {
+	if (!_db || !_client) {
+		const connectionString = process.env.DATABASE_URL;
+		if (!connectionString) {
+			throw new Error('DATABASE_URL environment variable is not set');
+		}
+		_client = postgres(connectionString, {
+			max: 10,
+			idle_timeout: 20,
+			connect_timeout: 10
+		});
+		_db = drizzle(_client, { schema });
+	}
+	return { client: _client, db: _db };
 }
 
-export const pgClient = postgres(connectionString, {
-	max: 10,
-	idle_timeout: 20,
-	connect_timeout: 10
+export function getPgClient(): Sql {
+	return initDb().client;
+}
+
+export const db: Database = new Proxy({} as Database, {
+	get(_target, prop, receiver) {
+		const instance = initDb().db;
+		const value = Reflect.get(instance, prop, receiver);
+		return typeof value === 'function' ? value.bind(instance) : value;
+	}
 });
-
-export const db = drizzle(pgClient, { schema });
-
-export type Database = typeof db;

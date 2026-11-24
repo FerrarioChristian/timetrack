@@ -7,7 +7,7 @@
 	import {
 		buildConsistencyHeatmap,
 		type HeatmapCompletionInput
-	} from '#lib/server/domain/heatmap.js';
+	} from '#lib/domain/heatmap.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {

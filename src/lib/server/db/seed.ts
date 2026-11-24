@@ -1,4 +1,4 @@
-import { pgClient } from './index.js';
+import { getPgClient } from './index.js';
 import { ensureDemoUserSeeded, DEMO_USERNAME, DEMO_PASSWORD } from '../services/demo-seeder.service.js';
 
 try {
@@ -6,5 +6,5 @@ try {
 	const user = await ensureDemoUserSeeded();
 	console.log(`Demo workspace ready for user "${user.username}" (credentials: ${DEMO_USERNAME} / ${DEMO_PASSWORD}).`);
 } finally {
-	await pgClient.end();
+	await getPgClient().end();
 }
