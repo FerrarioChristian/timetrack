@@ -1,0 +1,79 @@
+import { describe, expect, test } from 'bun:test';
+import {
+	projectRoutinesForRange,
+	type ProjectableRoutine
+} from '../../src/lib/server/domain/projection.js';
+
+describe('Calendar routine projection', () => {
+	const today = '2026-11-25'; // Wednesday
+
+	const routines: ProjectableRoutine[] = [
+		{
+			id: 'r-interval',
+			name: 'Water Plants',
+			sessionGroup: 'Home',
+			estimatedMinutes: 5,
+			recurrenceType: 'DAYS_INTERVAL',
+			frequencyDays: 3,
+			targetDaysOfWeek: null,
+			lastCompletedDate: '2026-11-21' // Overdue (due Nov 24)
+		},
+		{
+			id: 'r-weekly',
+			name: 'Weekly Retro',
+			sessionGroup: 'Growth',
+			estimatedMinutes: 15,
+			recurrenceType: 'WEEKLY_DAYS',
+			frequencyDays: null,
+			targetDaysOfWeek: [5], // Friday
+			lastCompletedDate: '2026-11-20'
+		},
+		{
+			id: 'r-done',
+			name: 'Morning Mobility',
+			sessionGroup: 'Health',
+			estimatedMinutes: 10,
+			recurrenceType: 'DAYS_INTERVAL',
+			frequencyDays: 2,
+			targetDaysOfWeek: null,
+			lastCompletedDate: today
+		}
+	];
+
+	test('combines historical completions, today due/overdue, and future projections accurately', () => {
+		const projected = projectRoutinesForRange({
+			routines,
+			completions: [
+				{ routineId: 'r-done', completedDate: today, actualDurationSeconds: 580, onTime: true },
+				{
+					routineId: 'r-weekly',
+					completedDate: '2026-11-20',
+					actualDurationSeconds: 900,
+					onTime: true
+				}
+			],
+			rangeStart: '2026-11-16',
+			rangeEnd: '2026-12-06',
+			todayStr: today
+		});
+
+		// Past completion present
+		expect(projected['2026-11-20']).toHaveLength(1);
+		expect(projected['2026-11-20'][0].status).toBe('COMPLETED');
+
+		// Today has COMPLETED r-done and OVERDUE r-interval (r-done not duplicated!)
+		const todayEvents = projected[today] ?? [];
+		expect(todayEvents.find((e) => e.routineId === 'r-done')?.status).toBe('COMPLETED');
+		expect(todayEvents.find((e) => e.routineId === 'r-interval')?.status).toBe('OVERDUE');
+		expect(todayEvents.filter((e) => e.routineId === 'r-done')).toHaveLength(1);
+
+		// Overdue DAYS_INTERVAL projects from today + interval (25 + 3 = 28, then Dec 1, Dec 4)
+		expect(projected['2026-11-28']?.some((e) => e.routineId === 'r-interval')).toBe(true);
+		expect(projected['2026-12-01']?.some((e) => e.routineId === 'r-interval')).toBe(true);
+		expect(projected['2026-12-04']?.some((e) => e.routineId === 'r-interval')).toBe(true);
+
+		// WEEKLY_DAYS projects future Fridays (Nov 27, Dec 4)
+		expect(projected['2026-11-27']?.some((e) => e.routineId === 'r-weekly')).toBe(true);
+		expect(projected['2026-12-04']?.some((e) => e.routineId === 'r-weekly')).toBe(true);
+	});
+});
