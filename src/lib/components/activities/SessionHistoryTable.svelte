@@ -1,0 +1,112 @@
+<script lang="ts">
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { formatClock, formatDuration } from '#lib/utils/duration.js';
+	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	interface Props {
+		sessions: ActivitySessionRow[];
+		nowMs: number;
+		onEdit: (session: ActivitySessionRow) => void;
+		onDelete: (session: ActivitySessionRow) => void;
+	}
+
+	let { sessions, nowMs, onEdit, onDelete }: Props = $props();
+	let visibleCount = $state(15);
+
+	let visibleSessions = $derived(sessions.slice(0, visibleCount));
+
+	function formatDateTime(iso: string): string {
+		return new Intl.DateTimeFormat('en-GB', {
+			day: '2-digit',
+			month: 'short',
+			hour: '2-digit',
+			minute: '2-digit',
+			hour12: false
+		}).format(new Date(iso));
+	}
+</script>
+
+{#if sessions.length === 0}
+	<div class="py-12 text-center text-sm text-muted-foreground">
+		{m.activity_details_no_sessions()}
+	</div>
+{:else}
+	<Table.Root>
+		<Table.Header>
+			<Table.Row>
+				<Table.Head>{m.activity_details_start_time()}</Table.Head>
+				<Table.Head>{m.activity_details_end_time()}</Table.Head>
+				<Table.Head>{m.activity_details_duration()}</Table.Head>
+				<Table.Head class="hidden md:table-cell">{m.common_notes()}</Table.Head>
+				<Table.Head class="w-24 text-right">{m.common_actions()}</Table.Head>
+			</Table.Row>
+		</Table.Header>
+		<Table.Body>
+			{#each visibleSessions as session (session.id)}
+				{@const isLive = session.endAt === null}
+				{@const liveSec = isLive
+					? Math.max(0, Math.floor((nowMs - new Date(session.startAt).getTime()) / 1000))
+					: session.durationSeconds}
+				<Table.Row>
+					<Table.Cell class="font-mono text-xs tabular-nums">
+						{formatDateTime(session.startAt)}
+					</Table.Cell>
+					<Table.Cell class="font-mono text-xs tabular-nums">
+						{#if session.endAt}
+							{formatDateTime(session.endAt)}
+						{:else}
+							<Badge
+								variant="outline"
+								class="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+							>
+								{m.activity_details_running()}
+							</Badge>
+						{/if}
+					</Table.Cell>
+					<Table.Cell class="font-mono text-xs font-medium tabular-nums">
+						{isLive ? formatClock(liveSec) : formatDuration(session.durationSeconds)}
+					</Table.Cell>
+					<Table.Cell class="hidden max-w-64 truncate text-xs text-muted-foreground md:table-cell">
+						{session.notes ?? '—'}
+					</Table.Cell>
+					<Table.Cell class="text-right">
+						{#if !isLive}
+							<div class="flex items-center justify-end gap-1">
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									onclick={() => onEdit(session)}
+									aria-label={m.common_edit()}
+								>
+									<Pencil class="size-3.5" />
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="text-muted-foreground hover:text-destructive"
+									onclick={() => onDelete(session)}
+									aria-label={m.common_delete()}
+								>
+									<Trash2 class="size-3.5" />
+								</Button>
+							</div>
+						{/if}
+					</Table.Cell>
+				</Table.Row>
+			{/each}
+		</Table.Body>
+	</Table.Root>
+
+	{#if sessions.length > visibleCount}
+		<div class="flex justify-center border-t border-border/60 py-3">
+			<Button variant="ghost" size="sm" onclick={() => (visibleCount += 20)}>
+				Load more ({sessions.length - visibleCount} remaining)
+			</Button>
+		</div>
+	{/if}
+{/if}

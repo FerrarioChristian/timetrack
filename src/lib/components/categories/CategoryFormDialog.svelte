@@ -1,0 +1,103 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { toast } from 'svelte-sonner';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { CATEGORY_COLORS, CATEGORY_COLOR_MAP, type CategoryColor } from '#lib/utils/colors.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	interface Props {
+		open: boolean;
+		editing?: { id: string; name: string; color: string } | null;
+		onClose: () => void;
+	}
+
+	let { open = $bindable(), editing = null, onClose }: Props = $props();
+	let name = $state('');
+	let selectedColor = $state<CategoryColor>('blue');
+	let submitting = $state(false);
+
+	$effect(() => {
+		if (open) {
+			name = editing?.name ?? '';
+			selectedColor = (
+				editing?.color && editing.color in CATEGORY_COLOR_MAP ? editing.color : 'blue'
+			) as CategoryColor;
+		}
+	});
+</script>
+
+<Dialog.Root bind:open>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>
+				{editing ? m.categories_edit() : m.categories_new()}
+			</Dialog.Title>
+		</Dialog.Header>
+
+		<form
+			method="POST"
+			action={editing ? '?/update' : '?/create'}
+			use:enhance={() => {
+				submitting = true;
+				return async ({ result, update }) => {
+					submitting = false;
+					if (result.type === 'success') {
+						toast.success(editing ? 'Category updated' : 'Category created');
+						onClose();
+					} else if (result.type === 'failure') {
+						toast.error(String(result.data?.error ?? 'Could not save category'));
+					}
+					await update();
+				};
+			}}
+			class="space-y-4 pt-2"
+		>
+			{#if editing}
+				<input type="hidden" name="id" value={editing.id} />
+			{/if}
+			<input type="hidden" name="color" value={selectedColor} />
+
+			<div class="space-y-1.5">
+				<Label for="cat-name">{m.common_name()}</Label>
+				<Input
+					id="cat-name"
+					name="name"
+					required
+					maxlength={60}
+					bind:value={name}
+					placeholder="Software Engineering"
+				/>
+			</div>
+
+			<div class="space-y-2">
+				<Label>{m.categories_color()}</Label>
+				<div class="grid grid-cols-4 gap-2">
+					{#each CATEGORY_COLORS as colorKey (colorKey)}
+						{@const token = CATEGORY_COLOR_MAP[colorKey]}
+						<button
+							type="button"
+							onclick={() => (selectedColor = colorKey)}
+							class="flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors {selectedColor ===
+							colorKey
+								? 'border-foreground bg-muted/70'
+								: 'border-border hover:bg-muted/40'}"
+						>
+							<span class="size-2.5 shrink-0 rounded-full {token.dotClass}"></span>
+							<span class="truncate">{token.label}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<Dialog.Footer class="pt-2">
+				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
+				<Button type="submit" disabled={submitting}>
+					{editing ? m.common_save() : m.common_create()}
+				</Button>
+			</Dialog.Footer>
+		</form>
+	</Dialog.Content>
+</Dialog.Root>
