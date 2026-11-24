@@ -1,0 +1,141 @@
+import { fail } from '@sveltejs/kit';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import type { Actions, PageServerLoad } from './$types';
+import { db } from '#lib/server/db/index.js';
+import { activities } from '#lib/server/db/schema.js';
+import { dailyPlanItemSchema } from '#lib/schemas/calendar.js';
+import {
+	createPlanItem,
+	deletePlanItem,
+	getCalendarRangeView,
+	togglePlanItem,
+	updatePlanItem
+} from '#lib/server/services/calendar.service.js';
+import { completeRoutine } from '#lib/server/services/routine.service.js';
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	const user = locals.user!;
+	const viewParam = url.searchParams.get('view');
+	const view: 'month' | 'week' = viewParam === 'week' ? 'week' : 'month';
+	const dateParam = url.searchParams.get('date');
+
+	const [calendar, userActivities] = await Promise.all([
+		getCalendarRangeView({
+			userId: user.id,
+			timeZone: user.timezone,
+			view,
+			anchorDate: dateParam
+		}),
+		db
+			.select({ id: activities.id, name: activities.name })
+			.from(activities)
+			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
+			.orderBy(asc(activities.name))
+	]);
+
+	return {
+		calendar,
+		activities: userActivities
+	};
+};
+
+export const actions: Actions = {
+	createPlanItem: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const parsed = dailyPlanItemSchema.safeParse({
+			date: fd.get('date'),
+			title: fd.get('title'),
+			itemType: fd.get('itemType'),
+			plannedHours: fd.get('plannedHours') || null,
+			plannedMinutes: fd.get('plannedMinutes') || null,
+			activityId: fd.get('activityId') || null,
+			startTime: fd.get('startTime') || null,
+			notes: fd.get('notes') || null
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
+		}
+
+		const plannedMinutes =
+			parsed.data.itemType === 'WORK_TARGET'
+				? parsed.data.plannedMinutes && parsed.data.plannedMinutes > 0
+					? parsed.data.plannedMinutes
+					: Math.round((parsed.data.plannedHours ?? 1) * 60)
+				: null;
+
+		await createPlanItem(locals.user!.id, {
+			date: parsed.data.date,
+			title: parsed.data.title,
+			itemType: parsed.data.itemType,
+			plannedMinutes,
+			activityId: parsed.data.activityId,
+			startTime: parsed.data.startTime || null,
+			notes: parsed.data.notes
+		});
+		return { ok: true };
+	},
+
+	updatePlanItem: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const parsed = dailyPlanItemSchema.safeParse({
+			date: fd.get('date'),
+			title: fd.get('title'),
+			itemType: fd.get('itemType'),
+			plannedHours: fd.get('plannedHours') || null,
+			plannedMinutes: fd.get('plannedMinutes') || null,
+			activityId: fd.get('activityId') || null,
+			startTime: fd.get('startTime') || null,
+			notes: fd.get('notes') || null
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
+		}
+
+		const plannedMinutes =
+			parsed.data.itemType === 'WORK_TARGET'
+				? parsed.data.plannedMinutes && parsed.data.plannedMinutes > 0
+					? parsed.data.plannedMinutes
+					: Math.round((parsed.data.plannedHours ?? 1) * 60)
+				: null;
+
+		const res = await updatePlanItem(locals.user!.id, id, {
+			date: parsed.data.date,
+			title: parsed.data.title,
+			itemType: parsed.data.itemType,
+			plannedMinutes,
+			activityId: parsed.data.activityId,
+			startTime: parsed.data.startTime || null,
+			notes: parsed.data.notes
+		});
+		if (!res.ok) return fail(404, { error: 'Plan item not found' });
+		return { ok: true };
+	},
+
+	togglePlanItem: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const res = await togglePlanItem(locals.user!.id, id);
+		if (!res.ok) return fail(404, { error: 'Plan item not found' });
+		return { ok: true, completed: res.completed };
+	},
+
+	deletePlanItem: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const res = await deletePlanItem(locals.user!.id, id);
+		if (!res.ok) return fail(404, { error: 'Plan item not found' });
+		return { ok: true };
+	},
+
+	completeRoutine: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const routineId = String(fd.get('routineId') ?? '');
+		const res = await completeRoutine(locals.user!.id, locals.user!.timezone, {
+			routineId,
+			notes: 'Completed from Calendar'
+		});
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	}
+};
