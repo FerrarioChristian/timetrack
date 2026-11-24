@@ -1,0 +1,493 @@
+<script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import Play from '@lucide/svelte/icons/play';
+	import Pause from '@lucide/svelte/icons/pause';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Check from '@lucide/svelte/icons/check';
+	import SkipForward from '@lucide/svelte/icons/skip-forward';
+	import Plus from '@lucide/svelte/icons/plus';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Zap from '@lucide/svelte/icons/zap';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import { toast } from 'svelte-sonner';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import {
+		formatDeltaSeconds,
+		formatDuration,
+		formatMinSec
+	} from '#lib/utils/duration.js';
+	import type {
+		RoutineSessionSummary,
+		RoutineView
+	} from '#lib/server/services/routine.service.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	interface Props {
+		open: boolean;
+		session: RoutineSessionSummary | null;
+		onClose: () => void;
+	}
+
+	type RunnerPhase = 'setup' | 'running' | 'summary';
+	type RunnerMode = 'calibration' | 'flow';
+
+	interface RecordedStep {
+		routineId: string;
+		name: string;
+		estimatedMinutes: number;
+		actualDurationSeconds: number;
+		skipped: boolean;
+	}
+
+	let { open = $bindable(), session, onClose }: Props = $props();
+
+	let phase = $state<RunnerPhase>('setup');
+	let mode = $state<RunnerMode>('calibration');
+	let queue = $state<RoutineView[]>([]);
+	let currentIndex = $state(0);
+	let elapsedSeconds = $state(0);
+	let bonusFlowSeconds = $state(0);
+	let paused = $state(false);
+	let checkedMap = $state<Record<string, boolean>>({});
+	let results = $state<RecordedStep[]>([]);
+	let saving = $state(false);
+	let updatedEstimateIds = $state<Record<string, number>>({});
+
+	let currentTask = $derived(queue[currentIndex] ?? null);
+	let currentTargetSeconds = $derived(
+		currentTask ? currentTask.estimatedMinutes * 60 + bonusFlowSeconds : 0
+	);
+	let flowRemainingSeconds = $derived(Math.max(0, currentTargetSeconds - elapsedSeconds));
+	let progressPercent = $derived(
+		queue.length > 0 ? Math.round((currentIndex / queue.length) * 100) : 0
+	);
+
+	let completedResults = $derived(results.filter((r) => !r.skipped));
+	let totalEstimatedSeconds = $derived(
+		completedResults.reduce((acc, r) => acc + r.estimatedMinutes * 60, 0)
+	);
+	let totalActualSeconds = $derived(
+		completedResults.reduce((acc, r) => acc + r.actualDurationSeconds, 0)
+	);
+	let totalDeltaSeconds = $derived(totalActualSeconds - totalEstimatedSeconds);
+
+	$effect(() => {
+		if (open && session) {
+			phase = 'setup';
+			mode = 'calibration';
+			queue = [...session.dueRoutines];
+			currentIndex = 0;
+			elapsedSeconds = 0;
+			bonusFlowSeconds = 0;
+			paused = false;
+			checkedMap = {};
+			results = [];
+			updatedEstimateIds = {};
+		}
+	});
+
+	$effect(() => {
+		if (!open || phase !== 'running' || paused || !currentTask) return;
+		const id = setInterval(() => {
+			elapsedSeconds += 1;
+			if (mode === 'flow' && elapsedSeconds >= currentTargetSeconds) {
+				advanceTask(false);
+			}
+		}, 1000);
+		return () => clearInterval(id);
+	});
+
+	function beginSession() {
+		if (queue.length === 0) return;
+		phase = 'running';
+		currentIndex = 0;
+		elapsedSeconds = 0;
+		bonusFlowSeconds = 0;
+		paused = false;
+		checkedMap = {};
+	}
+
+	function advanceTask(skipped: boolean) {
+		if (!currentTask) return;
+		const actualSec = skipped
+			? 0
+			: elapsedSeconds > 0
+				? elapsedSeconds
+				: currentTask.estimatedMinutes * 60;
+
+		results = [
+			...results,
+			{
+				routineId: currentTask.id,
+				name: currentTask.name,
+				estimatedMinutes: currentTask.estimatedMinutes,
+				actualDurationSeconds: actualSec,
+				skipped
+			}
+		];
+
+		if (currentIndex + 1 < queue.length) {
+			currentIndex += 1;
+			elapsedSeconds = 0;
+			bonusFlowSeconds = 0;
+			paused = false;
+			checkedMap = {};
+		} else {
+			phase = 'summary';
+			paused = true;
+		}
+	}
+
+	async function applyCalibratedEstimate(step: RecordedStep) {
+		const suggestedMin = Math.max(1, Math.round(step.actualDurationSeconds / 60));
+		const res = await fetch(`/api/routines/${step.routineId}/estimate`, {
+			method: 'PATCH',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ estimatedMinutes: suggestedMin })
+		});
+		if (res.ok) {
+			updatedEstimateIds = { ...updatedEstimateIds, [step.routineId]: suggestedMin };
+			toast.success(`Updated estimate for "${step.name}" to ${suggestedMin}m`);
+		} else {
+			toast.error('Could not update estimate');
+		}
+	}
+
+	async function saveAll() {
+		if (completedResults.length === 0 || saving) {
+			onClose();
+			return;
+		}
+		saving = true;
+		try {
+			const res = await fetch('/api/routines/complete-session', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					items: completedResults.map((r) => ({
+						routineId: r.routineId,
+						actualDurationSeconds: r.actualDurationSeconds,
+						notes:
+							mode === 'calibration'
+								? 'Completed via Session Runner (Calibration)'
+								: 'Completed via Session Runner (Flow)'
+					}))
+				})
+			});
+			if (res.ok) {
+				toast.success(`Saved ${completedResults.length} routine completions!`);
+				onClose();
+				await invalidateAll();
+			} else {
+				toast.error('Failed to save session');
+			}
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<Dialog.Root
+	bind:open
+	onOpenChange={(nextOpen) => {
+		if (!nextOpen && phase === 'running') {
+			paused = true;
+		}
+	}}
+>
+	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+		{#if session}
+			{#if phase === 'setup'}
+				<Dialog.Header>
+					<div class="flex items-center gap-2">
+						<Badge variant="secondary">{session.sessionGroup}</Badge>
+						<span class="font-mono text-xs text-muted-foreground">
+							{queue.length} tasks · ~{session.totalEstimatedMinutesDue}m
+						</span>
+					</div>
+					<Dialog.Title class="pt-1">{m.runner_title()}</Dialog.Title>
+					<Dialog.Description>
+						Choose how you want to advance through the {queue.length} due routines in this session.
+					</Dialog.Description>
+				</Dialog.Header>
+
+				<div class="grid gap-3 py-3 sm:grid-cols-2">
+					<button
+						type="button"
+						onclick={() => (mode = 'calibration')}
+						class="flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors {mode ===
+						'calibration'
+							? 'border-foreground bg-muted/60'
+							: 'border-border hover:bg-muted/30'}"
+					>
+						<div class="flex items-center gap-2">
+							<SlidersHorizontal class="size-4 text-emerald-500" />
+							<span class="text-sm font-semibold">{m.runner_mode_calibration()}</span>
+						</div>
+						<p class="text-xs text-muted-foreground">{m.runner_mode_calibration_desc()}</p>
+					</button>
+
+					<button
+						type="button"
+						onclick={() => (mode = 'flow')}
+						class="flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors {mode ===
+						'flow'
+							? 'border-foreground bg-muted/60'
+							: 'border-border hover:bg-muted/30'}"
+					>
+						<div class="flex items-center gap-2">
+							<Zap class="size-4 text-amber-500" />
+							<span class="text-sm font-semibold">{m.runner_mode_flow()}</span>
+						</div>
+						<p class="text-xs text-muted-foreground">{m.runner_mode_flow_desc()}</p>
+					</button>
+				</div>
+
+				<div class="rounded-lg border border-border/70 p-3">
+					<p class="mb-2 text-xs font-medium text-muted-foreground">Session Queue</p>
+					<ol class="space-y-1.5 text-sm">
+						{#each queue as r, idx (r.id)}
+							<li class="flex items-center justify-between gap-2">
+								<span class="truncate">
+									<span class="mr-1.5 font-mono text-xs text-muted-foreground">{idx + 1}.</span>
+									{r.name}
+								</span>
+								<span class="font-mono text-xs text-muted-foreground">~{r.estimatedMinutes}m</span>
+							</li>
+						{/each}
+					</ol>
+				</div>
+
+				<Dialog.Footer class="pt-2">
+					<Button variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
+					<Button class="bg-emerald-600 text-white hover:bg-emerald-700" onclick={beginSession}>
+						<Play class="size-4 fill-current" />
+						{m.routines_start_session()}
+					</Button>
+				</Dialog.Footer>
+			{:else if phase === 'running' && currentTask}
+				<Dialog.Header>
+					<div class="flex items-center justify-between gap-2">
+						<div class="flex items-center gap-2">
+							<Badge variant="secondary">{session.sessionGroup}</Badge>
+							<Badge variant="outline" class="text-[11px]">
+								{mode === 'calibration' ? 'Calibration' : 'Flow Auto'}
+							</Badge>
+						</div>
+						<span class="font-mono text-xs text-muted-foreground tabular-nums">
+							{m.runner_task_progress({
+								current: String(currentIndex + 1),
+								total: String(queue.length)
+							})}
+						</span>
+					</div>
+					<div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+						<div
+							class="h-full rounded-full bg-emerald-500 transition-all duration-300"
+							style="width: {progressPercent}%"
+						></div>
+					</div>
+					<Dialog.Title class="pt-3 text-xl">{currentTask.name}</Dialog.Title>
+					{#if currentTask.description}
+						<Dialog.Description>{currentTask.description}</Dialog.Description>
+					{/if}
+				</Dialog.Header>
+
+				<div class="space-y-5 py-3">
+					<div class="flex flex-col items-center gap-3 rounded-lg border border-border/70 bg-muted/25 py-6">
+						<span class="font-mono text-4xl font-semibold tracking-tight tabular-nums">
+							{formatMinSec(mode === 'flow' ? flowRemainingSeconds : elapsedSeconds)}
+						</span>
+						<span class="text-xs text-muted-foreground">
+							Estimated: {currentTask.estimatedMinutes}m
+							{#if mode === 'calibration' && elapsedSeconds > currentTask.estimatedMinutes * 60}
+								<span class="ml-1.5 font-medium text-amber-600 dark:text-amber-400">
+									({formatDeltaSeconds(elapsedSeconds - currentTask.estimatedMinutes * 60)})
+								</span>
+							{/if}
+						</span>
+
+						<div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+							<Button size="sm" variant="outline" onclick={() => (paused = !paused)}>
+								{#if paused}
+									<Play class="size-3.5" />
+									{m.pomodoro_resume()}
+								{:else}
+									<Pause class="size-3.5" />
+									{m.pomodoro_pause()}
+								{/if}
+							</Button>
+							{#if mode === 'flow'}
+								<Button
+									size="sm"
+									variant="outline"
+									onclick={() => (bonusFlowSeconds += 60)}
+								>
+									<Plus class="size-3.5" />
+									{m.runner_extend_minute()}
+								</Button>
+							{/if}
+							<Button
+								size="icon-sm"
+								variant="outline"
+								onclick={() => {
+									elapsedSeconds = 0;
+									bonusFlowSeconds = 0;
+								}}
+								aria-label={m.pomodoro_reset()}
+							>
+								<RotateCcw class="size-3.5" />
+							</Button>
+						</div>
+					</div>
+
+					{#if currentTask.checklistItems.length > 0}
+						<div class="space-y-2 rounded-lg border border-border/70 p-3">
+							<p class="text-xs font-medium text-muted-foreground">{m.routines_checklist()}</p>
+							<div class="space-y-2">
+								{#each currentTask.checklistItems as item (item.id)}
+									<label class="flex cursor-pointer items-center gap-2.5 text-sm">
+										<Checkbox
+											checked={Boolean(checkedMap[item.id])}
+											onCheckedChange={(val) => {
+												checkedMap = { ...checkedMap, [item.id]: Boolean(val) };
+											}}
+										/>
+										<span class={checkedMap[item.id] ? 'line-through text-muted-foreground' : ''}>
+											{item.label}
+										</span>
+									</label>
+								{/each}
+							</div>
+						</div>
+					{/if}
+				</div>
+
+				<Dialog.Footer class="flex-wrap justify-between gap-2 sm:justify-between">
+					<Button variant="ghost" size="sm" onclick={() => advanceTask(true)}>
+						<SkipForward class="size-3.5" />
+						{m.runner_skip()}
+					</Button>
+
+					<Button
+						class="bg-emerald-600 text-white hover:bg-emerald-700"
+						onclick={() => advanceTask(false)}
+					>
+						<Check class="size-4" />
+						{currentIndex + 1 < queue.length ? m.runner_done_next() : m.runner_done_finish()}
+					</Button>
+				</Dialog.Footer>
+			{:else if phase === 'summary'}
+				<Dialog.Header>
+					<Dialog.Title class="flex items-center gap-2">
+						<Sparkles class="size-4 text-emerald-500" />
+						{m.runner_summary_title()}
+					</Dialog.Title>
+					<Dialog.Description>{m.runner_summary_subtitle()}</Dialog.Description>
+				</Dialog.Header>
+
+				<div class="space-y-4 py-2">
+					<div class="grid grid-cols-3 gap-3 rounded-lg border border-border/70 bg-muted/25 p-3 text-center">
+						<div>
+							<p class="text-[11px] text-muted-foreground">{m.runner_col_estimated()}</p>
+							<p class="font-mono text-base font-semibold tabular-nums">
+								{formatDuration(totalEstimatedSeconds, { showSeconds: true })}
+							</p>
+						</div>
+						<div>
+							<p class="text-[11px] text-muted-foreground">{m.runner_col_actual()}</p>
+							<p class="font-mono text-base font-semibold tabular-nums">
+								{formatDuration(totalActualSeconds, { showSeconds: true })}
+							</p>
+						</div>
+						<div>
+							<p class="text-[11px] text-muted-foreground">{m.runner_col_delta()}</p>
+							<p
+								class="font-mono text-base font-semibold tabular-nums {totalDeltaSeconds <= 0
+									? 'text-emerald-600 dark:text-emerald-400'
+									: 'text-amber-600 dark:text-amber-400'}"
+							>
+								{formatDeltaSeconds(totalDeltaSeconds)}
+							</p>
+						</div>
+					</div>
+
+					<div class="overflow-hidden rounded-lg border border-border/70">
+						<Table.Root>
+							<Table.Header>
+								<Table.Row>
+									<Table.Head>{m.runner_col_routine()}</Table.Head>
+									<Table.Head class="text-right">{m.runner_col_estimated()}</Table.Head>
+									<Table.Head class="text-right">{m.runner_col_actual()}</Table.Head>
+									<Table.Head class="text-right">{m.runner_col_delta()}</Table.Head>
+									<Table.Head class="text-right">Calibrate</Table.Head>
+								</Table.Row>
+							</Table.Header>
+							<Table.Body>
+								{#each results as step (step.routineId)}
+									{@const estSec = step.estimatedMinutes * 60}
+									{@const delta = step.actualDurationSeconds - estSec}
+									{@const suggestedMin = Math.max(1, Math.round(step.actualDurationSeconds / 60))}
+									<Table.Row class={step.skipped ? 'opacity-50' : ''}>
+										<Table.Cell class="font-medium text-xs">{step.name}</Table.Cell>
+										<Table.Cell class="text-right font-mono text-xs tabular-nums">
+											{step.estimatedMinutes}m
+										</Table.Cell>
+										<Table.Cell class="text-right font-mono text-xs tabular-nums">
+											{step.skipped ? 'Skipped' : formatMinSec(step.actualDurationSeconds)}
+										</Table.Cell>
+										<Table.Cell
+											class="text-right font-mono text-xs font-medium tabular-nums {step.skipped
+												? 'text-muted-foreground'
+												: delta <= 0
+													? 'text-emerald-600 dark:text-emerald-400'
+													: 'text-amber-600 dark:text-amber-400'}"
+										>
+											{step.skipped ? '—' : formatDeltaSeconds(delta)}
+										</Table.Cell>
+										<Table.Cell class="text-right">
+											{#if !step.skipped && suggestedMin !== step.estimatedMinutes}
+												{#if updatedEstimateIds[step.routineId]}
+													<span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+														{updatedEstimateIds[step.routineId]}m ✓
+													</span>
+												{:else}
+													<Button
+														size="xs"
+														variant="outline"
+														class="h-6 px-2 text-[11px]"
+														onclick={() => applyCalibratedEstimate(step)}
+													>
+														Set {suggestedMin}m
+													</Button>
+												{/if}
+											{:else}
+												<span class="text-[11px] text-muted-foreground">—</span>
+											{/if}
+										</Table.Cell>
+									</Table.Row>
+								{/each}
+							</Table.Body>
+						</Table.Root>
+					</div>
+				</div>
+
+				<Dialog.Footer>
+					<Button variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
+					<Button
+						disabled={saving}
+						class="bg-emerald-600 text-white hover:bg-emerald-700"
+						onclick={saveAll}
+					>
+						<Check class="size-4" />
+						{m.runner_save_session()}
+					</Button>
+				</Dialog.Footer>
+			{/if}
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>

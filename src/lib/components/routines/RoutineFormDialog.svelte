@@ -1,0 +1,348 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import { toast } from 'svelte-sonner';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import type { RoutineView } from '#lib/server/services/routine.service.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	interface Props {
+		open: boolean;
+		existingGroups: string[];
+		activities: Array<{ id: string; name: string }>;
+		editing?: RoutineView | null;
+		onClose: () => void;
+	}
+
+	const WEEKDAYS = [
+		{ id: 1, label: 'Mon' },
+		{ id: 2, label: 'Tue' },
+		{ id: 3, label: 'Wed' },
+		{ id: 4, label: 'Thu' },
+		{ id: 5, label: 'Fri' },
+		{ id: 6, label: 'Sat' },
+		{ id: 7, label: 'Sun' }
+	];
+
+	const DEFAULT_GROUPS = [
+		'Deep Work Setup',
+		'Home & Environment',
+		'Health & Habits',
+		'Learning & Growth'
+	];
+
+	let { open = $bindable(), existingGroups, activities, editing = null, onClose }: Props = $props();
+
+	let name = $state('');
+	let description = $state('');
+	let sessionGroup = $state('');
+	let estimatedMinutes = $state(10);
+	let recurrenceType = $state<'DAYS_INTERVAL' | 'WEEKLY_DAYS'>('DAYS_INTERVAL');
+	let frequencyDays = $state(7);
+	let selectedWeekdays = $state<number[]>([1]);
+	let activityId = $state('');
+	let checklistItems = $state<string[]>([]);
+	let newStepText = $state('');
+	let submitting = $state(false);
+
+	let groupSuggestions = $derived(
+		Array.from(new Set([...existingGroups, ...DEFAULT_GROUPS])).sort()
+	);
+
+	$effect(() => {
+		if (open) {
+			if (editing) {
+				name = editing.name;
+				description = editing.description ?? '';
+				sessionGroup = editing.sessionGroup;
+				estimatedMinutes = editing.estimatedMinutes;
+				recurrenceType = editing.recurrenceType;
+				frequencyDays = editing.frequencyDays ?? 7;
+				selectedWeekdays = editing.targetDaysOfWeek?.length ? [...editing.targetDaysOfWeek] : [1];
+				activityId = editing.activityId ?? '';
+				checklistItems = editing.checklistItems.map((i) => i.label);
+			} else {
+				name = '';
+				description = '';
+				sessionGroup = existingGroups[0] ?? 'Deep Work Setup';
+				estimatedMinutes = 10;
+				recurrenceType = 'DAYS_INTERVAL';
+				frequencyDays = 7;
+				selectedWeekdays = [1, 4];
+				activityId = '';
+				checklistItems = [];
+			}
+			newStepText = '';
+		}
+	});
+
+	function toggleWeekday(day: number) {
+		if (selectedWeekdays.includes(day)) {
+			if (selectedWeekdays.length > 1) {
+				selectedWeekdays = selectedWeekdays.filter((d) => d !== day);
+			}
+		} else {
+			selectedWeekdays = [...selectedWeekdays, day].sort((a, b) => a - b);
+		}
+	}
+
+	function addChecklistStep() {
+		const trimmed = newStepText.trim();
+		if (!trimmed) return;
+		checklistItems = [...checklistItems, trimmed];
+		newStepText = '';
+	}
+
+	function moveStep(index: number, delta: -1 | 1) {
+		const target = index + delta;
+		if (target < 0 || target >= checklistItems.length) return;
+		const copy = [...checklistItems];
+		[copy[index], copy[target]] = [copy[target], copy[index]];
+		checklistItems = copy;
+	}
+
+	function removeStep(index: number) {
+		checklistItems = checklistItems.filter((_, i) => i !== index);
+	}
+</script>
+
+<Dialog.Root bind:open>
+	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+		<Dialog.Header>
+			<Dialog.Title>{editing ? m.routines_edit() : m.routines_new()}</Dialog.Title>
+		</Dialog.Header>
+
+		<form
+			method="POST"
+			action={editing ? '?/update' : '?/create'}
+			use:enhance={() => {
+				submitting = true;
+				return async ({ result, update }) => {
+					submitting = false;
+					if (result.type === 'success') {
+						toast.success(editing ? 'Routine updated' : 'Routine created');
+						onClose();
+					} else if (result.type === 'failure') {
+						toast.error(String(result.data?.error ?? 'Could not save routine'));
+					}
+					await update();
+				};
+			}}
+			class="space-y-4 pt-2"
+		>
+			{#if editing}
+				<input type="hidden" name="id" value={editing.id} />
+			{/if}
+			<input type="hidden" name="recurrenceType" value={recurrenceType} />
+			<input type="hidden" name="targetDaysOfWeek" value={JSON.stringify(selectedWeekdays)} />
+			<input type="hidden" name="checklistItems" value={JSON.stringify(checklistItems)} />
+
+			<div class="space-y-1.5">
+				<Label for="rt-name">{m.common_name()}</Label>
+				<Input
+					id="rt-name"
+					name="name"
+					required
+					maxlength={120}
+					bind:value={name}
+					placeholder="Morning Mobility Flow"
+				/>
+			</div>
+
+			<div class="grid grid-cols-2 gap-3">
+				<div class="space-y-1.5">
+					<Label for="rt-group">{m.routines_session_group()}</Label>
+					<Input
+						id="rt-group"
+						name="sessionGroup"
+						list="routine-group-suggestions"
+						required
+						maxlength={80}
+						bind:value={sessionGroup}
+						placeholder="Deep Work Setup"
+					/>
+					<datalist id="routine-group-suggestions">
+						{#each groupSuggestions as grp (grp)}
+							<option value={grp}></option>
+						{/each}
+					</datalist>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="rt-est">{m.routines_estimated_minutes()}</Label>
+					<Input
+						id="rt-est"
+						name="estimatedMinutes"
+						type="number"
+						min={1}
+						max={360}
+						required
+						bind:value={estimatedMinutes}
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="rt-desc">{m.common_description()} ({m.common_optional()})</Label>
+				<Textarea id="rt-desc" name="description" rows={2} maxlength={500} bind:value={description} />
+			</div>
+
+			<div class="space-y-2 rounded-lg border border-border/70 p-3">
+				<Label>{m.routines_recurrence()}</Label>
+				<div class="grid grid-cols-2 gap-2">
+					<button
+						type="button"
+						onclick={() => (recurrenceType = 'DAYS_INTERVAL')}
+						class="rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
+						'DAYS_INTERVAL'
+							? 'border-foreground bg-muted/70'
+							: 'border-border hover:bg-muted/40'}"
+					>
+						{m.routines_recurrence_interval()}
+					</button>
+					<button
+						type="button"
+						onclick={() => (recurrenceType = 'WEEKLY_DAYS')}
+						class="rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
+						'WEEKLY_DAYS'
+							? 'border-foreground bg-muted/70'
+							: 'border-border hover:bg-muted/40'}"
+					>
+						{m.routines_recurrence_weekly()}
+					</button>
+				</div>
+
+				{#if recurrenceType === 'DAYS_INTERVAL'}
+					<div class="space-y-1 pt-1">
+						<Label for="rt-freq" class="text-xs text-muted-foreground">
+							{m.routines_frequency_days()}
+						</Label>
+						<Input
+							id="rt-freq"
+							name="frequencyDays"
+							type="number"
+							min={1}
+							max={365}
+							required
+							bind:value={frequencyDays}
+						/>
+					</div>
+				{:else}
+					<div class="space-y-1.5 pt-1">
+						<Label class="text-xs text-muted-foreground">{m.routines_weekdays()}</Label>
+						<div class="flex flex-wrap gap-1.5">
+							{#each WEEKDAYS as day (day.id)}
+								{@const active = selectedWeekdays.includes(day.id)}
+								<Button
+									type="button"
+									size="xs"
+									variant={active ? 'default' : 'outline'}
+									onclick={() => toggleWeekday(day.id)}
+								>
+									{day.label}
+								</Button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+			</div>
+
+			<div class="space-y-2 rounded-lg border border-border/70 p-3">
+				<Label>{m.routines_checklist()}</Label>
+				{#if checklistItems.length > 0}
+					<div class="space-y-1.5">
+						{#each checklistItems as item, idx (idx)}
+							<div class="flex items-center gap-1.5">
+								<Input
+									value={item}
+									oninput={(e) => {
+										const copy = [...checklistItems];
+										copy[idx] = e.currentTarget.value;
+										checklistItems = copy;
+									}}
+									class="h-8 text-xs"
+								/>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 shrink-0"
+									disabled={idx === 0}
+									onclick={() => moveStep(idx, -1)}
+								>
+									<ArrowUp class="size-3" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 shrink-0"
+									disabled={idx === checklistItems.length - 1}
+									onclick={() => moveStep(idx, 1)}
+								>
+									<ArrowDown class="size-3" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+									onclick={() => removeStep(idx)}
+								>
+									<Trash2 class="size-3" />
+								</Button>
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				<div class="flex items-center gap-1.5 pt-1">
+					<Input
+						bind:value={newStepText}
+						placeholder={m.routines_checklist_placeholder()}
+						class="h-8 text-xs"
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								addChecklistStep();
+							}
+						}}
+					/>
+					<Button type="button" variant="outline" size="sm" onclick={addChecklistStep}>
+						<Plus class="size-3.5" />
+						{m.routines_checklist_add()}
+					</Button>
+				</div>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="rt-act">{m.routines_linked_activity()} ({m.common_optional()})</Label>
+				<select
+					id="rt-act"
+					name="activityId"
+					bind:value={activityId}
+					class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				>
+					<option value="">{m.common_none()}</option>
+					{#each activities as act (act.id)}
+						<option value={act.id}>{act.name}</option>
+					{/each}
+				</select>
+			</div>
+
+			<Dialog.Footer class="pt-2">
+				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
+				<Button type="submit" disabled={submitting}>
+					{editing ? m.common_save() : m.common_create()}
+				</Button>
+			</Dialog.Footer>
+		</form>
+	</Dialog.Content>
+</Dialog.Root>
