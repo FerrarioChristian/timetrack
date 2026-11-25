@@ -128,7 +128,9 @@
 			<div class="inline-flex flex-col gap-1.5">
 				<div class="flex gap-1 pl-8 text-[10px] text-muted-foreground">
 					{#each heatmap.weeks as _w, wIdx (wIdx)}
-						<div class="w-3.5 shrink-0 truncate">{monthLabelForCol(wIdx)}</div>
+						<div class="w-3.5 shrink-0 overflow-visible whitespace-nowrap">
+							{monthLabelForCol(wIdx)}
+						</div>
 					{/each}
 				</div>
 

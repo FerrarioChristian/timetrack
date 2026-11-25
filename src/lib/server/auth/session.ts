@@ -96,10 +96,11 @@ export async function invalidateAllUserSessions(userId: string): Promise<void> {
 }
 
 export function setSessionCookie(cookies: Cookies, token: string, expiresAt: Date): void {
+	const isHttps = (process.env.ORIGIN ?? '').startsWith('https://');
 	cookies.set(SESSION_COOKIE_NAME, token, {
 		httpOnly: true,
 		sameSite: 'lax',
-		secure: process.env.NODE_ENV === 'production',
+		secure: isHttps,
 		expires: expiresAt,
 		path: '/'
 	});

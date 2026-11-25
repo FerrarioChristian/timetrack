@@ -15,9 +15,9 @@
 	<AppSidebar user={data.user} dueRoutinesCount={data.dueRoutinesCount} />
 	<Sidebar.Inset class="min-w-0">
 		<TopHeader user={data.user} activeSessions={data.activeSessions} />
-		<main class="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 md:px-8 md:py-7">
+		<div class="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 md:px-8 md:py-7">
 			{@render children()}
-		</main>
+		</div>
 	</Sidebar.Inset>
 </Sidebar.Provider>
 
