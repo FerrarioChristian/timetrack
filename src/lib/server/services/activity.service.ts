@@ -2,16 +2,8 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
 import { activities, activitySessions, categories } from '#lib/server/db/schema.js';
 import { clipSessionSecondsToRange } from '#lib/server/domain/duration.js';
-import {
-	computeActivityDetailStats,
-	type ActivityDetailStats
-} from '#lib/server/domain/stats.js';
-import {
-	addDays,
-	startOfIsoWeek,
-	toLocalDateString,
-	zonedDateTimeToUtc
-} from '#lib/utils/date.js';
+import { computeActivityDetailStats, type ActivityDetailStats } from '#lib/server/domain/stats.js';
+import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 import { getOrCreateCategory } from './category.service.js';
 
 export interface ActivitySummaryItem {
@@ -83,10 +75,7 @@ export async function listActivitiesWithSummary(
 			.where(eq(activitySessions.userId, userId))
 	]);
 
-	const agg = new Map<
-		string,
-		{ activeStart: string | null; weekSec: number; totalSec: number }
-	>();
+	const agg = new Map<string, { activeStart: string | null; weekSec: number; totalSec: number }>();
 
 	for (const s of sessionRows) {
 		let entry = agg.get(s.activityId);
@@ -149,9 +138,7 @@ export async function getActivityDetails(
 			notes: activitySessions.notes
 		})
 		.from(activitySessions)
-		.where(
-			and(eq(activitySessions.activityId, activityId), eq(activitySessions.userId, userId))
-		)
+		.where(and(eq(activitySessions.activityId, activityId), eq(activitySessions.userId, userId)))
 		.orderBy(desc(activitySessions.startAt));
 
 	const now = new Date();

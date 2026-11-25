@@ -33,10 +33,7 @@ export async function registerUser(input: {
 	return { ok: true, user: created };
 }
 
-export async function authenticateUser(
-	username: string,
-	password: string
-): Promise<User | null> {
+export async function authenticateUser(username: string, password: string): Promise<User | null> {
 	const user = await findUserByUsername(username);
 	if (!user) return null;
 

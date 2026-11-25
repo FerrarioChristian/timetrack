@@ -16,7 +16,9 @@
 	let { view, periodLabel, prevDate, nextDate, todayStr, anchorDate }: Props = $props();
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-card px-3 py-2.5">
+<div
+	class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-card px-3 py-2.5"
+>
 	<div class="flex items-center gap-2">
 		<div class="flex items-center gap-1">
 			<Button

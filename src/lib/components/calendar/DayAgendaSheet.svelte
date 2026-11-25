@@ -28,13 +28,7 @@
 		onEditEvent: (item: CalendarPlanEventView) => void;
 	}
 
-	let {
-		open = $bindable(),
-		day,
-		onAddPlan,
-		onEditWorkTarget,
-		onEditEvent
-	}: Props = $props();
+	let { open = $bindable(), day, onAddPlan, onEditWorkTarget, onEditEvent }: Props = $props();
 
 	let formattedDate = $derived.by(() => {
 		if (!day) return '';
@@ -194,7 +188,7 @@
 									<div class="min-w-0 flex-1 space-y-0.5">
 										<p
 											class="truncate text-sm font-medium {r.status === 'COMPLETED'
-												? 'line-through text-muted-foreground'
+												? 'text-muted-foreground line-through'
 												: ''}"
 										>
 											{r.name}
@@ -273,11 +267,7 @@
 									class="flex items-start justify-between gap-2 rounded-lg border border-border/70 px-3 py-2.5"
 								>
 									<div class="flex min-w-0 flex-1 items-start gap-2.5">
-										<form
-											method="POST"
-											action="?/togglePlanItem"
-											use:enhance
-										>
+										<form method="POST" action="?/togglePlanItem" use:enhance>
 											<input type="hidden" name="id" value={ev.id} />
 											<button
 												type="submit"
@@ -301,7 +291,7 @@
 												{/if}
 												<span
 													class="text-sm font-medium {ev.completed
-														? 'line-through text-muted-foreground'
+														? 'text-muted-foreground line-through'
 														: ''}"
 												>
 													{ev.title}

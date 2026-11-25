@@ -122,15 +122,9 @@
 				{m.common_cancel()}
 			</Button>
 			{#if pomodoro.status === 'completed' || pomodoro.elapsedSeconds >= 10}
-				<Button
-					size="sm"
-					disabled={pomodoro.saving}
-					onclick={() => pomodoro.saveSession()}
-				>
+				<Button size="sm" disabled={pomodoro.saving} onclick={() => pomodoro.saveSession()}>
 					<Check class="size-4" />
-					{pomodoro.status === 'completed'
-						? m.pomodoro_complete_save()
-						: m.pomodoro_finish_early()}
+					{pomodoro.status === 'completed' ? m.pomodoro_complete_save() : m.pomodoro_finish_early()}
 				</Button>
 			{/if}
 		</Dialog.Footer>

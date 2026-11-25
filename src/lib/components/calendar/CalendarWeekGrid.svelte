@@ -81,7 +81,8 @@
 				{#if day.routines.length > 0}
 					<div class="space-y-1">
 						<p class="text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-							Routines ({day.routines.filter((r) => r.status === 'COMPLETED').length}/{day.routines.length})
+							Routines ({day.routines.filter((r) => r.status === 'COMPLETED').length}/{day.routines
+								.length})
 						</p>
 						{#each day.routines.slice(0, 4) as r (r.routineId + r.status)}
 							<div

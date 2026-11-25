@@ -9,10 +9,7 @@ import {
 	updateActivity
 } from '#lib/server/services/activity.service.js';
 import { listCategoriesWithCounts } from '#lib/server/services/category.service.js';
-import {
-	startActivitySession,
-	stopActivitySession
-} from '#lib/server/services/session.service.js';
+import { startActivitySession, stopActivitySession } from '#lib/server/services/session.service.js';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = locals.user!;

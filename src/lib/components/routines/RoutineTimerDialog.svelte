@@ -138,7 +138,11 @@
 					</div>
 
 					<div class="flex items-center gap-2">
-						<Button size="sm" variant={running ? 'outline' : 'default'} onclick={() => (running = !running)}>
+						<Button
+							size="sm"
+							variant={running ? 'outline' : 'default'}
+							onclick={() => (running = !running)}
+						>
 							{#if running}
 								<Pause class="size-3.5" />
 								{m.pomodoro_pause()}
@@ -173,7 +177,7 @@
 											checkedMap = { ...checkedMap, [item.id]: Boolean(val) };
 										}}
 									/>
-									<span class={checkedMap[item.id] ? 'line-through text-muted-foreground' : ''}>
+									<span class={checkedMap[item.id] ? 'text-muted-foreground line-through' : ''}>
 										{item.label}
 									</span>
 								</label>
@@ -207,7 +211,11 @@
 						name="actualDurationSeconds"
 						value={elapsedSeconds > 0 ? elapsedSeconds : estimatedSec}
 					/>
-					<Button type="submit" disabled={submitting} class="bg-emerald-600 text-white hover:bg-emerald-700">
+					<Button
+						type="submit"
+						disabled={submitting}
+						class="bg-emerald-600 text-white hover:bg-emerald-700"
+					>
 						<Check class="size-4" />
 						{m.routines_quick_complete()}
 					</Button>

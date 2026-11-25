@@ -21,12 +21,14 @@ Personal multi-user productivity, time tracking, cyclic routines, and unified da
 ## Local Development (Bun)
 
 ### 1. Configure Environment
+
 ```bash
 cp .env.example .env
 # Edit DATABASE_URL if using a local PostgreSQL instance instead of Docker
 ```
 
 ### 2. Start PostgreSQL & Run Migrations
+
 ```bash
 bun install
 bun run db:start      # Starts postgres:17-alpine via Docker Compose
@@ -35,6 +37,7 @@ bun run db:seed       # Optional: seeds demo / demo1234 workspace
 ```
 
 ### 3. Start Dev Server
+
 ```bash
 bun run dev
 ```
@@ -58,6 +61,7 @@ The application will be available at `http://localhost:3000` (or the `PORT` conf
 ## Internationalization (Paraglide JS)
 
 UI copy is compiled type-safely from `messages/en.json`. To add a new locale (e.g. Italian `it`):
+
 1. Add `"it"` to `locales` in `project.inlang/settings.json`.
 2. Create `messages/it.json` mirroring keys from `messages/en.json`.
 3. Run `bun run i18n:compile`.
@@ -66,13 +70,13 @@ UI copy is compiled type-safely from `messages/en.json`. To add a new locale (e.
 
 ## Scripts
 
-| Command | Description |
-|---|---|
-| `bun run dev` | Start Vite dev server |
-| `bun run build` | Build production server bundle (`build/`) |
-| `bun run check` | Compile i18n, sync SvelteKit types, and run `svelte-check` |
-| `bun test` | Run unit tests (`tests/domain/*.test.ts`) |
-| `bun run db:generate` | Generate Drizzle SQL migration from `schema.ts` |
-| `bun run db:migrate` | Apply pending SQL migrations |
-| `bun run db:seed` | Seed idempotent demo workspace (`demo` / `demo1234`) |
-| `bun run db:studio` | Open Drizzle Studio |
+| Command               | Description                                                |
+| --------------------- | ---------------------------------------------------------- |
+| `bun run dev`         | Start Vite dev server                                      |
+| `bun run build`       | Build production server bundle (`build/`)                  |
+| `bun run check`       | Compile i18n, sync SvelteKit types, and run `svelte-check` |
+| `bun test`            | Run unit tests (`tests/domain/*.test.ts`)                  |
+| `bun run db:generate` | Generate Drizzle SQL migration from `schema.ts`            |
+| `bun run db:migrate`  | Apply pending SQL migrations                               |
+| `bun run db:seed`     | Seed idempotent demo workspace (`demo` / `demo1234`)       |
+| `bun run db:studio`   | Open Drizzle Studio                                        |

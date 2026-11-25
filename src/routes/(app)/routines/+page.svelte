@@ -16,16 +16,13 @@
 	import ConsistencyHeatmap from '#lib/components/routines/ConsistencyHeatmap.svelte';
 	import RoutineSessionChart from '#lib/components/routines/RoutineSessionChart.svelte';
 	import { formatDuration } from '#lib/utils/duration.js';
-	import type {
-		RoutineSessionSummary,
-		RoutineView
-	} from '#lib/server/services/routine.service.js';
+	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	let activeTab = $state('today');
+	let activeTab = $derived(data.initialTab);
 	let selectedGroup = $state<string>('all');
 	let formOpen = $state(false);
 	let editingRoutine = $state<RoutineView | null>(null);
@@ -34,10 +31,6 @@
 	let timerOpen = $state(false);
 	let runnerSession = $state<RoutineSessionSummary | null>(null);
 	let runnerOpen = $state(false);
-
-	$effect(() => {
-		activeTab = data.initialTab;
-	});
 
 	function handleTabChange(val: string) {
 		activeTab = val;
@@ -130,7 +123,9 @@
 				<Card.Root class="border-border/80 shadow-none">
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_on_time()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+						<p
+							class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+						>
 							{data.stats.onTimeRatePercent}%
 						</p>
 					</Card.Content>
@@ -208,7 +203,9 @@
 				<Card.Root class="border-border/80 shadow-none">
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_on_time()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+						<p
+							class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+						>
 							{data.stats.onTimeRatePercent}%
 						</p>
 					</Card.Content>

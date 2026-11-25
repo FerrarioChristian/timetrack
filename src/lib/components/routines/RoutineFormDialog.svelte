@@ -191,7 +191,13 @@
 
 			<div class="space-y-1.5">
 				<Label for="rt-desc">{m.common_description()} ({m.common_optional()})</Label>
-				<Textarea id="rt-desc" name="description" rows={2} maxlength={500} bind:value={description} />
+				<Textarea
+					id="rt-desc"
+					name="description"
+					rows={2}
+					maxlength={500}
+					bind:value={description}
+				/>
 			</div>
 
 			<div class="space-y-2 rounded-lg border border-border/70 p-3">

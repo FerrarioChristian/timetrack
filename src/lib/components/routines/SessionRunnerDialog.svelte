@@ -15,15 +15,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import {
-		formatDeltaSeconds,
-		formatDuration,
-		formatMinSec
-	} from '#lib/utils/duration.js';
-	import type {
-		RoutineSessionSummary,
-		RoutineView
-	} from '#lib/server/services/routine.service.js';
+	import { formatDeltaSeconds, formatDuration, formatMinSec } from '#lib/utils/duration.js';
+	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -298,7 +291,9 @@
 				</Dialog.Header>
 
 				<div class="space-y-5 py-3">
-					<div class="flex flex-col items-center gap-3 rounded-lg border border-border/70 bg-muted/25 py-6">
+					<div
+						class="flex flex-col items-center gap-3 rounded-lg border border-border/70 bg-muted/25 py-6"
+					>
 						<span class="font-mono text-4xl font-semibold tracking-tight tabular-nums">
 							{formatMinSec(mode === 'flow' ? flowRemainingSeconds : elapsedSeconds)}
 						</span>
@@ -322,11 +317,7 @@
 								{/if}
 							</Button>
 							{#if mode === 'flow'}
-								<Button
-									size="sm"
-									variant="outline"
-									onclick={() => (bonusFlowSeconds += 60)}
-								>
+								<Button size="sm" variant="outline" onclick={() => (bonusFlowSeconds += 60)}>
 									<Plus class="size-3.5" />
 									{m.runner_extend_minute()}
 								</Button>
@@ -357,7 +348,7 @@
 												checkedMap = { ...checkedMap, [item.id]: Boolean(val) };
 											}}
 										/>
-										<span class={checkedMap[item.id] ? 'line-through text-muted-foreground' : ''}>
+										<span class={checkedMap[item.id] ? 'text-muted-foreground line-through' : ''}>
 											{item.label}
 										</span>
 									</label>
@@ -391,7 +382,9 @@
 				</Dialog.Header>
 
 				<div class="space-y-4 py-2">
-					<div class="grid grid-cols-3 gap-3 rounded-lg border border-border/70 bg-muted/25 p-3 text-center">
+					<div
+						class="grid grid-cols-3 gap-3 rounded-lg border border-border/70 bg-muted/25 p-3 text-center"
+					>
 						<div>
 							<p class="text-[11px] text-muted-foreground">{m.runner_col_estimated()}</p>
 							<p class="font-mono text-base font-semibold tabular-nums">
@@ -433,7 +426,7 @@
 									{@const delta = step.actualDurationSeconds - estSec}
 									{@const suggestedMin = Math.max(1, Math.round(step.actualDurationSeconds / 60))}
 									<Table.Row class={step.skipped ? 'opacity-50' : ''}>
-										<Table.Cell class="font-medium text-xs">{step.name}</Table.Cell>
+										<Table.Cell class="text-xs font-medium">{step.name}</Table.Cell>
 										<Table.Cell class="text-right font-mono text-xs tabular-nums">
 											{step.estimatedMinutes}m
 										</Table.Cell>
@@ -452,7 +445,9 @@
 										<Table.Cell class="text-right">
 											{#if !step.skipped && suggestedMin !== step.estimatedMinutes}
 												{#if updatedEstimateIds[step.routineId]}
-													<span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+													<span
+														class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+													>
 														{updatedEstimateIds[step.routineId]}m ✓
 													</span>
 												{:else}

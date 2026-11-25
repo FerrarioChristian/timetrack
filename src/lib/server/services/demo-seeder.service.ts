@@ -13,12 +13,7 @@ import {
 	type User
 } from '#lib/server/db/schema.js';
 import { hashPassword } from '#lib/server/auth/password.js';
-import {
-	addDays,
-	startOfIsoWeek,
-	toLocalDateString,
-	zonedDateTimeToUtc
-} from '#lib/utils/date.js';
+import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 
 export const DEMO_USERNAME = 'demo';
 export const DEMO_PASSWORD = 'demo1234';
@@ -28,11 +23,7 @@ export const DEMO_PASSWORD = 'demo1234';
  * productivity dataset. Strictly scoped to the demo user and completely idempotent.
  */
 export async function ensureDemoUserSeeded(): Promise<User> {
-	let [demoUser] = await db
-		.select()
-		.from(users)
-		.where(eq(users.username, DEMO_USERNAME))
-		.limit(1);
+	let [demoUser] = await db.select().from(users).where(eq(users.username, DEMO_USERNAME)).limit(1);
 
 	if (!demoUser) {
 		const passwordHash = await hashPassword(DEMO_PASSWORD);
@@ -51,10 +42,7 @@ export async function ensureDemoUserSeeded(): Promise<User> {
 	const todayStr = toLocalDateString(now, tz);
 
 	// 1. Categories & Activities
-	const existingCats = await db
-		.select()
-		.from(categories)
-		.where(eq(categories.userId, demoUser.id));
+	const existingCats = await db.select().from(categories).where(eq(categories.userId, demoUser.id));
 
 	let devActivityId: string;
 	let devopsActivityId: string;
@@ -139,14 +127,10 @@ export async function ensureDemoUserSeeded(): Promise<User> {
 			}
 		]);
 	} else {
-		const userActs = await db
-			.select()
-			.from(activities)
-			.where(eq(activities.userId, demoUser.id));
+		const userActs = await db.select().from(activities).where(eq(activities.userId, demoUser.id));
 		devActivityId =
 			userActs.find((a) => a.name === 'Full-Stack Architecture')?.id ?? userActs[0]?.id;
-		devopsActivityId =
-			userActs.find((a) => a.name === 'Containers & CI/CD')?.id ?? userActs[0]?.id;
+		devopsActivityId = userActs.find((a) => a.name === 'Containers & CI/CD')?.id ?? userActs[0]?.id;
 		studyActivityId =
 			userActs.find((a) => a.name === 'Algorithms & Systems')?.id ?? userActs[0]?.id;
 		fitnessActivityId =
@@ -281,20 +265,15 @@ export async function ensureFreshDemoSessions(
 
 	let ids = actIds;
 	if (!ids) {
-		const userActs = await db
-			.select()
-			.from(activities)
-			.where(eq(activities.userId, demoUser.id));
+		const userActs = await db.select().from(activities).where(eq(activities.userId, demoUser.id));
 		if (userActs.length === 0) return;
 		ids = {
 			devActivityId:
 				userActs.find((a) => a.name === 'Full-Stack Architecture')?.id ?? userActs[0].id,
-			devopsActivityId:
-				userActs.find((a) => a.name === 'Containers & CI/CD')?.id ?? userActs[0].id,
+			devopsActivityId: userActs.find((a) => a.name === 'Containers & CI/CD')?.id ?? userActs[0].id,
 			studyActivityId:
 				userActs.find((a) => a.name === 'Algorithms & Systems')?.id ?? userActs[0].id,
-			fitnessActivityId:
-				userActs.find((a) => a.name === 'Running & Mobility')?.id ?? userActs[0].id
+			fitnessActivityId: userActs.find((a) => a.name === 'Running & Mobility')?.id ?? userActs[0].id
 		};
 	}
 
@@ -398,7 +377,11 @@ async function seedDemoRoutines(
 			recurrenceType: 'DAYS_INTERVAL',
 			frequencyDays: 7,
 			daysSinceLast: 9, // Overdue by 2 days!
-			checklist: ['Check GitHub Dependabot alerts', 'Verify automated DB backup', 'Review active tokens']
+			checklist: [
+				'Check GitHub Dependabot alerts',
+				'Verify automated DB backup',
+				'Review active tokens'
+			]
 		},
 		{
 			name: 'Desk & Workspace Reset',
@@ -451,7 +434,11 @@ async function seedDemoRoutines(
 			frequencyDays: 1,
 			daysSinceLast: 1,
 			activityId: actIds.fitnessActivityId,
-			checklist: ['Cat-cow & thoracic rotations', 'Hip flexor stretch (2m)', 'Hamstring & ankle mobility']
+			checklist: [
+				'Cat-cow & thoracic rotations',
+				'Hip flexor stretch (2m)',
+				'Hamstring & ankle mobility'
+			]
 		},
 		{
 			name: 'Evening Walk & Screen Wind-down',
@@ -483,7 +470,11 @@ async function seedDemoRoutines(
 			frequencyDays: 2,
 			daysSinceLast: 2,
 			activityId: actIds.studyActivityId,
-			checklist: ['Read 15 focused pages', 'Highlight key takeaways', 'Summarize 3 notes in Markdown']
+			checklist: [
+				'Read 15 focused pages',
+				'Highlight key takeaways',
+				'Summarize 3 notes in Markdown'
+			]
 		},
 		{
 			name: 'Weekly Retrospective',
@@ -493,11 +484,16 @@ async function seedDemoRoutines(
 			recurrenceType: 'WEEKLY_DAYS',
 			targetDaysOfWeek: [5], // Friday
 			daysSinceLast: 4,
-			checklist: ['Inspect TimeTrack weekly stats', 'Calibrate routine estimates', 'Plan next week targets']
+			checklist: [
+				'Inspect TimeTrack weekly stats',
+				'Calibrate routine estimates',
+				'Plan next week targets'
+			]
 		}
 	];
 
-	const createdRoutines: Array<{ id: string; estimatedMinutes: number; daysSinceLast: number }> = [];
+	const createdRoutines: Array<{ id: string; estimatedMinutes: number; daysSinceLast: number }> =
+		[];
 
 	for (const def of defs) {
 		const lastDateStr = addDays(todayStr, -def.daysSinceLast);

@@ -102,13 +102,25 @@ describe('Routine recurrence engine', () => {
 
 	test('describeRecurrence formats readable English descriptions', () => {
 		expect(
-			describeRecurrence({ recurrenceType: 'DAYS_INTERVAL', frequencyDays: 1, targetDaysOfWeek: null })
+			describeRecurrence({
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 1,
+				targetDaysOfWeek: null
+			})
 		).toBe('Every day');
 		expect(
-			describeRecurrence({ recurrenceType: 'DAYS_INTERVAL', frequencyDays: 7, targetDaysOfWeek: null })
+			describeRecurrence({
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 7,
+				targetDaysOfWeek: null
+			})
 		).toBe('Every week');
 		expect(
-			describeRecurrence({ recurrenceType: 'DAYS_INTERVAL', frequencyDays: 14, targetDaysOfWeek: null })
+			describeRecurrence({
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 14,
+				targetDaysOfWeek: null
+			})
 		).toBe('Every 2 weeks');
 		expect(
 			describeRecurrence({

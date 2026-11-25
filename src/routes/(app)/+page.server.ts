@@ -1,10 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { getDashboardOverview } from '#lib/server/services/stats.service.js';
-import {
-	startActivitySession,
-	stopActivitySession
-} from '#lib/server/services/session.service.js';
+import { startActivitySession, stopActivitySession } from '#lib/server/services/session.service.js';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const overview = await getDashboardOverview(locals.user!);

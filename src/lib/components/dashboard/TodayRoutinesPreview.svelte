@@ -28,7 +28,9 @@
 					<p class="truncate text-xs text-muted-foreground">{r.sessionGroup}</p>
 				</div>
 				<div class="flex shrink-0 items-center gap-2">
-					<span class="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums">
+					<span
+						class="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums"
+					>
 						<Clock class="size-3" />
 						{r.estimatedMinutes}m
 					</span>

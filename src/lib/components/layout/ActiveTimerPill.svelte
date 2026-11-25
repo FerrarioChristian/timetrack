@@ -59,7 +59,7 @@
 			class="h-8 gap-2 border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
 		>
 			<Timer class="size-3.5 {pomodoro.status === 'running' ? 'animate-pulse' : ''}" />
-			<span class="max-w-28 truncate hidden sm:inline">{pomodoro.activityName}</span>
+			<span class="hidden max-w-28 truncate sm:inline">{pomodoro.activityName}</span>
 			<span class="font-mono tabular-nums">{formatMinSec(pomodoro.remainingSeconds)}</span>
 		</Button>
 	{/if}

@@ -49,11 +49,16 @@
 							</a>
 							<div class="flex items-center gap-2">
 								{#if s.categoryName}
-									<Badge variant="outline" class="h-5 px-1.5 text-[11px] font-normal {color.badgeClass}">
+									<Badge
+										variant="outline"
+										class="h-5 px-1.5 text-[11px] font-normal {color.badgeClass}"
+									>
 										{s.categoryName}
 									</Badge>
 								{/if}
-								<span class="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+								<span
+									class="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
+								>
 									{formatClock(elapsed)}
 								</span>
 							</div>

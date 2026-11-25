@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	formatClock,
-	formatDeltaSeconds,
-	formatDuration
-} from '../../src/lib/utils/duration.js';
+import { formatClock, formatDeltaSeconds, formatDuration } from '../../src/lib/utils/duration.js';
 import { splitSessionByDay } from '../../src/lib/server/domain/duration.js';
 import {
 	computeActivityDetailStats,

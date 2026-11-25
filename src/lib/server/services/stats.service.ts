@@ -1,19 +1,9 @@
 import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
-import {
-	activities,
-	activitySessions,
-	categories,
-	routines
-} from '#lib/server/db/schema.js';
+import { activities, activitySessions, categories, routines } from '#lib/server/db/schema.js';
 import { computeDashboardStats, type DashboardStats } from '#lib/server/domain/stats.js';
 import { evaluateRoutine, type RoutineStatus } from '#lib/server/domain/recurrence.js';
-import {
-	addDays,
-	startOfIsoWeek,
-	toLocalDateString,
-	zonedDateTimeToUtc
-} from '#lib/utils/date.js';
+import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 import { listActiveSessions, type ActiveSessionView } from './session.service.js';
 import { DEMO_USERNAME, ensureFreshDemoSessions } from './demo-seeder.service.js';
 import { findUserByUsername } from './auth.service.js';
@@ -135,7 +125,9 @@ export async function getDashboardOverview(user: {
 		}
 	}
 
-	dueRoutines.sort((a, b) => b.daysOverdue - a.daysOverdue || a.sessionGroup.localeCompare(b.sessionGroup));
+	dueRoutines.sort(
+		(a, b) => b.daysOverdue - a.daysOverdue || a.sessionGroup.localeCompare(b.sessionGroup)
+	);
 
 	const activeActivityIds = new Set(activeSessions.map((s) => s.activityId));
 

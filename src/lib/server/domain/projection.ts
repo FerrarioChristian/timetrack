@@ -5,11 +5,7 @@ import {
 	type RoutineRecurrenceType
 } from './recurrence.js';
 
-export type CalendarRoutineEventStatus =
-	| 'COMPLETED'
-	| 'DUE_TODAY'
-	| 'OVERDUE'
-	| 'PROJECTED_FUTURE';
+export type CalendarRoutineEventStatus = 'COMPLETED' | 'DUE_TODAY' | 'OVERDUE' | 'PROJECTED_FUTURE';
 
 export interface ProjectableRoutine {
 	id: string;

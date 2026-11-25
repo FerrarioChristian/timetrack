@@ -35,13 +35,15 @@
 				<div class="flex items-center justify-between gap-1">
 					<span
 						class="inline-flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums {day.isToday
-							? 'bg-primary text-primary-foreground font-semibold'
+							? 'bg-primary font-semibold text-primary-foreground'
 							: 'text-foreground'}"
 					>
 						{day.dayOfMonth}
 					</span>
 					{#if day.trackedSeconds > 0}
-						<span class="font-mono text-[10px] font-medium text-blue-600 tabular-nums dark:text-blue-400">
+						<span
+							class="font-mono text-[10px] font-medium text-blue-600 tabular-nums dark:text-blue-400"
+						>
 							{formatDuration(day.trackedSeconds, { showSeconds: false })}
 						</span>
 					{/if}
@@ -52,7 +54,9 @@
 						<div
 							class="truncate rounded bg-blue-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-700 tabular-nums dark:text-blue-300"
 						>
-							{formatDuration(day.trackedSeconds, { showSeconds: false })} / {formatMinutes(day.targetMinutes)}
+							{formatDuration(day.trackedSeconds, { showSeconds: false })} / {formatMinutes(
+								day.targetMinutes
+							)}
 						</div>
 					{/if}
 

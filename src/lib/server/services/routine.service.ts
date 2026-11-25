@@ -134,7 +134,10 @@ export async function getRoutinesPageData(
 					.orderBy(asc(routineChecklistItems.sortOrder))
 			: [];
 
-	const checklistByRoutine = new Map<string, Array<{ id: string; label: string; sortOrder: number }>>();
+	const checklistByRoutine = new Map<
+		string,
+		Array<{ id: string; label: string; sortOrder: number }>
+	>();
 	for (const item of checklistRows) {
 		const list = checklistByRoutine.get(item.routineId) ?? [];
 		list.push({ id: item.id, label: item.label, sortOrder: item.sortOrder });
@@ -239,9 +242,7 @@ export async function getRoutinesPageData(
 	}
 
 	const onTimeRatePercent =
-		allCompletions.length > 0
-			? Math.round((onTimeTotal / allCompletions.length) * 1000) / 10
-			: 100;
+		allCompletions.length > 0 ? Math.round((onTimeTotal / allCompletions.length) * 1000) / 10 : 100;
 
 	const averageDurationMinutes =
 		durationCount > 0 ? Math.round((durationSumSec / durationCount / 60) * 10) / 10 : null;
@@ -519,7 +520,9 @@ export async function undoLastRoutineCompletion(
 		const recent = await tx
 			.select()
 			.from(routineCompletions)
-			.where(and(eq(routineCompletions.routineId, routineId), eq(routineCompletions.userId, userId)))
+			.where(
+				and(eq(routineCompletions.routineId, routineId), eq(routineCompletions.userId, userId))
+			)
 			.orderBy(desc(routineCompletions.completedAt))
 			.limit(2);
 

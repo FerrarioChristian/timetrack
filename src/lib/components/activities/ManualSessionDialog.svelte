@@ -31,7 +31,9 @@
 		if (open) {
 			if (editing) {
 				startLocal = toDateTimeLocal(new Date(editing.startAt));
-				endLocal = editing.endAt ? toDateTimeLocal(new Date(editing.endAt)) : toDateTimeLocal(new Date());
+				endLocal = editing.endAt
+					? toDateTimeLocal(new Date(editing.endAt))
+					: toDateTimeLocal(new Date());
 				notes = editing.notes ?? '';
 			} else {
 				const now = new Date();

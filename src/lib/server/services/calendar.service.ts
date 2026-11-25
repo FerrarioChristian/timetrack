@@ -208,7 +208,11 @@ export async function getCalendarRangeView(params: {
 					lte(dailyPlanItems.date, gridEnd)
 				)
 			)
-			.orderBy(asc(dailyPlanItems.date), asc(dailyPlanItems.sortOrder), asc(dailyPlanItems.createdAt)),
+			.orderBy(
+				asc(dailyPlanItems.date),
+				asc(dailyPlanItems.sortOrder),
+				asc(dailyPlanItems.createdAt)
+			),
 		db
 			.select({
 				id: activitySessions.id,

@@ -51,16 +51,24 @@
 					class="inline-flex items-center gap-1.5 text-base font-semibold tracking-tight hover:underline"
 				>
 					<span class="truncate">{activity.name}</span>
-					<ArrowUpRight class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60" />
+					<ArrowUpRight
+						class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
+					/>
 				</a>
 				<div class="flex flex-wrap items-center gap-1.5">
 					{#if activity.categoryName}
-						<Badge variant="outline" class="h-5 gap-1.5 px-1.5 text-[11px] font-normal {color.badgeClass}">
+						<Badge
+							variant="outline"
+							class="h-5 gap-1.5 px-1.5 text-[11px] font-normal {color.badgeClass}"
+						>
 							<span class="size-1.5 rounded-full {color.dotClass}"></span>
 							{activity.categoryName}
 						</Badge>
 					{:else}
-						<Badge variant="outline" class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground">
+						<Badge
+							variant="outline"
+							class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+						>
 							{m.common_uncategorized()}
 						</Badge>
 					{/if}
@@ -130,11 +138,15 @@
 			<div
 				class="flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2"
 			>
-				<span class="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+				<span
+					class="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+				>
 					<span class="size-2 animate-pulse rounded-full bg-emerald-500"></span>
 					{m.activity_details_running()}
 				</span>
-				<span class="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+				<span
+					class="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
+				>
 					{formatClock(liveElapsed)}
 				</span>
 			</div>

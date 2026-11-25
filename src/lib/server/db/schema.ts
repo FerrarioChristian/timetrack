@@ -99,7 +99,10 @@ export const activitySessions = pgTable(
 		uniqueIndex('activity_sessions_active_activity_uidx')
 			.on(t.activityId)
 			.where(sql`${t.endAt} IS NULL`),
-		check('activity_sessions_valid_range_chk', sql`${t.endAt} IS NULL OR ${t.endAt} >= ${t.startAt}`),
+		check(
+			'activity_sessions_valid_range_chk',
+			sql`${t.endAt} IS NULL OR ${t.endAt} >= ${t.startAt}`
+		),
 		index('activity_sessions_user_start_idx').on(t.userId, t.startAt),
 		index('activity_sessions_activity_start_idx').on(t.activityId, t.startAt)
 	]

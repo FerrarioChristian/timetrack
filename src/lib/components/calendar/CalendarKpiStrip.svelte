@@ -38,7 +38,9 @@
 	<Card.Root class="border-border/80 shadow-none">
 		<Card.Content class="p-3.5">
 			<p class="text-xs text-muted-foreground">{m.calendar_kpi_routines()}</p>
-			<p class="mt-1 font-mono text-xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+			<p
+				class="mt-1 font-mono text-xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+			>
 				{kpis.routinesCompleted}
 			</p>
 		</Card.Content>
@@ -47,7 +49,9 @@
 	<Card.Root class="border-border/80 shadow-none">
 		<Card.Content class="p-3.5">
 			<p class="text-xs text-muted-foreground">{m.calendar_kpi_plans()}</p>
-			<p class="mt-1 font-mono text-xl font-semibold text-violet-600 tabular-nums dark:text-violet-400">
+			<p
+				class="mt-1 font-mono text-xl font-semibold text-violet-600 tabular-nums dark:text-violet-400"
+			>
 				{kpis.eventsCompleted}
 				<span class="text-xs font-normal text-muted-foreground">/ {kpis.eventsTotal}</span>
 			</p>

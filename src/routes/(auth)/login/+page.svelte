@@ -114,12 +114,7 @@
 			}}
 			class="space-y-2"
 		>
-			<Button
-				type="submit"
-				variant="outline"
-				class="w-full"
-				disabled={submitting || demoLoading}
-			>
+			<Button type="submit" variant="outline" class="w-full" disabled={submitting || demoLoading}>
 				{#if demoLoading}
 					<LoaderCircle class="size-4 animate-spin" />
 				{:else}

@@ -4,10 +4,7 @@
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import {
-		buildConsistencyHeatmap,
-		type HeatmapCompletionInput
-	} from '#lib/domain/heatmap.js';
+	import { buildConsistencyHeatmap, type HeatmapCompletionInput } from '#lib/domain/heatmap.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -39,8 +36,18 @@
 	};
 
 	const MONTH_NAMES = [
-		'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-		'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+		'Jan',
+		'Feb',
+		'Mar',
+		'Apr',
+		'May',
+		'Jun',
+		'Jul',
+		'Aug',
+		'Sep',
+		'Oct',
+		'Nov',
+		'Dec'
 	];
 
 	function monthLabelForCol(weekIdx: number): string {

@@ -219,7 +219,8 @@ export function computeActivityDetailStats(params: {
 		return {
 			totalSeconds,
 			completedSessionCount: completedCount,
-			sessionAverageSeconds: completedCount > 0 ? Math.round(completedSecondsSum / completedCount) : 0,
+			sessionAverageSeconds:
+				completedCount > 0 ? Math.round(completedSecondsSum / completedCount) : 0,
 			activeDayCount,
 			dailyAverageSeconds: activeDayCount > 0 ? Math.round(totalSeconds / activeDayCount) : 0
 		};

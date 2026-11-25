@@ -14,11 +14,7 @@ export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 		return json({ error: 'Invalid estimated minutes' }, { status: 400 });
 	}
 
-	const res = await updateRoutineEstimate(
-		locals.user.id,
-		params.id,
-		parsed.data.estimatedMinutes
-	);
+	const res = await updateRoutineEstimate(locals.user.id, params.id, parsed.data.estimatedMinutes);
 	if (!res.ok) {
 		return json({ error: 'Routine not found' }, { status: 404 });
 	}

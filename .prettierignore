@@ -8,3 +8,6 @@ bun.lockb
 # Miscellaneous
 /static/
 /drizzle/
+/src/lib/components/ui/
+/src/lib/hooks/
+/src/lib/paraglide/

@@ -92,7 +92,11 @@
 							variant={act.isRunning ? 'destructive' : 'outline'}
 							class="gap-2"
 						>
-							<span class="size-2 rounded-full {act.isRunning ? 'bg-white animate-pulse' : token.dotClass}"></span>
+							<span
+								class="size-2 rounded-full {act.isRunning
+									? 'animate-pulse bg-white'
+									: token.dotClass}"
+							></span>
 							<span>{act.name}</span>
 							{#if act.isRunning}
 								<Square class="size-3 fill-current" />

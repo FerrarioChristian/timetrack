@@ -67,7 +67,9 @@
 					<p class="font-mono text-2xl font-semibold tracking-tight tabular-nums">
 						{routineSummary.dueTodayCount}
 					</p>
-					<span class="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
+					<span
+						class="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground"
+					>
 						{m.dashboard_kpi_routines_estimated({
 							minutes: String(routineSummary.totalEstimatedMinutesDue)
 						})}

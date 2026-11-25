@@ -85,7 +85,7 @@
 									{token.label}
 								</Badge>
 							</Table.Cell>
-							<Table.Cell class="text-right font-mono text-sm tabular-nums text-muted-foreground">
+							<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
 								{cat.activityCount}
 							</Table.Cell>
 							<Table.Cell class="text-right">

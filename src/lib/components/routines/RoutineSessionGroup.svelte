@@ -5,10 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import RoutineRow from './RoutineRow.svelte';
-	import type {
-		RoutineSessionSummary,
-		RoutineView
-	} from '#lib/server/services/routine.service.js';
+	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -22,13 +19,17 @@
 </script>
 
 <Card.Root class="overflow-hidden border-border/80 shadow-none">
-	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/25 py-3">
+	<Card.Header
+		class="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/25 py-3"
+	>
 		<div class="flex flex-wrap items-center gap-2">
 			<Card.Title class="text-sm font-semibold">{summary.sessionGroup}</Card.Title>
 			<Badge variant="secondary" class="h-5 font-mono text-[11px] tabular-nums">
 				{summary.dueTasks} due
 			</Badge>
-			<span class="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums">
+			<span
+				class="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums"
+			>
 				<Clock class="size-3" />
 				~{summary.totalEstimatedMinutesDue}m
 			</span>
