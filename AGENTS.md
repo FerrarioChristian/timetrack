@@ -38,6 +38,7 @@ bun run db:seed      # Seed idempotent demo workspace (demo / demo1234)
 6. **i18n discipline**: Put all user-facing strings in `messages/en.json` and import via `import * as m from '#lib/paraglide/messages.js'`. Never hardcode untranslated strings in new features.
 7. **Timezone-safe calendar dates**: Represent calendar days as `'YYYY-MM-DD'` strings (`src/lib/utils/date.ts`) and instant timestamps as PostgreSQL `timestamptz`. Never use `date.toISOString().slice(0, 10)` on local dates.
 8. **Quality gate before finishing**: Run `bun test && bun run check && bun run lint` (and `bun run build` after structural/import changes).
+9. **Keep `docs/` in sync**: Whenever you change the DB schema, routes/APIs, UI conventions, i18n setup, or scripts, update the corresponding `docs/*.md` file following [docs/llm.md](docs/llm.md).
 
 ## Documentation Map (`docs/`)
 
