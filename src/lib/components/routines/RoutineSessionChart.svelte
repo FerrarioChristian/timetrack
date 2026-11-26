@@ -28,7 +28,8 @@
 			y="count"
 			series={[{ key: 'count', label: 'Completions', color: 'var(--chart-2)' }]}
 			props={{
-				bars: { radius: 6, strokeWidth: 0 }
+				bars: { radius: 8, rounded: 'top', strokeWidth: 0, fillOpacity: 0.9 },
+				grid: { y: true, x: false }
 			}}
 		>
 			{#snippet tooltip()}

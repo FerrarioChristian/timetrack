@@ -8,13 +8,10 @@
 	let { data, children }: LayoutProps = $props();
 </script>
 
-<Sidebar.Provider
-	open={data.sidebarOpen}
-	style="--sidebar-width: 15.5rem; --sidebar-width-icon: 3.25rem;"
->
+<Sidebar.Provider open={data.sidebarOpen}>
 	<AppSidebar user={data.user} dueRoutinesCount={data.dueRoutinesCount} />
 	<Sidebar.Inset class="min-w-0">
-		<TopHeader user={data.user} activeSessions={data.activeSessions} />
+		<TopHeader activeSessions={data.activeSessions} />
 		<div class="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 md:px-8 md:py-7">
 			{@render children()}
 		</div>

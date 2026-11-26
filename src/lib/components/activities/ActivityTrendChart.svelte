@@ -35,7 +35,8 @@
 			y="hours"
 			series={[{ key: 'hours', label: 'Hours', color: colorToken.hex }]}
 			props={{
-				bars: { radius: 4, strokeWidth: 0 },
+				bars: { radius: 6, rounded: 'top', strokeWidth: 0, fillOpacity: 0.9 },
+				grid: { y: true, x: false },
 				xAxis: { format: (d: string) => d },
 				yAxis: { format: (v: number) => `${v}h` }
 			}}

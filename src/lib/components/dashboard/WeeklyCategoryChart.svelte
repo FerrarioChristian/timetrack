@@ -21,6 +21,8 @@
 		}))
 	);
 
+	let colorRange = $derived(chartData.map((d) => d.colorHex));
+
 	const chartConfig = {
 		hours: {
 			label: 'Hours',
@@ -35,14 +37,16 @@
 	</div>
 {:else}
 	<div class="space-y-4">
-		<Chart.Container config={chartConfig} class="h-60 w-full">
+		<Chart.Container config={chartConfig} class="h-64 w-full">
 			<BarChart
 				data={chartData}
 				x="category"
 				y="hours"
-				c="colorHex"
+				c="category"
+				cRange={colorRange}
 				props={{
-					bars: { radius: 6, strokeWidth: 0 },
+					bars: { radius: 8, rounded: 'top', strokeWidth: 0, fillOpacity: 0.9 },
+					grid: { y: true, x: false },
 					yAxis: { format: (v: number) => `${v}h` }
 				}}
 			>
@@ -65,7 +69,9 @@
 		<div class="flex flex-wrap gap-2 pt-1">
 			{#each breakdown as item (item.categoryName)}
 				{@const token = getCategoryColor(item.color)}
-				<div class="flex items-center gap-1.5 rounded-md border border-border/60 px-2 py-1 text-xs">
+				<div
+					class="flex items-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1 text-xs"
+				>
 					<span class="size-2 rounded-full {token.dotClass}"></span>
 					<span class="font-medium">{item.categoryName}</span>
 					<span class="font-mono text-muted-foreground tabular-nums">

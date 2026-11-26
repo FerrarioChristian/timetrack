@@ -141,15 +141,18 @@
 		</Sidebar.Group>
 	</Sidebar.Content>
 
+	<Sidebar.Separator />
+
 	<Sidebar.Footer>
-		<Sidebar.Separator />
 		<Sidebar.Menu>
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton onclick={toggleMode} tooltipContent={m.common_theme_toggle()}>
-					<Sun class="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-					<Moon
-						class="absolute left-2 size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"
-					/>
+					<span class="relative inline-flex size-4 shrink-0 items-center justify-center">
+						<Sun class="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+						<Moon
+							class="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"
+						/>
+					</span>
 					<span>{m.common_theme_toggle()}</span>
 				</Sidebar.MenuButton>
 			</Sidebar.MenuItem>
