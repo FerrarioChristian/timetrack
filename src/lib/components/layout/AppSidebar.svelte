@@ -149,7 +149,7 @@
 						class="text-muted-foreground hover:text-foreground"
 					>
 						{#snippet child({ props })}
-							<button type="submit" {...props}>
+							<button {...props} type="submit">
 								<LogOut />
 								<span class="flex-1 truncate">{m.nav_logout()}</span>
 								<span class="truncate font-mono text-xs opacity-65">@{user.username}</span>
