@@ -3,9 +3,17 @@
 	import AppSidebar from '#lib/components/layout/AppSidebar.svelte';
 	import TopHeader from '#lib/components/layout/TopHeader.svelte';
 	import PomodoroOverlay from '#lib/components/layout/PomodoroOverlay.svelte';
+	import FocusConflictDialog from '#lib/components/layout/FocusConflictDialog.svelte';
+	import StartSessionDialog from '#lib/components/layout/StartSessionDialog.svelte';
+	import SessionWrapUpDialog from '#lib/components/layout/SessionWrapUpDialog.svelte';
+	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	$effect(() => {
+		timerFlow.syncActiveSessions(data.activeSessions);
+	});
 </script>
 
 <Sidebar.Provider open={data.sidebarOpen}>
@@ -19,3 +27,6 @@
 </Sidebar.Provider>
 
 <PomodoroOverlay />
+<StartSessionDialog />
+<FocusConflictDialog />
+<SessionWrapUpDialog />

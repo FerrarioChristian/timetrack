@@ -1,10 +1,22 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
-import { activities, activitySessions, categories } from '#lib/server/db/schema.js';
+import {
+	activities,
+	activitySessions,
+	activityTodos,
+	categories,
+	type FocusLevel
+} from '#lib/server/db/schema.js';
 import { clipSessionSecondsToRange } from '#lib/server/domain/duration.js';
 import { computeActivityDetailStats, type ActivityDetailStats } from '#lib/server/domain/stats.js';
 import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 import { getOrCreateCategory } from './category.service.js';
+import {
+	listOpenTodosByActivity,
+	listTodosForActivity,
+	type ActivityTodoView,
+	type CompactTodoRef
+} from './todo.service.js';
 
 export interface ActivitySummaryItem {
 	id: string;
@@ -13,10 +25,15 @@ export interface ActivitySummaryItem {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	focusLevel: FocusLevel;
+	defaultEstimatedMinutes: number | null;
 	archivedAt: string | null;
 	activeSessionStartAt: string | null;
+	activeTodoTitle: string | null;
 	weekSeconds: number;
 	totalSeconds: number;
+	openTodoCount: number;
+	openTodos: CompactTodoRef[];
 }
 
 export interface ActivitySessionRow {
@@ -24,6 +41,8 @@ export interface ActivitySessionRow {
 	startAt: string;
 	endAt: string | null;
 	durationSeconds: number;
+	todoId: string | null;
+	todoTitle: string | null;
 	notes: string | null;
 }
 
@@ -34,9 +53,14 @@ export interface ActivityDetailView {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	focusLevel: FocusLevel;
+	defaultEstimatedMinutes: number | null;
 	archivedAt: string | null;
 	activeSessionStartAt: string | null;
+	activeTodoId: string | null;
+	activeTodoTitle: string | null;
 	stats: ActivityDetailStats;
+	todos: ActivityTodoView[];
 	sessions: ActivitySessionRow[];
 }
 
@@ -50,7 +74,7 @@ export async function listActivitiesWithSummary(
 	const weekStartUtc = zonedDateTimeToUtc(mondayStr, 0, 0, 0, timeZone);
 	const weekEndUtc = zonedDateTimeToUtc(addDays(mondayStr, 7), 0, 0, 0, timeZone);
 
-	const [actRows, sessionRows] = await Promise.all([
+	const [actRows, sessionRows, openTodosMap] = await Promise.all([
 		db
 			.select({
 				id: activities.id,
@@ -59,6 +83,8 @@ export async function listActivitiesWithSummary(
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				focusLevel: activities.focusLevel,
+				defaultEstimatedMinutes: activities.defaultEstimatedMinutes,
 				archivedAt: activities.archivedAt
 			})
 			.from(activities)
@@ -69,22 +95,34 @@ export async function listActivitiesWithSummary(
 			.select({
 				activityId: activitySessions.activityId,
 				startAt: activitySessions.startAt,
-				endAt: activitySessions.endAt
+				endAt: activitySessions.endAt,
+				todoTitle: activityTodos.title
 			})
 			.from(activitySessions)
-			.where(eq(activitySessions.userId, userId))
+			.leftJoin(activityTodos, eq(activitySessions.todoId, activityTodos.id))
+			.where(eq(activitySessions.userId, userId)),
+		listOpenTodosByActivity(userId)
 	]);
 
-	const agg = new Map<string, { activeStart: string | null; weekSec: number; totalSec: number }>();
+	const agg = new Map<
+		string,
+		{
+			activeStart: string | null;
+			activeTodoTitle: string | null;
+			weekSec: number;
+			totalSec: number;
+		}
+	>();
 
 	for (const s of sessionRows) {
 		let entry = agg.get(s.activityId);
 		if (!entry) {
-			entry = { activeStart: null, weekSec: 0, totalSec: 0 };
+			entry = { activeStart: null, activeTodoTitle: null, weekSec: 0, totalSec: 0 };
 			agg.set(s.activityId, entry);
 		}
 		if (s.endAt === null) {
 			entry.activeStart = s.startAt.toISOString();
+			entry.activeTodoTitle = s.todoTitle ?? null;
 		}
 		const end = s.endAt ?? now;
 		entry.totalSec += Math.max(0, Math.floor((end.getTime() - s.startAt.getTime()) / 1000));
@@ -93,6 +131,7 @@ export async function listActivitiesWithSummary(
 
 	return actRows.map((a) => {
 		const aStats = agg.get(a.id);
+		const openTodos = openTodosMap.get(a.id) ?? [];
 		return {
 			id: a.id,
 			name: a.name,
@@ -100,10 +139,15 @@ export async function listActivitiesWithSummary(
 			categoryId: a.categoryId,
 			categoryName: a.categoryName,
 			categoryColor: a.categoryColor ?? 'slate',
+			focusLevel: a.focusLevel,
+			defaultEstimatedMinutes: a.defaultEstimatedMinutes,
 			archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
 			activeSessionStartAt: aStats?.activeStart ?? null,
+			activeTodoTitle: aStats?.activeTodoTitle ?? null,
 			weekSeconds: aStats?.weekSec ?? 0,
-			totalSeconds: aStats?.totalSec ?? 0
+			totalSeconds: aStats?.totalSec ?? 0,
+			openTodoCount: openTodos.length,
+			openTodos
 		};
 	});
 }
@@ -121,6 +165,8 @@ export async function getActivityDetails(
 			categoryId: activities.categoryId,
 			categoryName: categories.name,
 			categoryColor: categories.color,
+			focusLevel: activities.focusLevel,
+			defaultEstimatedMinutes: activities.defaultEstimatedMinutes,
 			archivedAt: activities.archivedAt
 		})
 		.from(activities)
@@ -130,16 +176,22 @@ export async function getActivityDetails(
 
 	if (!act) return null;
 
-	const sessionRows = await db
-		.select({
-			id: activitySessions.id,
-			startAt: activitySessions.startAt,
-			endAt: activitySessions.endAt,
-			notes: activitySessions.notes
-		})
-		.from(activitySessions)
-		.where(and(eq(activitySessions.activityId, activityId), eq(activitySessions.userId, userId)))
-		.orderBy(desc(activitySessions.startAt));
+	const [sessionRows, todos] = await Promise.all([
+		db
+			.select({
+				id: activitySessions.id,
+				startAt: activitySessions.startAt,
+				endAt: activitySessions.endAt,
+				todoId: activitySessions.todoId,
+				todoTitle: activityTodos.title,
+				notes: activitySessions.notes
+			})
+			.from(activitySessions)
+			.leftJoin(activityTodos, eq(activitySessions.todoId, activityTodos.id))
+			.where(and(eq(activitySessions.activityId, activityId), eq(activitySessions.userId, userId)))
+			.orderBy(desc(activitySessions.startAt)),
+		listTodosForActivity(userId, activityId)
+	]);
 
 	const now = new Date();
 	const activeRow = sessionRows.find((s) => s.endAt === null);
@@ -152,9 +204,14 @@ export async function getActivityDetails(
 		categoryId: act.categoryId,
 		categoryName: act.categoryName,
 		categoryColor: act.categoryColor ?? 'slate',
+		focusLevel: act.focusLevel,
+		defaultEstimatedMinutes: act.defaultEstimatedMinutes,
 		archivedAt: act.archivedAt ? act.archivedAt.toISOString() : null,
 		activeSessionStartAt: activeRow ? activeRow.startAt.toISOString() : null,
+		activeTodoId: activeRow?.todoId ?? null,
+		activeTodoTitle: activeRow?.todoTitle ?? null,
 		stats,
+		todos,
 		sessions: sessionRows.map((s) => {
 			const end = s.endAt ?? now;
 			return {
@@ -162,6 +219,8 @@ export async function getActivityDetails(
 				startAt: s.startAt.toISOString(),
 				endAt: s.endAt ? s.endAt.toISOString() : null,
 				durationSeconds: Math.max(0, Math.floor((end.getTime() - s.startAt.getTime()) / 1000)),
+				todoId: s.todoId,
+				todoTitle: s.todoTitle ?? null,
 				notes: s.notes
 			};
 		})
@@ -194,6 +253,8 @@ export async function createActivity(
 		description?: string | null;
 		categoryId?: string | null;
 		newCategoryName?: string | null;
+		focusLevel?: FocusLevel;
+		defaultEstimatedMinutes?: number | null;
 	}
 ): Promise<{ id: string }> {
 	const resolvedCategoryId = await resolveCategoryIdForUser(
@@ -208,7 +269,9 @@ export async function createActivity(
 			userId,
 			name: input.name.trim(),
 			description: input.description?.trim() || null,
-			categoryId: resolvedCategoryId
+			categoryId: resolvedCategoryId,
+			focusLevel: input.focusLevel ?? 'HIGH',
+			defaultEstimatedMinutes: input.defaultEstimatedMinutes ?? null
 		})
 		.returning({ id: activities.id });
 
@@ -223,6 +286,8 @@ export async function updateActivity(
 		description?: string | null;
 		categoryId?: string | null;
 		newCategoryName?: string | null;
+		focusLevel?: FocusLevel;
+		defaultEstimatedMinutes?: number | null;
 	}
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
 	const resolvedCategoryId = await resolveCategoryIdForUser(
@@ -236,7 +301,9 @@ export async function updateActivity(
 		.set({
 			name: input.name.trim(),
 			description: input.description?.trim() || null,
-			categoryId: resolvedCategoryId
+			categoryId: resolvedCategoryId,
+			focusLevel: input.focusLevel ?? 'HIGH',
+			defaultEstimatedMinutes: input.defaultEstimatedMinutes ?? null
 		})
 		.where(and(eq(activities.id, activityId), eq(activities.userId, userId)))
 		.returning({ id: activities.id });

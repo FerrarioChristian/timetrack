@@ -13,11 +13,14 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
 	import ActivityTrendChart from '#lib/components/activities/ActivityTrendChart.svelte';
+	import ActivityTodosPanel from '#lib/components/activities/ActivityTodosPanel.svelte';
 	import SessionHistoryTable from '#lib/components/activities/SessionHistoryTable.svelte';
 	import ManualSessionDialog from '#lib/components/activities/ManualSessionDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
+	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -31,7 +34,18 @@
 	let nowMs = $state(Date.now());
 
 	let color = $derived(getCategoryColor(data.activity.categoryColor));
+	let focus = $derived(getFocusMeta(data.activity.focusLevel));
 	let isRunning = $derived(data.activity.activeSessionStartAt !== null);
+	let openTodosCompact = $derived(
+		data.activity.todos
+			.filter((t) => t.status !== 'DONE')
+			.map((t) => ({
+				id: t.id,
+				title: t.title,
+				estimatedMinutes: t.estimatedMinutes,
+				plannedDate: t.plannedDate
+			}))
+	);
 	let liveElapsed = $derived(
 		data.activity.activeSessionStartAt
 			? Math.max(
@@ -73,6 +87,10 @@
 						{data.activity.categoryName}
 					</Badge>
 				{/if}
+				<Badge variant="outline" class="gap-1.5 font-normal {focus.badgeClass}">
+					<span class="size-1.5 rounded-full {focus.dotClass}"></span>
+					{focus.label}
+				</Badge>
 			</div>
 			{#if data.activity.description}
 				<p class="max-w-2xl text-sm text-muted-foreground">{data.activity.description}</p>
@@ -82,24 +100,40 @@
 		<div class="flex flex-wrap items-center gap-2">
 			{#if isRunning}
 				<div
-					class="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-sm font-medium text-emerald-700 tabular-nums dark:text-emerald-300"
+					class="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 font-mono text-sm font-medium text-emerald-700 tabular-nums dark:text-emerald-300"
 				>
 					<span class="size-2 animate-pulse rounded-full bg-emerald-500"></span>
 					{formatClock(liveElapsed)}
+					{#if data.activity.activeTodoTitle}
+						<span class="max-w-36 truncate font-sans text-xs font-normal opacity-80">
+							· {data.activity.activeTodoTitle}
+						</span>
+					{/if}
 				</div>
-				<form method="POST" action="?/stop" use:enhance>
-					<Button type="submit" variant="destructive" size="sm">
-						<Square class="size-3.5 fill-current" />
-						{m.dashboard_stop_tracking()}
-					</Button>
-				</form>
+				<Button
+					variant="destructive"
+					size="sm"
+					disabled={timerFlow.busy}
+					onclick={() => timerFlow.requestStopByActivityId(data.activity.id, data.activity.name)}
+				>
+					<Square class="size-3.5 fill-current" />
+					{m.dashboard_stop_tracking()}
+				</Button>
 			{:else}
-				<form method="POST" action="?/start" use:enhance>
-					<Button type="submit" size="sm">
-						<Play class="size-3.5" />
-						{m.activities_start()}
-					</Button>
-				</form>
+				<Button
+					size="sm"
+					disabled={timerFlow.busy}
+					onclick={() =>
+						timerFlow.requestStart({
+							activityId: data.activity.id,
+							activityName: data.activity.name,
+							focusLevel: data.activity.focusLevel,
+							openTodos: openTodosCompact
+						})}
+				>
+					<Play class="size-3.5" />
+					{m.activities_start()}
+				</Button>
 				<Button
 					variant="outline"
 					size="sm"
@@ -175,6 +209,14 @@
 		</Card.Root>
 	</div>
 
+	<ActivityTodosPanel
+		activityId={data.activity.id}
+		activityName={data.activity.name}
+		activityFocusLevel={data.activity.focusLevel}
+		activeTodoId={data.activity.activeTodoId}
+		todos={data.activity.todos}
+	/>
+
 	<Card.Root>
 		<Card.Header class="pb-2">
 			<Card.Title class="text-sm font-medium">{m.activity_details_trend_title()}</Card.Title>
@@ -225,6 +267,7 @@
 
 <ManualSessionDialog
 	bind:open={sessionDialogOpen}
+	todos={data.activity.todos.map((t) => ({ id: t.id, title: t.title }))}
 	editing={editingSession}
 	onClose={() => {
 		sessionDialogOpen = false;

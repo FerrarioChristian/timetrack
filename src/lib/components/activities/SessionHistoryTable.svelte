@@ -42,7 +42,7 @@
 				<Table.Head>{m.activity_details_start_time()}</Table.Head>
 				<Table.Head>{m.activity_details_end_time()}</Table.Head>
 				<Table.Head>{m.activity_details_duration()}</Table.Head>
-				<Table.Head class="hidden md:table-cell">{m.common_notes()}</Table.Head>
+				<Table.Head class="hidden md:table-cell">Todo & {m.common_notes()}</Table.Head>
 				<Table.Head class="w-24 text-right">{m.common_actions()}</Table.Head>
 			</Table.Row>
 		</Table.Header>
@@ -71,8 +71,19 @@
 					<Table.Cell class="font-mono font-medium tabular-nums">
 						{isLive ? formatClock(liveSec) : formatDuration(session.durationSeconds)}
 					</Table.Cell>
-					<Table.Cell class="hidden max-w-64 truncate text-muted-foreground md:table-cell">
-						{session.notes ?? '—'}
+					<Table.Cell class="hidden max-w-80 md:table-cell">
+						<div class="flex flex-wrap items-center gap-1.5">
+							{#if session.todoTitle}
+								<Badge variant="secondary" class="max-w-44 truncate font-normal">
+									{session.todoTitle}
+								</Badge>
+							{/if}
+							{#if session.notes}
+								<span class="truncate text-muted-foreground">{session.notes}</span>
+							{:else if !session.todoTitle}
+								<span class="text-muted-foreground">—</span>
+							{/if}
+						</div>
 					</Table.Cell>
 					<Table.Cell class="text-right">
 						{#if !isLive}

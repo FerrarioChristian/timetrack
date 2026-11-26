@@ -1,0 +1,364 @@
+import { and, asc, eq, gte, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
+import { db } from '#lib/server/db/index.js';
+import {
+	activities,
+	activitySessions,
+	activityTodos,
+	categories,
+	type FocusLevel,
+	type TimeSlot,
+	type TodoStatus
+} from '#lib/server/db/schema.js';
+
+export interface ActivityTodoView {
+	id: string;
+	activityId: string;
+	activityName: string;
+	categoryName: string | null;
+	categoryColor: string;
+	title: string;
+	notes: string | null;
+	status: TodoStatus;
+	estimatedMinutes: number | null;
+	plannedDate: string | null;
+	timeSlot: TimeSlot;
+	preferredTime: string | null;
+	focusLevel: FocusLevel;
+	focusLevelOverride: FocusLevel | null;
+	trackedSeconds: number;
+	completedAt: string | null;
+	createdAt: string;
+}
+
+export interface CompactTodoRef {
+	id: string;
+	title: string;
+	estimatedMinutes: number | null;
+	plannedDate: string | null;
+}
+
+export async function listTodosForActivity(
+	userId: string,
+	activityId: string
+): Promise<ActivityTodoView[]> {
+	const [todoRows, sessionRows] = await Promise.all([
+		db
+			.select({
+				id: activityTodos.id,
+				activityId: activityTodos.activityId,
+				activityName: activities.name,
+				activityFocus: activities.focusLevel,
+				categoryName: categories.name,
+				categoryColor: categories.color,
+				title: activityTodos.title,
+				notes: activityTodos.notes,
+				status: activityTodos.status,
+				estimatedMinutes: activityTodos.estimatedMinutes,
+				plannedDate: activityTodos.plannedDate,
+				timeSlot: activityTodos.timeSlot,
+				preferredTime: activityTodos.preferredTime,
+				focusLevelOverride: activityTodos.focusLevelOverride,
+				completedAt: activityTodos.completedAt,
+				createdAt: activityTodos.createdAt
+			})
+			.from(activityTodos)
+			.innerJoin(activities, eq(activityTodos.activityId, activities.id))
+			.leftJoin(categories, eq(activities.categoryId, categories.id))
+			.where(and(eq(activityTodos.userId, userId), eq(activityTodos.activityId, activityId)))
+			.orderBy(
+				asc(activityTodos.status),
+				asc(activityTodos.sortOrder),
+				asc(activityTodos.createdAt)
+			),
+		db
+			.select({
+				todoId: activitySessions.todoId,
+				startAt: activitySessions.startAt,
+				endAt: activitySessions.endAt
+			})
+			.from(activitySessions)
+			.where(
+				and(
+					eq(activitySessions.userId, userId),
+					eq(activitySessions.activityId, activityId),
+					isNotNull(activitySessions.todoId)
+				)
+			)
+	]);
+
+	const nowMs = Date.now();
+	const secondsByTodo = new Map<string, number>();
+	for (const s of sessionRows) {
+		if (!s.todoId) continue;
+		const endMs = s.endAt ? s.endAt.getTime() : nowMs;
+		const sec = Math.max(0, Math.floor((endMs - s.startAt.getTime()) / 1000));
+		secondsByTodo.set(s.todoId, (secondsByTodo.get(s.todoId) ?? 0) + sec);
+	}
+
+	return todoRows.map((t) => ({
+		id: t.id,
+		activityId: t.activityId,
+		activityName: t.activityName,
+		categoryName: t.categoryName,
+		categoryColor: t.categoryColor ?? 'slate',
+		title: t.title,
+		notes: t.notes,
+		status: t.status,
+		estimatedMinutes: t.estimatedMinutes,
+		plannedDate: t.plannedDate,
+		timeSlot: t.timeSlot,
+		preferredTime: t.preferredTime,
+		focusLevel: t.focusLevelOverride ?? t.activityFocus,
+		focusLevelOverride: t.focusLevelOverride,
+		trackedSeconds: secondsByTodo.get(t.id) ?? 0,
+		completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+		createdAt: t.createdAt.toISOString()
+	}));
+}
+
+export async function listOpenTodosByActivity(
+	userId: string
+): Promise<Map<string, CompactTodoRef[]>> {
+	const rows = await db
+		.select({
+			id: activityTodos.id,
+			activityId: activityTodos.activityId,
+			title: activityTodos.title,
+			estimatedMinutes: activityTodos.estimatedMinutes,
+			plannedDate: activityTodos.plannedDate
+		})
+		.from(activityTodos)
+		.where(and(eq(activityTodos.userId, userId), ne(activityTodos.status, 'DONE')))
+		.orderBy(asc(activityTodos.sortOrder), asc(activityTodos.createdAt));
+
+	const map = new Map<string, CompactTodoRef[]>();
+	for (const r of rows) {
+		const list = map.get(r.activityId) ?? [];
+		list.push({
+			id: r.id,
+			title: r.title,
+			estimatedMinutes: r.estimatedMinutes,
+			plannedDate: r.plannedDate
+		});
+		map.set(r.activityId, list);
+	}
+	return map;
+}
+
+export async function listPlannedTodosForRange(params: {
+	userId: string;
+	rangeStart: string;
+	rangeEnd: string;
+	includeOverdueOpenBefore?: string;
+}): Promise<ActivityTodoView[]> {
+	const { userId, rangeStart, rangeEnd, includeOverdueOpenBefore } = params;
+
+	const dateFilter = includeOverdueOpenBefore
+		? or(
+				and(gte(activityTodos.plannedDate, rangeStart), lte(activityTodos.plannedDate, rangeEnd)),
+				and(
+					isNotNull(activityTodos.plannedDate),
+					lte(activityTodos.plannedDate, includeOverdueOpenBefore),
+					ne(activityTodos.status, 'DONE')
+				)
+			)
+		: and(gte(activityTodos.plannedDate, rangeStart), lte(activityTodos.plannedDate, rangeEnd));
+
+	const rows = await db
+		.select({
+			id: activityTodos.id,
+			activityId: activityTodos.activityId,
+			activityName: activities.name,
+			activityFocus: activities.focusLevel,
+			categoryName: categories.name,
+			categoryColor: categories.color,
+			title: activityTodos.title,
+			notes: activityTodos.notes,
+			status: activityTodos.status,
+			estimatedMinutes: activityTodos.estimatedMinutes,
+			plannedDate: activityTodos.plannedDate,
+			timeSlot: activityTodos.timeSlot,
+			preferredTime: activityTodos.preferredTime,
+			focusLevelOverride: activityTodos.focusLevelOverride,
+			completedAt: activityTodos.completedAt,
+			createdAt: activityTodos.createdAt
+		})
+		.from(activityTodos)
+		.innerJoin(activities, eq(activityTodos.activityId, activities.id))
+		.leftJoin(categories, eq(activities.categoryId, categories.id))
+		.where(and(eq(activityTodos.userId, userId), isNull(activities.archivedAt), dateFilter))
+		.orderBy(
+			asc(activityTodos.plannedDate),
+			asc(activityTodos.sortOrder),
+			asc(activityTodos.createdAt)
+		);
+
+	if (rows.length === 0) return [];
+
+	const sessionRows = await db
+		.select({
+			todoId: activitySessions.todoId,
+			startAt: activitySessions.startAt,
+			endAt: activitySessions.endAt
+		})
+		.from(activitySessions)
+		.where(and(eq(activitySessions.userId, userId), isNotNull(activitySessions.todoId)));
+
+	const nowMs = Date.now();
+	const secondsByTodo = new Map<string, number>();
+	for (const s of sessionRows) {
+		if (!s.todoId) continue;
+		const endMs = s.endAt ? s.endAt.getTime() : nowMs;
+		const sec = Math.max(0, Math.floor((endMs - s.startAt.getTime()) / 1000));
+		secondsByTodo.set(s.todoId, (secondsByTodo.get(s.todoId) ?? 0) + sec);
+	}
+
+	return rows.map((t) => ({
+		id: t.id,
+		activityId: t.activityId,
+		activityName: t.activityName,
+		categoryName: t.categoryName,
+		categoryColor: t.categoryColor ?? 'slate',
+		title: t.title,
+		notes: t.notes,
+		status: t.status,
+		estimatedMinutes: t.estimatedMinutes,
+		plannedDate: t.plannedDate,
+		timeSlot: t.timeSlot,
+		preferredTime: t.preferredTime,
+		focusLevel: t.focusLevelOverride ?? t.activityFocus,
+		focusLevelOverride: t.focusLevelOverride,
+		trackedSeconds: secondsByTodo.get(t.id) ?? 0,
+		completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+		createdAt: t.createdAt.toISOString()
+	}));
+}
+
+export async function createTodo(
+	userId: string,
+	activityId: string,
+	input: {
+		title: string;
+		notes?: string | null;
+		estimatedMinutes?: number | null;
+		plannedDate?: string | null;
+		timeSlot?: TimeSlot;
+		preferredTime?: string | null;
+		focusLevelOverride?: FocusLevel | null;
+	}
+): Promise<{ ok: true; id: string } | { ok: false; error: 'ACTIVITY_NOT_FOUND' }> {
+	const [owned] = await db
+		.select({ id: activities.id })
+		.from(activities)
+		.where(and(eq(activities.id, activityId), eq(activities.userId, userId)))
+		.limit(1);
+
+	if (!owned) return { ok: false, error: 'ACTIVITY_NOT_FOUND' };
+
+	const existing = await db
+		.select({ sortOrder: activityTodos.sortOrder })
+		.from(activityTodos)
+		.where(and(eq(activityTodos.activityId, activityId), eq(activityTodos.userId, userId)));
+	const nextSort = existing.length > 0 ? Math.max(...existing.map((e) => e.sortOrder)) + 1 : 0;
+
+	const [created] = await db
+		.insert(activityTodos)
+		.values({
+			userId,
+			activityId,
+			title: input.title.trim(),
+			notes: input.notes?.trim() || null,
+			estimatedMinutes: input.estimatedMinutes ?? null,
+			plannedDate: input.plannedDate?.trim() || null,
+			timeSlot: input.timeSlot ?? 'FLEXIBLE',
+			preferredTime: input.preferredTime?.trim() || null,
+			focusLevelOverride: input.focusLevelOverride ?? null,
+			sortOrder: nextSort
+		})
+		.returning({ id: activityTodos.id });
+
+	return { ok: true, id: created.id };
+}
+
+export async function updateTodo(
+	userId: string,
+	todoId: string,
+	input: {
+		title: string;
+		notes?: string | null;
+		estimatedMinutes?: number | null;
+		plannedDate?: string | null;
+		timeSlot?: TimeSlot;
+		preferredTime?: string | null;
+		focusLevelOverride?: FocusLevel | null;
+	}
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const updated = await db
+		.update(activityTodos)
+		.set({
+			title: input.title.trim(),
+			notes: input.notes?.trim() || null,
+			estimatedMinutes: input.estimatedMinutes ?? null,
+			plannedDate: input.plannedDate?.trim() || null,
+			timeSlot: input.timeSlot ?? 'FLEXIBLE',
+			preferredTime: input.preferredTime?.trim() || null,
+			focusLevelOverride: input.focusLevelOverride ?? null
+		})
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
+		.returning({ id: activityTodos.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
+export async function toggleTodoStatus(
+	userId: string,
+	todoId: string
+): Promise<{ ok: true; status: TodoStatus } | { ok: false; error: 'NOT_FOUND' }> {
+	const [existing] = await db
+		.select({ id: activityTodos.id, status: activityTodos.status })
+		.from(activityTodos)
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
+		.limit(1);
+
+	if (!existing) return { ok: false, error: 'NOT_FOUND' };
+
+	const nextStatus: TodoStatus = existing.status === 'DONE' ? 'OPEN' : 'DONE';
+	await db
+		.update(activityTodos)
+		.set({
+			status: nextStatus,
+			completedAt: nextStatus === 'DONE' ? new Date() : null
+		})
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)));
+
+	return { ok: true, status: nextStatus };
+}
+
+export async function postponeTodo(
+	userId: string,
+	todoId: string,
+	plannedDate: string
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const updated = await db
+		.update(activityTodos)
+		.set({ plannedDate })
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
+		.returning({ id: activityTodos.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
+export async function deleteTodo(
+	userId: string,
+	todoId: string
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const deleted = await db
+		.delete(activityTodos)
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
+		.returning({ id: activityTodos.id });
+
+	if (deleted.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}

@@ -28,7 +28,9 @@ export const actions: Actions = {
 			name: fd.get('name'),
 			description: fd.get('description') || null,
 			categoryId: fd.get('categoryId') || null,
-			newCategoryName: fd.get('newCategoryName') || null
+			newCategoryName: fd.get('newCategoryName') || null,
+			focusLevel: fd.get('focusLevel') || 'HIGH',
+			defaultEstimatedMinutes: fd.get('defaultEstimatedMinutes') || null
 		});
 		if (!parsed.success) {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
@@ -46,7 +48,9 @@ export const actions: Actions = {
 			name: fd.get('name'),
 			description: fd.get('description') || null,
 			categoryId: fd.get('categoryId') || null,
-			newCategoryName: fd.get('newCategoryName') || null
+			newCategoryName: fd.get('newCategoryName') || null,
+			focusLevel: fd.get('focusLevel') || 'HIGH',
+			defaultEstimatedMinutes: fd.get('defaultEstimatedMinutes') || null
 		});
 		if (!parsed.success) {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });

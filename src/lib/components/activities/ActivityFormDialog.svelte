@@ -7,6 +7,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -17,6 +18,8 @@
 			name: string;
 			description: string | null;
 			categoryId: string | null;
+			focusLevel?: FocusLevel;
+			defaultEstimatedMinutes?: number | null;
 		} | null;
 		onClose: () => void;
 	}
@@ -27,6 +30,8 @@
 	let description = $state('');
 	let categoryId = $state('__none__');
 	let newCategoryName = $state('');
+	let focusLevel = $state<FocusLevel>('HIGH');
+	let defaultEstimatedMinutes = $state('');
 	let submitting = $state(false);
 
 	let selectedCategoryLabel = $derived(
@@ -35,12 +40,18 @@
 			: (categories.find((c) => c.id === categoryId)?.name ?? m.common_uncategorized())
 	);
 
+	let selectedFocusLabel = $derived(FOCUS_LEVEL_META[focusLevel].label);
+
 	$effect(() => {
 		if (open) {
 			name = editing?.name ?? '';
 			description = editing?.description ?? '';
 			categoryId = editing?.categoryId || '__none__';
 			newCategoryName = '';
+			focusLevel = editing?.focusLevel ?? 'HIGH';
+			defaultEstimatedMinutes = editing?.defaultEstimatedMinutes
+				? String(editing.defaultEstimatedMinutes)
+				: '';
 		}
 	});
 </script>
@@ -74,6 +85,7 @@
 			{#if editing}
 				<input type="hidden" name="id" value={editing.id} />
 			{/if}
+			<input type="hidden" name="focusLevel" value={focusLevel} />
 
 			<div class="space-y-1.5">
 				<Label for="act-name">{m.common_name()}</Label>
@@ -83,7 +95,7 @@
 					required
 					maxlength={100}
 					bind:value={name}
-					placeholder="Full-Stack Architecture"
+					placeholder="TimeTrack App"
 				/>
 			</div>
 
@@ -97,6 +109,43 @@
 					bind:value={description}
 					placeholder="Short context or scope..."
 				/>
+			</div>
+
+			<div class="grid grid-cols-2 gap-3">
+				<div class="space-y-1.5">
+					<Label for="act-focus">{m.focus_level()}</Label>
+					<Select.Root type="single" bind:value={focusLevel}>
+						<Select.Trigger id="act-focus" class="w-full">
+							<span data-slot="select-value" class="flex items-center gap-1.5">
+								<span class="size-2 rounded-full {FOCUS_LEVEL_META[focusLevel].dotClass}"></span>
+								{selectedFocusLabel}
+							</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each FOCUS_LEVELS as lvl (lvl)}
+								<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
+									<span class="flex items-center gap-2">
+										<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+										{FOCUS_LEVEL_META[lvl].label}
+									</span>
+								</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="act-est">Default session (min)</Label>
+					<Input
+						id="act-est"
+						name="defaultEstimatedMinutes"
+						type="number"
+						min={1}
+						max={720}
+						placeholder="60"
+						bind:value={defaultEstimatedMinutes}
+					/>
+				</div>
 			</div>
 
 			<div class="space-y-1.5">
