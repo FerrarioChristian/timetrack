@@ -42,7 +42,7 @@
 		<Input bind:value={search} placeholder={m.common_search()} class="h-8 pl-8 text-sm" />
 	</div>
 
-	<Card.Root class="border-border/80 shadow-none">
+	<Card.Root>
 		{#if filtered.length === 0}
 			<Card.Content class="py-12 text-center text-sm text-muted-foreground">
 				{m.routines_empty_all()}

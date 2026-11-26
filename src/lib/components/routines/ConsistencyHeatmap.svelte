@@ -60,7 +60,7 @@
 	}
 </script>
 
-<Card.Root class="border-border/80 shadow-none">
+<Card.Root>
 	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
 		<div>
 			<Card.Title class="text-base font-medium">{m.heatmap_title()}</Card.Title>

@@ -47,7 +47,7 @@
 			<h1 class="text-2xl font-semibold tracking-tight">{m.calendar_title()}</h1>
 			<p class="text-sm text-muted-foreground">{m.calendar_subtitle()}</p>
 		</div>
-		<Button size="sm" onclick={() => openCreatePlan(data.calendar.todayStr)}>
+		<Button onclick={() => openCreatePlan(data.calendar.todayStr)}>
 			<Plus class="size-4" />
 			{m.calendar_new_item()}
 		</Button>

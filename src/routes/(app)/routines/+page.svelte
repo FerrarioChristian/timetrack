@@ -63,7 +63,6 @@
 			<p class="text-sm text-muted-foreground">{m.routines_subtitle()}</p>
 		</div>
 		<Button
-			size="sm"
 			onclick={() => {
 				editingRoutine = null;
 				formOpen = true;
@@ -85,7 +84,7 @@
 
 		<Tabs.Content value="today" class="mt-5 space-y-5">
 			<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_due()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -99,7 +98,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_estimated()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -108,7 +107,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_completed_today()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -120,7 +119,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_on_time()}</p>
 						<p
@@ -154,7 +153,7 @@
 			{/if}
 
 			{#if dueSessionGroups.length === 0}
-				<Card.Root class="border-dashed shadow-none">
+				<Card.Root class="border-dashed">
 					<Card.Content class="flex flex-col items-center justify-center gap-2 py-14 text-center">
 						<CheckCircle2 class="size-8 text-emerald-500" />
 						<p class="text-sm font-medium">{m.routines_empty_today()}</p>
@@ -200,7 +199,7 @@
 
 		<Tabs.Content value="stats" class="mt-5 space-y-5">
 			<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_on_time()}</p>
 						<p
@@ -211,7 +210,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_completed_month()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -220,7 +219,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_actual_week()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -229,7 +228,7 @@
 					</Card.Content>
 				</Card.Root>
 
-				<Card.Root class="border-border/80 shadow-none">
+				<Card.Root>
 					<Card.Content class="p-4">
 						<p class="text-xs text-muted-foreground">{m.routines_kpi_avg_duration()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -251,7 +250,7 @@
 				todayStr={data.todayStr}
 			/>
 
-			<Card.Root class="border-border/80 shadow-none">
+			<Card.Root>
 				<Card.Header class="pb-2">
 					<Card.Title class="text-base font-medium">
 						Completions by Session Group (This Week)

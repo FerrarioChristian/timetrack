@@ -39,7 +39,7 @@
 </script>
 
 <Card.Root
-	class="group flex flex-col justify-between border-border/80 shadow-none transition-colors hover:border-border {isRunning
+	class="group flex flex-col justify-between transition-colors hover:border-border {isRunning
 		? 'ring-1 ring-emerald-500/40'
 		: ''} {activity.archivedAt ? 'opacity-70' : ''}"
 >

@@ -18,7 +18,7 @@
 	let { summary, onStartSession, onOpenTimer, onEdit }: Props = $props();
 </script>
 
-<Card.Root class="overflow-hidden border-border/80 shadow-none">
+<Card.Root class="overflow-hidden">
 	<Card.Header
 		class="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/25 py-3"
 	>

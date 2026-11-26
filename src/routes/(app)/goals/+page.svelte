@@ -30,7 +30,6 @@
 			<p class="text-sm text-muted-foreground">{m.goals_subtitle()}</p>
 		</div>
 		<Button
-			size="sm"
 			onclick={() => {
 				editing = null;
 				dialogOpen = true;
@@ -42,7 +41,7 @@
 	</div>
 
 	{#if data.goals.length === 0}
-		<Card.Root class="border-dashed shadow-none">
+		<Card.Root class="border-dashed">
 			<Card.Content class="flex flex-col items-center justify-center gap-3 py-14 text-center">
 				<div class="flex size-10 items-center justify-center rounded-lg bg-muted">
 					<Target class="size-5 text-muted-foreground" />

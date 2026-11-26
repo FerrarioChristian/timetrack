@@ -42,13 +42,13 @@
 			<h1 class="text-2xl font-semibold tracking-tight">{m.categories_title()}</h1>
 			<p class="text-sm text-muted-foreground">{m.categories_subtitle()}</p>
 		</div>
-		<Button size="sm" onclick={openCreate}>
+		<Button onclick={openCreate}>
 			<Plus class="size-4" />
 			{m.categories_new()}
 		</Button>
 	</div>
 
-	<Card.Root class="border-border/80 shadow-none">
+	<Card.Root>
 		{#if data.categories.length === 0}
 			<Card.Content class="flex flex-col items-center justify-center gap-3 py-14 text-center">
 				<div class="flex size-10 items-center justify-center rounded-lg bg-muted">

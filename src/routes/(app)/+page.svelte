@@ -27,7 +27,7 @@
 			<h1 class="text-2xl font-semibold tracking-tight">{m.dashboard_title()}</h1>
 			<p class="text-sm text-muted-foreground">{m.dashboard_subtitle()}</p>
 		</div>
-		<Button href="/calendar" variant="outline" size="sm">
+		<Button href="/calendar" variant="outline">
 			<CalendarDays class="size-4" />
 			{m.nav_calendar()}
 		</Button>
@@ -42,19 +42,19 @@
 	<ActiveSessionsStrip sessions={data.overview.activeSessions} />
 
 	<div class="grid gap-6 lg:grid-cols-3">
-		<Card.Root class="border-border/80 shadow-none lg:col-span-2">
-			<Card.Header class="pb-2">
-				<Card.Title class="text-base font-medium">{m.dashboard_category_chart_title()}</Card.Title>
-				<Card.Description class="text-xs">{m.dashboard_category_chart_subtitle()}</Card.Description>
+		<Card.Root class="lg:col-span-2">
+			<Card.Header>
+				<Card.Title>{m.dashboard_category_chart_title()}</Card.Title>
+				<Card.Description>{m.dashboard_category_chart_subtitle()}</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<WeeklyCategoryChart breakdown={data.overview.stats.categoryBreakdown} />
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root class="border-border/80 shadow-none">
-			<Card.Header class="pb-3">
-				<Card.Title class="text-base font-medium">{m.dashboard_today_routines_title()}</Card.Title>
+		<Card.Root>
+			<Card.Header>
+				<Card.Title>{m.dashboard_today_routines_title()}</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				<TodayRoutinesPreview routines={data.overview.dueRoutines} />
@@ -63,12 +63,10 @@
 	</div>
 
 	{#if data.overview.quickActivities.length > 0}
-		<Card.Root class="border-border/80 shadow-none">
-			<Card.Header class="flex flex-row items-center justify-between pb-3">
-				<Card.Title class="text-sm font-medium text-muted-foreground">
-					{m.dashboard_quick_start()}
-				</Card.Title>
-				<Button href="/activities" variant="ghost" size="xs">View all</Button>
+		<Card.Root>
+			<Card.Header class="flex flex-row items-center justify-between">
+				<Card.Title class="text-base">{m.dashboard_quick_start()}</Card.Title>
+				<Button href="/activities" variant="ghost" size="sm">View all</Button>
 			</Card.Header>
 			<Card.Content class="flex flex-wrap gap-2">
 				{#each data.overview.quickActivities as act (act.id)}

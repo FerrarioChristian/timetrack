@@ -118,7 +118,7 @@
 	</div>
 
 	<div class="grid gap-4 md:grid-cols-2">
-		<Card.Root class="border-border/80 shadow-none">
+		<Card.Root>
 			<Card.Header class="pb-2">
 				<Card.Title class="text-sm font-medium text-muted-foreground">
 					{m.activity_details_stats_week()}
@@ -146,7 +146,7 @@
 			</Card.Content>
 		</Card.Root>
 
-		<Card.Root class="border-border/80 shadow-none">
+		<Card.Root>
 			<Card.Header class="pb-2">
 				<Card.Title class="text-sm font-medium text-muted-foreground">
 					{m.activity_details_stats_month()}
@@ -175,7 +175,7 @@
 		</Card.Root>
 	</div>
 
-	<Card.Root class="border-border/80 shadow-none">
+	<Card.Root>
 		<Card.Header class="pb-2">
 			<Card.Title class="text-sm font-medium">{m.activity_details_trend_title()}</Card.Title>
 		</Card.Header>
@@ -187,7 +187,7 @@
 		</Card.Content>
 	</Card.Root>
 
-	<Card.Root class="border-border/80 shadow-none">
+	<Card.Root>
 		<Card.Header class="flex flex-row items-center justify-between gap-2 pb-3">
 			<Card.Title class="text-base font-medium">{m.activity_details_sessions_title()}</Card.Title>
 			<Button

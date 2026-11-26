@@ -31,8 +31,8 @@
 	});
 </script>
 
-<Card.Root class="flex flex-col justify-between border-border/80 shadow-none">
-	<Card.Header class="pb-3">
+<Card.Root class="flex flex-col justify-between">
+	<Card.Header>
 		<div class="flex items-start justify-between gap-2">
 			<div class="min-w-0 flex-1 space-y-1.5">
 				<div class="flex items-center gap-2">
@@ -43,16 +43,16 @@
 					{:else}
 						<ListChecks class="size-4 shrink-0 text-muted-foreground" />
 					{/if}
-					<h3 class="truncate text-base font-semibold tracking-tight">{goal.targetName}</h3>
+					<Card.Title class="truncate text-base">{goal.targetName}</Card.Title>
 				</div>
 
 				<div class="flex flex-wrap items-center gap-1.5">
-					<Badge variant="outline" class="h-5 px-1.5 text-[11px] font-normal">
+					<Badge variant="outline" class="font-normal">
 						{goal.period === 'WEEKLY' ? m.goals_period_weekly() : m.goals_period_monthly()}
 					</Badge>
 					<Badge
 						variant="outline"
-						class="h-5 px-1.5 text-[11px] font-normal {goal.goalType === 'LIMIT'
+						class="font-normal {goal.goalType === 'LIMIT'
 							? 'border-amber-300/70 text-amber-700 dark:border-amber-800 dark:text-amber-300'
 							: color.badgeClass}"
 					>

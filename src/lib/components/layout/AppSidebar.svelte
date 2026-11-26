@@ -141,7 +141,7 @@
 		</Sidebar.Group>
 	</Sidebar.Content>
 
-	<Sidebar.Separator />
+	<Sidebar.Separator class="mx-0" />
 
 	<Sidebar.Footer>
 		<Sidebar.Menu>
