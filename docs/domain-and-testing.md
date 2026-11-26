@@ -10,11 +10,13 @@ All non-trivial algorithms are isolated as **pure TypeScript functions** with ze
 | ------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/lib/utils/date.ts`               | Shared                                   | Timezone-safe `'YYYY-MM-DD'` helpers (`toLocalDateString`, `addDays`, `diffDays`, `getIsoWeekday`, `startOfIsoWeek`, `endOfIsoWeek`, `zonedDateTimeToUtc`)    |
 | `src/lib/utils/duration.ts`           | Shared                                   | `formatDuration`, `formatMinutes`, `formatClock` (no 24h wrap), `formatMinSec`, `formatDeltaSeconds` (`+3m 05s`)                                              |
+| `src/lib/utils/focus.ts`              | Shared                                   | 3-tier `FocusLevel` (`LOW`/`MEDIUM`/`HIGH`), `TimeSlot` metadata, and `checkFocusCompatibility()` soft-conflict matrix                                        |
 | `src/lib/domain/heatmap.ts`           | Shared (re-exported in `server/domain/`) | `buildConsistencyHeatmap()` — 26w+ grid without truncating current week; computes global and per-routine `currentStreak` (with today grace) & `longestStreak` |
-| `src/lib/server/domain/duration.ts`   | Server                                   | `clipSessionSecondsToRange()` and `splitSessionByDay()` for accurate midnight & week-boundary crossing                                                        |
-| `src/lib/server/domain/recurrence.ts` | Server                                   | `computeNextDueDate()`, `evaluateRoutine()`, `describeRecurrence()`                                                                                           |
-| `src/lib/server/domain/projection.ts` | Server                                   | `projectRoutinesForRange()` — merges past completions, today due/overdue, and future occurrences over any Month/Week window                                   |
-| `src/lib/server/domain/stats.ts`      | Server                                   | `computeDashboardStats()`, `computeGoalProgress()` (`TARGET` & `LIMIT`), `computeActivityDetailStats()` (14-day trend + completed-only session average)       |
+| `src/lib/server/domain/duration.ts`   | Server                                   | `clipSessionSecondsToRange()`, `splitSessionByDay()`, `mergeTimeIntervals()`, `computeWallClockSecondsInRange()`, `computeRawSecondsInRange()`                |
+| `src/lib/server/domain/budget.ts`     | Server                                   | `computeClockSpanMinutes()` and `computeDailyBudget()` — waking capacity from sleep log/target, 🔴/🟡/🟢 planned split, free space, multitask bonus           |
+| `src/lib/server/domain/recurrence.ts` | Server                                   | `computeNextDueDate()`, `computeSkipUntilDate()`, `evaluateRoutine()` (with `postponedUntil`, `skippedUntil`, `pulledToDate`), `describeRecurrence()`         |
+| `src/lib/server/domain/projection.ts` | Server                                   | `projectRoutinesForRange()` — merges past completions, today due/overdue/pulled, and future occurrences over any Month/Week window                            |
+| `src/lib/server/domain/stats.ts`      | Server                                   | `computeDashboardStats()` (wall-clock + raw), `computeGoalProgress()` (`TARGET` & `LIMIT`), `computeActivityDetailStats()` (14-day trend + session avg)       |
 
 ---
 

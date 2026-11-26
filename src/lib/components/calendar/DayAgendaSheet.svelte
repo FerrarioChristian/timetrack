@@ -5,13 +5,16 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Clock from '@lucide/svelte/icons/clock';
+	import Moon from '@lucide/svelte/icons/moon';
 	import { toast } from 'svelte-sonner';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { formatDuration, formatMinutes } from '#lib/utils/duration.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { parseDateString } from '#lib/utils/date.js';
 	import type {
 		CalendarDayView,
@@ -40,16 +43,36 @@
 			timeZone: 'UTC'
 		}).format(parseDateString(day.date));
 	});
+
+	let toggleTodoForm: HTMLFormElement | undefined = $state();
+	let toggleTodoId = $state('');
+
+	function triggerToggleTodo(id: string) {
+		toggleTodoId = id;
+		queueMicrotask(() => toggleTodoForm?.requestSubmit());
+	}
 </script>
+
+<form bind:this={toggleTodoForm} method="POST" action="?/toggleTodo" class="hidden" use:enhance>
+	<input type="hidden" name="todoId" value={toggleTodoId} />
+</form>
 
 <Sheet.Root bind:open>
 	<Sheet.Content side="right" class="flex w-full flex-col overflow-y-auto sm:max-w-lg">
 		{#if day}
 			<Sheet.Header class="border-b pr-14">
 				<div class="flex items-start justify-between gap-3">
-					<div class="min-w-0">
+					<div class="min-w-0 space-y-1">
 						<Sheet.Title class="text-lg">{formattedDate}</Sheet.Title>
-						<Sheet.Description class="font-mono text-xs">{day.date}</Sheet.Description>
+						<div class="flex flex-wrap items-center gap-2">
+							<Sheet.Description class="font-mono text-xs">{day.date}</Sheet.Description>
+							{#if day.sleepMinutes}
+								<Badge variant="outline" class="gap-1 font-mono font-normal tabular-nums">
+									<Moon class="size-3 text-indigo-500" />
+									{formatDuration(day.sleepMinutes * 60)}
+								</Badge>
+							{/if}
+						</div>
 					</div>
 					<Button size="sm" class="shrink-0" onclick={() => onAddPlan(day.date)}>
 						<Plus class="size-4" />
@@ -85,9 +108,49 @@
 						</div>
 					{/if}
 
-					{#if day.workTargets.length === 0 && day.trackedSessions.length === 0}
+					{#if day.workTargets.length === 0 && day.plannedTodos.length === 0 && day.trackedSessions.length === 0}
 						<p class="text-sm text-muted-foreground">{m.calendar_empty_work()}</p>
 					{:else}
+						{#if day.plannedTodos.length > 0}
+							<div class="space-y-2">
+								<p class="text-xs font-medium text-muted-foreground">Planned Project Todos</p>
+								{#each day.plannedTodos as todo (todo.id)}
+									{@const focus = getFocusMeta(todo.focusLevel)}
+									<div
+										class="flex items-start justify-between gap-2 rounded-xl border px-3.5 py-2.5"
+									>
+										<div class="flex min-w-0 flex-1 items-start gap-2.5">
+											<Checkbox
+												checked={todo.status === 'DONE'}
+												onCheckedChange={() => triggerToggleTodo(todo.id)}
+												class="mt-0.5"
+											/>
+											<div class="min-w-0 flex-1 space-y-0.5">
+												<div class="flex flex-wrap items-center gap-1.5">
+													<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+													<span
+														class="text-sm font-medium {todo.status === 'DONE'
+															? 'text-muted-foreground line-through'
+															: ''}"
+													>
+														{todo.title}
+													</span>
+												</div>
+												<a
+													href="/activities/{todo.activityId}"
+													class="block truncate text-xs text-muted-foreground hover:underline"
+												>
+													{todo.activityName}
+													{#if todo.estimatedMinutes}
+														· ~{todo.estimatedMinutes}m
+													{/if}
+												</a>
+											</div>
+										</div>
+									</div>
+								{/each}
+							</div>
+						{/if}
 						{#if day.workTargets.length > 0}
 							<div class="space-y-2">
 								{#each day.workTargets as wt (wt.id)}

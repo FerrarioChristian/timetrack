@@ -37,17 +37,22 @@ This project runs on **SvelteKit 3**, which uses Node subpath imports defined in
 - `src/routes/+layout.svelte`: Root wrapper mounting `<ModeWatcher />`, `<Toaster />` (`svelte-sonner`), `layout.css`, and Paraglide locale links.
 - `src/routes/+error.svelte`: Clean Notion-style error boundary displaying HTTP status code and navigation actions.
 - `src/routes/(auth)/`: Public authentication routes without sidebar (`/login`, `/register`).
-- `src/routes/(app)/`: Authenticated application shell (`+layout.server.ts` + `+layout.svelte` with `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`):
-  - `/` — Dashboard (`+page.server.ts` / `+page.svelte`)
-  - `/activities` and `/activities/[id]` — Activities list & detailed analytics/session history
-  - `/categories` — Color-coded categories management
+- `src/routes/(app)/`: Authenticated application shell (`+layout.server.ts` + `+layout.svelte` with `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`):
+  - `/` — **Today Command Center** (daily sleep/waking budget, focus-level filter, time-anchored schedule, planned todos, due routine groups with pull-forward/postpone, active timers)
+  - `/calendar` — Unified Month & Week calendar + `DayAgendaSheet` (work targets, planned todos, tracked sessions, routines, events, sleep badge)
+  - `/stats` — Dedicated **Statistics** dashboard (wall-clock vs. attributed multitasked time, category breakdown, focus distribution, top activities & tracked todos, 14-day sleep trend, consistency heatmap)
+  - `/activities` and `/activities/[id]` — Collapsible Category-grouped Activities list + Project Detail with Todos backlog and session history
+  - `/routines` — First-class Routine Groups management, Today Sessions (with pull-forward/postpone/skip), All Routines, Session Runner, Consistency Heatmap
   - `/goals` — Weekly/monthly target and limit goals
-  - `/routines` — Cyclic routines, Session Runner, Consistency Heatmap
-  - `/calendar` — Unified Month & Week calendar + `DayAgendaSheet`
+  - `/categories` — Color-coded categories management
   - `/logout` — `POST`-only session invalidation action
 - `src/routes/api/`: Focused JSON endpoints for client-driven flows that should not trigger full form reloads:
+  - `POST /api/sessions/start` — Focus-aware timer start (optional `todoId`, inline `newTodoTitle`, `stopActivityIds`)
+  - `POST /api/sessions/[activityId]/stop` — Stop session with optional wrap-up payload (`notes`, `markTodoDone`, `nextTodoTitle`, `nextTodoPlannedDate`)
   - `POST /api/sessions/manual` — Used by `PomodoroStore` to persist completed blocks
-  - `POST /api/sessions/[activityId]/stop` — Used by global `ActiveTimerPill`
+  - `POST /api/todos/[id]/toggle` — Quick todo completion toggle
+  - `POST /api/sleep` — Upsert nightly sleep log
+  - `PATCH /api/user/schedule` — Update default wake time, bedtime, and sleep target
   - `POST /api/routines/complete-session` — Batch transactional completion from `SessionRunnerDialog`
   - `PATCH /api/routines/[id]/estimate` — 1-click estimate calibration in `SessionRunnerDialog`
 

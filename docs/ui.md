@@ -58,12 +58,14 @@ Runes mode is **strictly enforced** in `vite.config.ts`. Follow these patterns:
 - Prefer **writable `$derived`** (`let tab = $derived(data.initialTab)`) instead of `$state` + `$effect` sync (enforced by ESLint `svelte/prefer-writable-derived`).
 - Avoid `{@const}` directly inside plain HTML elements (Svelte 5 requires `{@const}` to be an immediate child of `{#if}`, `{#each}`, `{#snippet}`, or a component; use `$derived` in `<script>` instead).
 - **Thin pages**: Every `+page.svelte` coordinates state/dialogs and delegates rendering to small, single-purpose components under `src/lib/components/<feature>/`:
-  - `layout/`: `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`, `ThemeToggle`
-  - `dashboard/`: `KpiGrid`, `ActiveSessionsStrip`, `WeeklyCategoryChart`, `TodayRoutinesPreview`
-  - `activities/`: `ActivityCard`, `ActivityFormDialog`, `ActivityTrendChart`, `ManualSessionDialog`, `SessionHistoryTable`
+  - `layout/`: `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`, `ThemeToggle`
+  - `dashboard/`: `DailyBudgetCard`, `SleepWidget`, `ActiveSessionsStrip`, `WeeklyCategoryChart`
+  - `stats/`: `FocusBreakdownCard`, `SleepTrendChart`
+  - `sleep/`: `SleepLogDialog`, `ScheduleSettingsDialog`
+  - `activities/`: `ActivityGroupList`, `ActivityFormDialog`, `ActivityTodosPanel`, `ActivityTrendChart`, `ManualSessionDialog`, `SessionHistoryTable`
   - `categories/`: `CategoryFormDialog`
   - `goals/`: `GoalCard`, `GoalFormDialog`
-  - `routines/`: `RoutineFormDialog`, `RoutineRow`, `RoutineSessionGroup`, `RoutineTable`, `RoutineTimerDialog`, `SessionRunnerDialog`, `ConsistencyHeatmap`, `RoutineSessionChart`
+  - `routines/`: `RoutineFormDialog`, `RoutineGroupDialog`, `RoutineGroupsManagerDialog`, `RoutineRow`, `RoutineSessionGroup`, `RoutineTable`, `RoutineTimerDialog`, `SessionRunnerDialog`, `ConsistencyHeatmap`, `RoutineSessionChart`
   - `calendar/`: `CalendarToolbar`, `CalendarKpiStrip`, `CalendarMonthGrid`, `CalendarWeekGrid`, `DayAgendaSheet`, `PlanItemDialog`
 
 ---

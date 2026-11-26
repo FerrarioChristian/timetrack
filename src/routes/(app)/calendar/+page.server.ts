@@ -12,6 +12,7 @@ import {
 	updatePlanItem
 } from '#lib/server/services/calendar.service.js';
 import { completeRoutine } from '#lib/server/services/routine.service.js';
+import { toggleTodoStatus } from '#lib/server/services/todo.service.js';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = locals.user!;
@@ -136,6 +137,14 @@ export const actions: Actions = {
 			notes: 'Completed from Calendar'
 		});
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	},
+
+	toggleTodo: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const todoId = String(fd.get('todoId') ?? '');
+		const res = await toggleTodoStatus(locals.user!.id, todoId);
+		if (!res.ok) return fail(404, { error: 'Todo not found' });
 		return { ok: true };
 	}
 };

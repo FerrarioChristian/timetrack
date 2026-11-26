@@ -7,12 +7,14 @@ import {
 	dailyPlanItems,
 	type DailyPlanType
 } from '#lib/server/db/schema.js';
-import { splitSessionByDay } from '#lib/server/domain/duration.js';
+import { computeWallClockSecondsInRange, splitSessionByDay } from '#lib/server/domain/duration.js';
 import {
 	projectRoutinesForRange,
 	type ProjectedRoutineEvent
 } from '#lib/server/domain/projection.js';
 import { getRoutinesAndCompletionsForCalendar } from './routine.service.js';
+import { listPlannedTodosForRange, type ActivityTodoView } from './todo.service.js';
+import { getSleepLogsForRange } from './sleep.service.js';
 import {
 	addDays,
 	endOfIsoWeek,
@@ -66,9 +68,11 @@ export interface CalendarDayView {
 	targetMinutes: number;
 	workProgressPercent: number;
 	workTargets: CalendarWorkTargetView[];
+	plannedTodos: ActivityTodoView[];
 	trackedSessions: CalendarTrackedSessionView[];
 	routines: ProjectedRoutineEvent[];
 	events: CalendarPlanEventView[];
+	sleepMinutes: number | null;
 }
 
 export interface CalendarRangeView {
@@ -184,7 +188,7 @@ export async function getCalendarRangeView(params: {
 	const fetchFromUtc = zonedDateTimeToUtc(addDays(gridStart, -1), 0, 0, 0, timeZone);
 	const fetchToUtc = zonedDateTimeToUtc(addDays(gridEnd, 1), 23, 59, 59, timeZone);
 
-	const [planRows, sessionRows, routineBundle] = await Promise.all([
+	const [planRows, sessionRows, routineBundle, plannedTodoRows, sleepMap] = await Promise.all([
 		db
 			.select({
 				id: dailyPlanItems.id,
@@ -234,8 +238,18 @@ export async function getCalendarRangeView(params: {
 				)
 			)
 			.orderBy(asc(activitySessions.startAt)),
-		getRoutinesAndCompletionsForCalendar(userId, gridStart, gridEnd)
+		getRoutinesAndCompletionsForCalendar(userId, gridStart, gridEnd),
+		listPlannedTodosForRange({ userId, rangeStart: gridStart, rangeEnd: gridEnd }),
+		getSleepLogsForRange(userId, gridStart, gridEnd)
 	]);
+
+	const todosByDate = new Map<string, ActivityTodoView[]>();
+	for (const t of plannedTodoRows) {
+		if (!t.plannedDate) continue;
+		const list = todosByDate.get(t.plannedDate) ?? [];
+		list.push(t);
+		todosByDate.set(t.plannedDate, list);
+	}
 
 	const routinesByDate = projectRoutinesForRange({
 		routines: routineBundle.routines,
@@ -314,12 +328,18 @@ export async function getCalendarRangeView(params: {
 	while (cursor <= gridEnd) {
 		const isCurrentPeriod = cursor >= periodStart && cursor <= periodEnd;
 		const workTargets = workTargetsByDate.get(cursor) ?? [];
+		const plannedTodos = todosByDate.get(cursor) ?? [];
 		const trackedSessions = sessionsByDate.get(cursor) ?? [];
 		const dayRoutines = routinesByDate[cursor] ?? [];
 		const events = eventsByDate.get(cursor) ?? [];
+		const sleepMinutes = sleepMap.get(cursor)?.durationMinutes ?? null;
 
-		const trackedSeconds = trackedSessions.reduce((acc, s) => acc + s.durationSeconds, 0);
-		const targetMinutes = workTargets.reduce((acc, wt) => acc + wt.plannedMinutes, 0);
+		const dayStartUtc = zonedDateTimeToUtc(cursor, 0, 0, 0, timeZone);
+		const dayEndUtc = zonedDateTimeToUtc(addDays(cursor, 1), 0, 0, 0, timeZone);
+		const trackedSeconds = computeWallClockSecondsInRange(sessionRows, dayStartUtc, dayEndUtc, now);
+		const targetMinutes =
+			workTargets.reduce((acc, wt) => acc + wt.plannedMinutes, 0) +
+			plannedTodos.reduce((acc, t) => acc + (t.estimatedMinutes ?? 0), 0);
 		const workProgressPercent =
 			targetMinutes > 0
 				? Math.min(100, Math.round((trackedSeconds / (targetMinutes * 60)) * 100))
@@ -342,9 +362,11 @@ export async function getCalendarRangeView(params: {
 			targetMinutes,
 			workProgressPercent,
 			workTargets,
+			plannedTodos,
 			trackedSessions,
 			routines: dayRoutines,
-			events
+			events,
+			sleepMinutes
 		});
 
 		cursor = addDays(cursor, 1);
