@@ -32,7 +32,7 @@
 
 <div class="mb-6 flex flex-col items-center gap-2 text-center">
 	<div
-		class="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs"
+		class="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground"
 	>
 		<UserPlus class="size-5" />
 	</div>
@@ -40,8 +40,8 @@
 	<p class="text-sm text-muted-foreground">{m.auth_register_subtitle()}</p>
 </div>
 
-<Card.Root class="border-border/80 shadow-xs">
-	<Card.Content class="space-y-4 pt-6">
+<Card.Root>
+	<Card.Content class="space-y-4">
 		{#if errorText}
 			<div
 				class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"

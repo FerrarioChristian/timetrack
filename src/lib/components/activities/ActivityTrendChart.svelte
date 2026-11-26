@@ -24,7 +24,7 @@
 </script>
 
 {#if !hasData}
-	<div class="flex h-44 items-center justify-center text-xs text-muted-foreground">
+	<div class="flex h-44 items-center justify-center text-sm text-muted-foreground">
 		No tracked time in the last 14 days.
 	</div>
 {:else}

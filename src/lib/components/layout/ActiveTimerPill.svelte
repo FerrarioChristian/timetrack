@@ -54,9 +54,8 @@
 	{#if pomodoro.isActive}
 		<Button
 			variant="outline"
-			size="sm"
 			onclick={() => (pomodoro.open = true)}
-			class="h-8 gap-2 border-amber-500/40 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+			class="gap-2 border-amber-500/40 bg-amber-500/10 text-xs font-medium text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
 		>
 			<Timer class="size-3.5 {pomodoro.status === 'running' ? 'animate-pulse' : ''}" />
 			<span class="hidden max-w-28 truncate sm:inline">{pomodoro.activityName}</span>
@@ -67,7 +66,7 @@
 	{#if activeSessions.length === 1}
 		{@const s = activeSessions[0]}
 		<div
-			class="flex h-8 items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 pr-1 pl-2.5 text-xs text-emerald-700 dark:text-emerald-300"
+			class="flex h-8 items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 pr-1 pl-3 text-xs text-emerald-700 dark:text-emerald-300"
 		>
 			<span class="relative flex size-2 shrink-0">
 				<span
@@ -86,8 +85,8 @@
 			</span>
 			<Button
 				variant="ghost"
-				size="icon-sm"
-				class="size-6 text-emerald-700 hover:bg-destructive/15 hover:text-destructive dark:text-emerald-300"
+				size="icon-xs"
+				class="text-emerald-700 hover:bg-destructive/15 hover:text-destructive dark:text-emerald-300"
 				disabled={stoppingId === s.activityId}
 				onclick={() => stopSession(s.activityId, s.activityName)}
 				aria-label={m.dashboard_stop_tracking()}
@@ -102,8 +101,7 @@
 					<Button
 						{...props}
 						variant="outline"
-						size="sm"
-						class="h-8 gap-2 border-emerald-500/30 bg-emerald-500/10 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+						class="gap-2 border-emerald-500/30 bg-emerald-500/10 text-xs font-medium text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
 					>
 						<span class="size-2 animate-pulse rounded-full bg-emerald-500"></span>
 						<span>{m.timer_pill_multiple({ count: String(activeSessions.length) })}</span>

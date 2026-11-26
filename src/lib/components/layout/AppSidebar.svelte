@@ -150,7 +150,7 @@
 							<button type="submit" {...props}>
 								<LogOut />
 								<span class="flex-1 truncate">{m.nav_logout()}</span>
-								<span class="truncate font-mono text-[11px] opacity-65">@{user.username}</span>
+								<span class="truncate font-mono text-xs opacity-65">@{user.username}</span>
 							</button>
 						{/snippet}
 					</Sidebar.MenuButton>

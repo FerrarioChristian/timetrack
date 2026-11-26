@@ -26,7 +26,7 @@
 
 <div class="mb-6 flex flex-col items-center gap-2 text-center">
 	<div
-		class="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs"
+		class="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground"
 	>
 		<Clock class="size-5" />
 	</div>
@@ -34,8 +34,8 @@
 	<p class="text-sm text-muted-foreground">{m.auth_login_subtitle()}</p>
 </div>
 
-<Card.Root class="border-border/80 shadow-xs">
-	<Card.Content class="space-y-4 pt-6">
+<Card.Root>
+	<Card.Content class="space-y-4">
 		{#if data.loggedOut}
 			<div
 				class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
@@ -122,7 +122,7 @@
 				{/if}
 				{m.auth_demo_button()}
 			</Button>
-			<p class="text-center font-mono text-[11px] text-muted-foreground">
+			<p class="text-center font-mono text-xs text-muted-foreground">
 				{m.auth_demo_hint()}
 			</p>
 		</form>

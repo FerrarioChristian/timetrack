@@ -6,6 +6,7 @@
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -47,10 +48,16 @@
 	let recurrenceType = $state<'DAYS_INTERVAL' | 'WEEKLY_DAYS'>('DAYS_INTERVAL');
 	let frequencyDays = $state(7);
 	let selectedWeekdays = $state<number[]>([1]);
-	let activityId = $state('');
+	let activityId = $state('__none__');
 	let checklistItems = $state<string[]>([]);
 	let newStepText = $state('');
 	let submitting = $state(false);
+
+	let selectedActivityLabel = $derived(
+		activityId === '__none__'
+			? m.common_none()
+			: (activities.find((a) => a.id === activityId)?.name ?? m.common_none())
+	);
 
 	let groupSuggestions = $derived(
 		Array.from(new Set([...existingGroups, ...DEFAULT_GROUPS])).sort()
@@ -66,7 +73,7 @@
 				recurrenceType = editing.recurrenceType;
 				frequencyDays = editing.frequencyDays ?? 7;
 				selectedWeekdays = editing.targetDaysOfWeek?.length ? [...editing.targetDaysOfWeek] : [1];
-				activityId = editing.activityId ?? '';
+				activityId = editing.activityId || '__none__';
 				checklistItems = editing.checklistItems.map((i) => i.label);
 			} else {
 				name = '';
@@ -76,7 +83,7 @@
 				recurrenceType = 'DAYS_INTERVAL';
 				frequencyDays = 7;
 				selectedWeekdays = [1, 4];
-				activityId = '';
+				activityId = '__none__';
 				checklistItems = [];
 			}
 			newStepText = '';
@@ -200,13 +207,13 @@
 				/>
 			</div>
 
-			<div class="space-y-2 rounded-lg border border-border/70 p-3">
+			<div class="space-y-2 rounded-xl border p-3">
 				<Label>{m.routines_recurrence()}</Label>
 				<div class="grid grid-cols-2 gap-2">
 					<button
 						type="button"
 						onclick={() => (recurrenceType = 'DAYS_INTERVAL')}
-						class="rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
+						class="rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
 						'DAYS_INTERVAL'
 							? 'border-foreground bg-muted/70'
 							: 'border-border hover:bg-muted/40'}"
@@ -216,7 +223,7 @@
 					<button
 						type="button"
 						onclick={() => (recurrenceType = 'WEEKLY_DAYS')}
-						class="rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
+						class="rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
 						'WEEKLY_DAYS'
 							? 'border-foreground bg-muted/70'
 							: 'border-border hover:bg-muted/40'}"
@@ -260,7 +267,7 @@
 				{/if}
 			</div>
 
-			<div class="space-y-2 rounded-lg border border-border/70 p-3">
+			<div class="space-y-2 rounded-xl border p-3">
 				<Label>{m.routines_checklist()}</Label>
 				{#if checklistItems.length > 0}
 					<div class="space-y-1.5">
@@ -278,30 +285,28 @@
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									class="size-7 shrink-0"
 									disabled={idx === 0}
 									onclick={() => moveStep(idx, -1)}
 								>
-									<ArrowUp class="size-3" />
+									<ArrowUp class="size-3.5" />
 								</Button>
 								<Button
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									class="size-7 shrink-0"
 									disabled={idx === checklistItems.length - 1}
 									onclick={() => moveStep(idx, 1)}
 								>
-									<ArrowDown class="size-3" />
+									<ArrowDown class="size-3.5" />
 								</Button>
 								<Button
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									class="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+									class="text-muted-foreground hover:text-destructive"
 									onclick={() => removeStep(idx)}
 								>
-									<Trash2 class="size-3" />
+									<Trash2 class="size-3.5" />
 								</Button>
 							</div>
 						{/each}
@@ -328,17 +333,22 @@
 
 			<div class="space-y-1.5">
 				<Label for="rt-act">{m.routines_linked_activity()} ({m.common_optional()})</Label>
-				<select
-					id="rt-act"
+				<input
+					type="hidden"
 					name="activityId"
-					bind:value={activityId}
-					class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					<option value="">{m.common_none()}</option>
-					{#each activities as act (act.id)}
-						<option value={act.id}>{act.name}</option>
-					{/each}
-				</select>
+					value={activityId === '__none__' ? '' : activityId}
+				/>
+				<Select.Root type="single" bind:value={activityId}>
+					<Select.Trigger id="rt-act" class="w-full">
+						<span data-slot="select-value">{selectedActivityLabel}</span>
+					</Select.Trigger>
+					<Select.Content>
+						<Select.Item value="__none__" label={m.common_none()} />
+						{#each activities as act (act.id)}
+							<Select.Item value={act.id} label={act.name} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
 			</div>
 
 			<Dialog.Footer class="pt-2">

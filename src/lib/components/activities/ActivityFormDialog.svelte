@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -24,15 +25,21 @@
 
 	let name = $state('');
 	let description = $state('');
-	let categoryId = $state('');
+	let categoryId = $state('__none__');
 	let newCategoryName = $state('');
 	let submitting = $state(false);
+
+	let selectedCategoryLabel = $derived(
+		categoryId === '__none__'
+			? m.common_uncategorized()
+			: (categories.find((c) => c.id === categoryId)?.name ?? m.common_uncategorized())
+	);
 
 	$effect(() => {
 		if (open) {
 			name = editing?.name ?? '';
 			description = editing?.description ?? '';
-			categoryId = editing?.categoryId ?? '';
+			categoryId = editing?.categoryId || '__none__';
 			newCategoryName = '';
 		}
 	});
@@ -94,17 +101,22 @@
 
 			<div class="space-y-1.5">
 				<Label for="act-cat">{m.activities_category()}</Label>
-				<select
-					id="act-cat"
+				<input
+					type="hidden"
 					name="categoryId"
-					bind:value={categoryId}
-					class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					<option value="">{m.common_uncategorized()}</option>
-					{#each categories as cat (cat.id)}
-						<option value={cat.id}>{cat.name}</option>
-					{/each}
-				</select>
+					value={categoryId === '__none__' ? '' : categoryId}
+				/>
+				<Select.Root type="single" bind:value={categoryId}>
+					<Select.Trigger id="act-cat" class="w-full">
+						<span data-slot="select-value">{selectedCategoryLabel}</span>
+					</Select.Trigger>
+					<Select.Content>
+						<Select.Item value="__none__" label={m.common_uncategorized()} />
+						{#each categories as cat (cat.id)}
+							<Select.Item value={cat.id} label={cat.name} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
 			</div>
 
 			<div class="space-y-1.5">

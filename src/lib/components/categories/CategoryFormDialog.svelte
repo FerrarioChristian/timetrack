@@ -80,7 +80,7 @@
 						<button
 							type="button"
 							onclick={() => (selectedColor = colorKey)}
-							class="flex items-center gap-2 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors {selectedColor ===
+							class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors {selectedColor ===
 							colorKey
 								? 'border-foreground bg-muted/70'
 								: 'border-border hover:bg-muted/40'}"

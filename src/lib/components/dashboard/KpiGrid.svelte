@@ -53,7 +53,7 @@
 	</Card.Root>
 
 	<a href="/routines" class="group block sm:col-span-2 lg:col-span-1">
-		<Card.Root class="h-full transition-colors group-hover:border-foreground/30">
+		<Card.Root class="h-full transition-colors group-hover:ring-foreground/25">
 			<Card.Header class="flex flex-row items-center justify-between space-y-0 pb-2">
 				<Card.Title class="text-sm font-medium text-muted-foreground">
 					{m.dashboard_kpi_routines()}

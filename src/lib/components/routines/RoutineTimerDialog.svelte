@@ -6,6 +6,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -68,7 +69,7 @@
 		{#if routine}
 			<Dialog.Header>
 				<div class="flex items-center gap-2">
-					<Badge variant="secondary" class="text-[11px]">{routine.sessionGroup}</Badge>
+					<Badge variant="secondary">{routine.sessionGroup}</Badge>
 					<span class="font-mono text-xs text-muted-foreground">~{routine.estimatedMinutes}m</span>
 				</div>
 				<Dialog.Title class="pt-1">{routine.name}</Dialog.Title>
@@ -78,34 +79,19 @@
 			</Dialog.Header>
 
 			<div class="space-y-4 py-2">
-				<div class="grid grid-cols-2 gap-1.5 rounded-lg bg-muted p-1">
-					<button
-						type="button"
-						onclick={() => {
-							mode = 'stopwatch';
-							running = false;
-							elapsedSeconds = 0;
-						}}
-						class="rounded-md py-1.5 text-xs font-medium transition-colors {mode === 'stopwatch'
-							? 'bg-background text-foreground shadow-xs'
-							: 'text-muted-foreground'}"
-					>
-						Stopwatch
-					</button>
-					<button
-						type="button"
-						onclick={() => {
-							mode = 'countdown';
-							running = false;
-							elapsedSeconds = 0;
-						}}
-						class="rounded-md py-1.5 text-xs font-medium transition-colors {mode === 'countdown'
-							? 'bg-background text-foreground shadow-xs'
-							: 'text-muted-foreground'}"
-					>
-						Countdown ({routine.estimatedMinutes}m)
-					</button>
-				</div>
+				<Tabs.Root
+					value={mode}
+					onValueChange={(v) => {
+						mode = v === 'countdown' ? 'countdown' : 'stopwatch';
+						running = false;
+						elapsedSeconds = 0;
+					}}
+				>
+					<Tabs.List class="grid w-full grid-cols-2">
+						<Tabs.Trigger value="stopwatch">Stopwatch</Tabs.Trigger>
+						<Tabs.Trigger value="countdown">Countdown ({routine.estimatedMinutes}m)</Tabs.Trigger>
+					</Tabs.List>
+				</Tabs.Root>
 
 				<div class="flex flex-col items-center gap-4">
 					<div class="relative flex size-32 items-center justify-center">
@@ -166,7 +152,7 @@
 				</div>
 
 				{#if routine.checklistItems.length > 0}
-					<div class="space-y-2 rounded-lg border border-border/70 p-3">
+					<div class="space-y-2 rounded-xl border p-3">
 						<p class="text-xs font-medium text-muted-foreground">{m.routines_checklist()}</p>
 						<div class="space-y-2">
 							{#each routine.checklistItems as item (item.id)}

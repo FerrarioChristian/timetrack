@@ -15,6 +15,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { formatDeltaSeconds, formatDuration, formatMinSec } from '#lib/utils/duration.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -212,7 +213,7 @@
 					<button
 						type="button"
 						onclick={() => (mode = 'calibration')}
-						class="flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors {mode ===
+						class="flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors {mode ===
 						'calibration'
 							? 'border-foreground bg-muted/60'
 							: 'border-border hover:bg-muted/30'}"
@@ -227,7 +228,7 @@
 					<button
 						type="button"
 						onclick={() => (mode = 'flow')}
-						class="flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition-colors {mode ===
+						class="flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors {mode ===
 						'flow'
 							? 'border-foreground bg-muted/60'
 							: 'border-border hover:bg-muted/30'}"
@@ -240,7 +241,7 @@
 					</button>
 				</div>
 
-				<div class="rounded-lg border border-border/70 p-3">
+				<div class="rounded-xl border p-3">
 					<p class="mb-2 text-xs font-medium text-muted-foreground">Session Queue</p>
 					<ol class="space-y-1.5 text-sm">
 						{#each queue as r, idx (r.id)}
@@ -267,7 +268,7 @@
 					<div class="flex items-center justify-between gap-2">
 						<div class="flex items-center gap-2">
 							<Badge variant="secondary">{session.sessionGroup}</Badge>
-							<Badge variant="outline" class="text-[11px]">
+							<Badge variant="outline">
 								{mode === 'calibration' ? 'Calibration' : 'Flow Auto'}
 							</Badge>
 						</div>
@@ -278,12 +279,7 @@
 							})}
 						</span>
 					</div>
-					<div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-						<div
-							class="h-full rounded-full bg-emerald-500 transition-all duration-300"
-							style="width: {progressPercent}%"
-						></div>
-					</div>
+					<Progress value={progressPercent} class="mt-2" />
 					<Dialog.Title class="pt-3 text-xl">{currentTask.name}</Dialog.Title>
 					{#if currentTask.description}
 						<Dialog.Description>{currentTask.description}</Dialog.Description>
@@ -291,9 +287,7 @@
 				</Dialog.Header>
 
 				<div class="space-y-5 py-3">
-					<div
-						class="flex flex-col items-center gap-3 rounded-lg border border-border/70 bg-muted/25 py-6"
-					>
+					<div class="flex flex-col items-center gap-3 rounded-xl border bg-muted/25 py-6">
 						<span class="font-mono text-4xl font-semibold tracking-tight tabular-nums">
 							{formatMinSec(mode === 'flow' ? flowRemainingSeconds : elapsedSeconds)}
 						</span>
@@ -337,7 +331,7 @@
 					</div>
 
 					{#if currentTask.checklistItems.length > 0}
-						<div class="space-y-2 rounded-lg border border-border/70 p-3">
+						<div class="space-y-2 rounded-xl border p-3">
 							<p class="text-xs font-medium text-muted-foreground">{m.routines_checklist()}</p>
 							<div class="space-y-2">
 								{#each currentTask.checklistItems as item (item.id)}
@@ -382,23 +376,21 @@
 				</Dialog.Header>
 
 				<div class="space-y-4 py-2">
-					<div
-						class="grid grid-cols-3 gap-3 rounded-lg border border-border/70 bg-muted/25 p-3 text-center"
-					>
+					<div class="grid grid-cols-3 gap-3 rounded-xl border bg-muted/25 p-3 text-center">
 						<div>
-							<p class="text-[11px] text-muted-foreground">{m.runner_col_estimated()}</p>
+							<p class="text-xs text-muted-foreground">{m.runner_col_estimated()}</p>
 							<p class="font-mono text-base font-semibold tabular-nums">
 								{formatDuration(totalEstimatedSeconds, { showSeconds: true })}
 							</p>
 						</div>
 						<div>
-							<p class="text-[11px] text-muted-foreground">{m.runner_col_actual()}</p>
+							<p class="text-xs text-muted-foreground">{m.runner_col_actual()}</p>
 							<p class="font-mono text-base font-semibold tabular-nums">
 								{formatDuration(totalActualSeconds, { showSeconds: true })}
 							</p>
 						</div>
 						<div>
-							<p class="text-[11px] text-muted-foreground">{m.runner_col_delta()}</p>
+							<p class="text-xs text-muted-foreground">{m.runner_col_delta()}</p>
 							<p
 								class="font-mono text-base font-semibold tabular-nums {totalDeltaSeconds <= 0
 									? 'text-emerald-600 dark:text-emerald-400'
@@ -409,7 +401,7 @@
 						</div>
 					</div>
 
-					<div class="overflow-hidden rounded-lg border border-border/70">
+					<div class="overflow-hidden rounded-xl border">
 						<Table.Root>
 							<Table.Header>
 								<Table.Row>
@@ -426,15 +418,15 @@
 									{@const delta = step.actualDurationSeconds - estSec}
 									{@const suggestedMin = Math.max(1, Math.round(step.actualDurationSeconds / 60))}
 									<Table.Row class={step.skipped ? 'opacity-50' : ''}>
-										<Table.Cell class="text-xs font-medium">{step.name}</Table.Cell>
-										<Table.Cell class="text-right font-mono text-xs tabular-nums">
+										<Table.Cell class="font-medium">{step.name}</Table.Cell>
+										<Table.Cell class="text-right font-mono tabular-nums">
 											{step.estimatedMinutes}m
 										</Table.Cell>
-										<Table.Cell class="text-right font-mono text-xs tabular-nums">
+										<Table.Cell class="text-right font-mono tabular-nums">
 											{step.skipped ? 'Skipped' : formatMinSec(step.actualDurationSeconds)}
 										</Table.Cell>
 										<Table.Cell
-											class="text-right font-mono text-xs font-medium tabular-nums {step.skipped
+											class="text-right font-mono font-medium tabular-nums {step.skipped
 												? 'text-muted-foreground'
 												: delta <= 0
 													? 'text-emerald-600 dark:text-emerald-400'
@@ -445,23 +437,20 @@
 										<Table.Cell class="text-right">
 											{#if !step.skipped && suggestedMin !== step.estimatedMinutes}
 												{#if updatedEstimateIds[step.routineId]}
-													<span
-														class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-													>
+													<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
 														{updatedEstimateIds[step.routineId]}m ✓
 													</span>
 												{:else}
 													<Button
-														size="sm"
+														size="xs"
 														variant="outline"
-														class="h-6 px-2 text-[11px]"
 														onclick={() => applyCalibratedEstimate(step)}
 													>
 														Set {suggestedMin}m
 													</Button>
 												{/if}
 											{:else}
-												<span class="text-[11px] text-muted-foreground">—</span>
+												<span class="text-xs text-muted-foreground">—</span>
 											{/if}
 										</Table.Cell>
 									</Table.Row>

@@ -4,6 +4,7 @@
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import { buildConsistencyHeatmap, type HeatmapCompletionInput } from '#lib/domain/heatmap.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -15,6 +16,12 @@
 
 	let { rawCompletions, routines, todayStr }: Props = $props();
 	let selectedRoutineId = $state<string>('all');
+
+	let selectedRoutineLabel = $derived.by(() => {
+		if (selectedRoutineId === 'all') return m.heatmap_filter_all();
+		const r = routines.find((item) => item.id === selectedRoutineId);
+		return r ? `${r.name} (${r.sessionGroup})` : m.heatmap_filter_all();
+	});
 
 	let heatmap = $derived(
 		buildConsistencyHeatmap({
@@ -61,28 +68,29 @@
 </script>
 
 <Card.Root>
-	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-3 pb-3">
+	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-3">
 		<div>
-			<Card.Title class="text-base font-medium">{m.heatmap_title()}</Card.Title>
-			<Card.Description class="text-xs">{m.heatmap_subtitle()}</Card.Description>
+			<Card.Title>{m.heatmap_title()}</Card.Title>
+			<Card.Description>{m.heatmap_subtitle()}</Card.Description>
 		</div>
 
-		<select
-			bind:value={selectedRoutineId}
-			aria-label="Filter heatmap by routine"
-			class="h-8 rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-		>
-			<option value="all">{m.heatmap_filter_all()}</option>
-			{#each routines as r (r.id)}
-				<option value={r.id}>{r.name} ({r.sessionGroup})</option>
-			{/each}
-		</select>
+		<Select.Root type="single" bind:value={selectedRoutineId}>
+			<Select.Trigger class="min-w-48" aria-label="Filter heatmap by routine">
+				<span data-slot="select-value">{selectedRoutineLabel}</span>
+			</Select.Trigger>
+			<Select.Content>
+				<Select.Item value="all" label={m.heatmap_filter_all()} />
+				{#each routines as r (r.id)}
+					<Select.Item value={r.id} label={`${r.name} (${r.sessionGroup})`} />
+				{/each}
+			</Select.Content>
+		</Select.Root>
 	</Card.Header>
 
 	<Card.Content class="space-y-5">
 		<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-			<div class="rounded-lg border border-border/70 bg-muted/20 p-3">
-				<div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+			<div class="rounded-xl border bg-muted/20 p-3">
+				<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 					<Flame class="size-3.5 text-amber-500" />
 					{m.heatmap_current_streak()}
 				</div>
@@ -92,8 +100,8 @@
 				</p>
 			</div>
 
-			<div class="rounded-lg border border-border/70 bg-muted/20 p-3">
-				<div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+			<div class="rounded-xl border bg-muted/20 p-3">
+				<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 					<Trophy class="size-3.5 text-emerald-500" />
 					{m.heatmap_longest_streak()}
 				</div>
@@ -103,8 +111,8 @@
 				</p>
 			</div>
 
-			<div class="rounded-lg border border-border/70 bg-muted/20 p-3">
-				<div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+			<div class="rounded-xl border bg-muted/20 p-3">
+				<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 					<CheckCheck class="size-3.5 text-blue-500" />
 					{m.heatmap_total_completions()}
 				</div>
@@ -113,8 +121,8 @@
 				</p>
 			</div>
 
-			<div class="rounded-lg border border-border/70 bg-muted/20 p-3">
-				<div class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+			<div class="rounded-xl border bg-muted/20 p-3">
+				<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
 					<CalendarCheck class="size-3.5 text-violet-500" />
 					{m.heatmap_active_days()}
 				</div>
@@ -126,7 +134,7 @@
 
 		<div class="overflow-x-auto pb-1">
 			<div class="inline-flex flex-col gap-1.5">
-				<div class="flex gap-1 pl-8 text-[10px] text-muted-foreground">
+				<div class="flex gap-1 pl-9 text-xs text-muted-foreground">
 					{#each heatmap.weeks as _w, wIdx (wIdx)}
 						<div class="w-3.5 shrink-0 overflow-visible whitespace-nowrap">
 							{monthLabelForCol(wIdx)}
@@ -134,8 +142,8 @@
 					{/each}
 				</div>
 
-				<div class="flex gap-1.5">
-					<div class="flex w-6 flex-col justify-between py-0.5 text-[10px] text-muted-foreground">
+				<div class="flex gap-2">
+					<div class="flex w-7 flex-col justify-between py-0.5 text-xs text-muted-foreground">
 						{#each DAY_LABELS as label, idx (idx)}
 							<span class="h-3.5 leading-[14px]">{label}</span>
 						{/each}
@@ -159,7 +167,7 @@
 			</div>
 		</div>
 
-		<div class="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
+		<div class="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
 			<span>{m.heatmap_less()}</span>
 			{#each [0, 1, 2, 3, 4] as lvl (lvl)}
 				<span class="size-3 rounded-[2px] border {LEVEL_CLASSES[lvl as 0 | 1 | 2 | 3 | 4]}"></span>

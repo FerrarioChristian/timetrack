@@ -5,6 +5,7 @@
 	import CheckSquare from '@lucide/svelte/icons/check-square';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -37,10 +38,16 @@
 	let itemType = $state<DailyPlanType>('WORK_TARGET');
 	let title = $state('');
 	let plannedHours = $state(2);
-	let activityId = $state('');
+	let activityId = $state('__none__');
 	let startTime = $state('');
 	let notes = $state('');
 	let submitting = $state(false);
+
+	let selectedActivityLabel = $derived(
+		activityId === '__none__'
+			? m.common_none()
+			: (activities.find((a) => a.id === activityId)?.name ?? m.common_none())
+	);
 
 	$effect(() => {
 		if (open) {
@@ -51,7 +58,7 @@
 				plannedHours = editing.plannedMinutes
 					? Math.round((editing.plannedMinutes / 60) * 2) / 2
 					: 2;
-				activityId = editing.activityId ?? '';
+				activityId = editing.activityId || '__none__';
 				startTime = editing.startTime ?? '';
 				notes = editing.notes ?? '';
 			} else {
@@ -59,7 +66,7 @@
 				itemType = 'WORK_TARGET';
 				title = '';
 				plannedHours = 2;
-				activityId = '';
+				activityId = '__none__';
 				startTime = '';
 				notes = '';
 			}
@@ -102,7 +109,7 @@
 				<button
 					type="button"
 					onclick={() => (itemType = 'WORK_TARGET')}
-					class="flex flex-col items-center gap-1.5 rounded-lg border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
+					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
 					'WORK_TARGET'
 						? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
 						: 'border-border hover:bg-muted/40'}"
@@ -114,7 +121,7 @@
 				<button
 					type="button"
 					onclick={() => (itemType = 'EVENT')}
-					class="flex flex-col items-center gap-1.5 rounded-lg border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
+					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
 					'EVENT'
 						? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
 						: 'border-border hover:bg-muted/40'}"
@@ -126,7 +133,7 @@
 				<button
 					type="button"
 					onclick={() => (itemType = 'PERSONAL')}
-					class="flex flex-col items-center gap-1.5 rounded-lg border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
+					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
 					'PERSONAL'
 						? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
 						: 'border-border hover:bg-muted/40'}"
@@ -181,17 +188,22 @@
 			{#if itemType === 'WORK_TARGET'}
 				<div class="space-y-1.5">
 					<Label for="plan-act">{m.routines_linked_activity()} ({m.common_optional()})</Label>
-					<select
-						id="plan-act"
+					<input
+						type="hidden"
 						name="activityId"
-						bind:value={activityId}
-						class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-					>
-						<option value="">{m.common_none()}</option>
-						{#each activities as act (act.id)}
-							<option value={act.id}>{act.name}</option>
-						{/each}
-					</select>
+						value={activityId === '__none__' ? '' : activityId}
+					/>
+					<Select.Root type="single" bind:value={activityId}>
+						<Select.Trigger id="plan-act" class="w-full">
+							<span data-slot="select-value">{selectedActivityLabel}</span>
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="__none__" label={m.common_none()} />
+							{#each activities as act (act.id)}
+								<Select.Item value={act.id} label={act.name} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
 				</div>
 			{/if}
 

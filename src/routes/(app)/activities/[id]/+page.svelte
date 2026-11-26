@@ -259,7 +259,7 @@
 				}}
 			>
 				<input type="hidden" name="sessionId" value={deletingSession?.id ?? ''} />
-				<AlertDialog.Action type="submit" class="bg-destructive text-white hover:bg-destructive/90">
+				<AlertDialog.Action type="submit" variant="destructive">
 					{m.common_delete()}
 				</AlertDialog.Action>
 			</form>

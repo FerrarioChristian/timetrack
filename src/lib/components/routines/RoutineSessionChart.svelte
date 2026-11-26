@@ -17,7 +17,7 @@
 </script>
 
 {#if data.length === 0}
-	<div class="flex h-48 items-center justify-center text-xs text-muted-foreground">
+	<div class="flex h-48 items-center justify-center text-sm text-muted-foreground">
 		No completions recorded this week yet.
 	</div>
 {:else}
