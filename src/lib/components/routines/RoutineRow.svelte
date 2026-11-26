@@ -67,7 +67,7 @@
 			</div>
 
 			{#if routine.description}
-				<p class="text-xs text-muted-foreground">{routine.description}</p>
+				<p class="text-sm text-muted-foreground">{routine.description}</p>
 			{/if}
 
 			{#if routine.checklistItems.length > 0}
@@ -97,7 +97,7 @@
 	</div>
 
 	<div class="flex shrink-0 items-center gap-1">
-		<Button variant="outline" size="xs" onclick={() => onOpenTimer(routine)}>
+		<Button variant="outline" size="sm" onclick={() => onOpenTimer(routine)}>
 			<Timer class="size-3.5" />
 			{m.routines_timer()}
 		</Button>

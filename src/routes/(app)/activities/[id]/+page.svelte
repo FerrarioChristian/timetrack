@@ -126,19 +126,19 @@
 			</Card.Header>
 			<Card.Content class="grid grid-cols-3 gap-3">
 				<div>
-					<p class="text-xs text-muted-foreground">{m.activity_details_total()}</p>
+					<p class="text-sm text-muted-foreground">{m.activity_details_total()}</p>
 					<p class="font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last7Days.totalSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-xs text-muted-foreground">{m.activity_details_session_avg()}</p>
+					<p class="text-sm text-muted-foreground">{m.activity_details_session_avg()}</p>
 					<p class="font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last7Days.sessionAverageSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-xs text-muted-foreground">{m.activity_details_daily_avg()}</p>
+					<p class="text-sm text-muted-foreground">{m.activity_details_daily_avg()}</p>
 					<p class="font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last7Days.dailyAverageSeconds)}
 					</p>
@@ -154,19 +154,19 @@
 			</Card.Header>
 			<Card.Content class="grid grid-cols-3 gap-3">
 				<div>
-					<p class="text-xs text-muted-foreground">{m.activity_details_total()}</p>
+					<p class="text-sm text-muted-foreground">{m.activity_details_total()}</p>
 					<p class="font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last30Days.totalSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-xs text-muted-foreground">{m.activity_details_session_avg()}</p>
+					<p class="text-sm text-muted-foreground">{m.activity_details_session_avg()}</p>
 					<p class="font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last30Days.sessionAverageSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-xs text-muted-foreground">{m.activity_details_daily_avg()}</p>
+					<p class="text-sm text-muted-foreground">{m.activity_details_daily_avg()}</p>
 					<p class="font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last30Days.dailyAverageSeconds)}
 					</p>

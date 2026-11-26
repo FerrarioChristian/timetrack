@@ -39,7 +39,7 @@
 			</Button>
 		</div>
 
-		<Button href="/calendar?view={view}&date={todayStr}" variant="outline" size="xs">
+		<Button href="/calendar?view={view}&date={todayStr}" variant="outline" size="sm">
 			{m.common_today()}
 		</Button>
 
@@ -65,7 +65,7 @@
 		<div class="flex items-center rounded-md border border-border p-0.5">
 			<Button
 				href="/calendar?view=month&date={anchorDate}"
-				size="xs"
+				size="sm"
 				variant={view === 'month' ? 'default' : 'ghost'}
 				class="h-6 px-2.5"
 			>
@@ -73,7 +73,7 @@
 			</Button>
 			<Button
 				href="/calendar?view=week&date={anchorDate}"
-				size="xs"
+				size="sm"
 				variant={view === 'week' ? 'default' : 'ghost'}
 				class="h-6 px-2.5"
 			>

@@ -81,12 +81,12 @@
 			<Search
 				class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
 			/>
-			<Input bind:value={search} placeholder={m.common_search()} class="h-8 pl-8 text-sm" />
+			<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
 		</div>
 
 		<div class="flex items-center gap-2">
 			<Switch id="show-archived" bind:checked={showArchived} />
-			<Label for="show-archived" class="text-xs text-muted-foreground">
+			<Label for="show-archived" class="text-sm text-muted-foreground">
 				{m.common_show_archived()}
 			</Label>
 		</div>
@@ -95,7 +95,7 @@
 	{#if data.categories.length > 0}
 		<div class="flex flex-wrap items-center gap-1.5">
 			<Button
-				size="xs"
+				size="sm"
 				variant={selectedCategory === 'all' ? 'default' : 'outline'}
 				onclick={() => (selectedCategory = 'all')}
 			>
@@ -104,7 +104,7 @@
 			{#each data.categories as cat (cat.id)}
 				{@const token = getCategoryColor(cat.color)}
 				<Button
-					size="xs"
+					size="sm"
 					variant={selectedCategory === cat.id ? 'default' : 'outline'}
 					onclick={() => (selectedCategory = cat.id)}
 					class="gap-1.5"
@@ -124,7 +124,7 @@
 				</div>
 				<div class="space-y-1">
 					<p class="text-sm font-medium">{m.activities_empty_title()}</p>
-					<p class="text-xs text-muted-foreground">{m.activities_empty_desc()}</p>
+					<p class="text-sm text-muted-foreground">{m.activities_empty_desc()}</p>
 				</div>
 				<Button
 					size="sm"

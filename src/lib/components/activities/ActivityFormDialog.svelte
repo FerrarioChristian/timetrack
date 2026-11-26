@@ -108,7 +108,7 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="act-new-cat" class="text-xs text-muted-foreground">
+				<Label for="act-new-cat" class="text-sm text-muted-foreground">
 					Or create a new category ({m.common_optional()})
 				</Label>
 				<Input

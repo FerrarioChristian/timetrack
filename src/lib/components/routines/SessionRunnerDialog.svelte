@@ -221,7 +221,7 @@
 							<SlidersHorizontal class="size-4 text-emerald-500" />
 							<span class="text-sm font-semibold">{m.runner_mode_calibration()}</span>
 						</div>
-						<p class="text-xs text-muted-foreground">{m.runner_mode_calibration_desc()}</p>
+						<p class="text-sm text-muted-foreground">{m.runner_mode_calibration_desc()}</p>
 					</button>
 
 					<button
@@ -236,7 +236,7 @@
 							<Zap class="size-4 text-amber-500" />
 							<span class="text-sm font-semibold">{m.runner_mode_flow()}</span>
 						</div>
-						<p class="text-xs text-muted-foreground">{m.runner_mode_flow_desc()}</p>
+						<p class="text-sm text-muted-foreground">{m.runner_mode_flow_desc()}</p>
 					</button>
 				</div>
 
@@ -297,7 +297,7 @@
 						<span class="font-mono text-4xl font-semibold tracking-tight tabular-nums">
 							{formatMinSec(mode === 'flow' ? flowRemainingSeconds : elapsedSeconds)}
 						</span>
-						<span class="text-xs text-muted-foreground">
+						<span class="text-sm text-muted-foreground">
 							Estimated: {currentTask.estimatedMinutes}m
 							{#if mode === 'calibration' && elapsedSeconds > currentTask.estimatedMinutes * 60}
 								<span class="ml-1.5 font-medium text-amber-600 dark:text-amber-400">
@@ -452,7 +452,7 @@
 													</span>
 												{:else}
 													<Button
-														size="xs"
+														size="sm"
 														variant="outline"
 														class="h-6 px-2 text-[11px]"
 														onclick={() => applyCalibratedEstimate(step)}

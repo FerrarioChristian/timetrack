@@ -51,7 +51,7 @@
 						<Sheet.Title class="text-lg">{formattedDate}</Sheet.Title>
 						<Sheet.Description class="font-mono text-xs">{day.date}</Sheet.Description>
 					</div>
-					<Button size="xs" onclick={() => onAddPlan(day.date)}>
+					<Button size="sm" onclick={() => onAddPlan(day.date)}>
 						<Plus class="size-3.5" />
 						{m.common_add()}
 					</Button>
@@ -86,7 +86,7 @@
 					{/if}
 
 					{#if day.workTargets.length === 0 && day.trackedSessions.length === 0}
-						<p class="text-xs text-muted-foreground">{m.calendar_empty_work()}</p>
+						<p class="text-sm text-muted-foreground">{m.calendar_empty_work()}</p>
 					{:else}
 						{#if day.workTargets.length > 0}
 							<div class="space-y-2">
@@ -105,7 +105,7 @@
 												<p class="text-xs text-blue-600 dark:text-blue-400">{wt.activityName}</p>
 											{/if}
 											{#if wt.notes}
-												<p class="text-xs text-muted-foreground">{wt.notes}</p>
+												<p class="text-sm text-muted-foreground">{wt.notes}</p>
 											{/if}
 										</div>
 
@@ -178,7 +178,7 @@
 					</h3>
 
 					{#if day.routines.length === 0}
-						<p class="text-xs text-muted-foreground">{m.calendar_empty_routines()}</p>
+						<p class="text-sm text-muted-foreground">{m.calendar_empty_routines()}</p>
 					{:else}
 						<div class="space-y-2">
 							{#each day.routines as r (r.routineId + r.status)}
@@ -234,7 +234,7 @@
 												}}
 											>
 												<input type="hidden" name="routineId" value={r.routineId} />
-												<Button type="submit" size="xs" variant="outline">
+												<Button type="submit" size="sm" variant="outline">
 													<Check class="size-3" />
 													{r.status === 'PROJECTED_FUTURE'
 														? m.calendar_routine_advance()
@@ -259,7 +259,7 @@
 					</h3>
 
 					{#if day.events.length === 0}
-						<p class="text-xs text-muted-foreground">{m.calendar_empty_plans()}</p>
+						<p class="text-sm text-muted-foreground">{m.calendar_empty_plans()}</p>
 					{:else}
 						<div class="space-y-2">
 							{#each day.events as ev (ev.id)}

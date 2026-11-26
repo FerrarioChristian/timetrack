@@ -227,7 +227,7 @@
 
 				{#if recurrenceType === 'DAYS_INTERVAL'}
 					<div class="space-y-1 pt-1">
-						<Label for="rt-freq" class="text-xs text-muted-foreground">
+						<Label for="rt-freq" class="text-sm text-muted-foreground">
 							{m.routines_frequency_days()}
 						</Label>
 						<Input
@@ -242,13 +242,13 @@
 					</div>
 				{:else}
 					<div class="space-y-1.5 pt-1">
-						<Label class="text-xs text-muted-foreground">{m.routines_weekdays()}</Label>
+						<Label class="text-sm text-muted-foreground">{m.routines_weekdays()}</Label>
 						<div class="flex flex-wrap gap-1.5">
 							{#each WEEKDAYS as day (day.id)}
 								{@const active = selectedWeekdays.includes(day.id)}
 								<Button
 									type="button"
-									size="xs"
+									size="sm"
 									variant={active ? 'default' : 'outline'}
 									onclick={() => toggleWeekday(day.id)}
 								>
@@ -273,7 +273,6 @@
 										copy[idx] = e.currentTarget.value;
 										checklistItems = copy;
 									}}
-									class="h-8 text-xs"
 								/>
 								<Button
 									type="button"
@@ -313,7 +312,6 @@
 					<Input
 						bind:value={newStepText}
 						placeholder={m.routines_checklist_placeholder()}
-						class="h-8 text-xs"
 						onkeydown={(e) => {
 							if (e.key === 'Enter') {
 								e.preventDefault();

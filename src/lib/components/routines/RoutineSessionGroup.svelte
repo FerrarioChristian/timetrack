@@ -36,7 +36,7 @@
 		</div>
 
 		<Button
-			size="xs"
+			size="sm"
 			class="bg-emerald-600 text-white hover:bg-emerald-700"
 			onclick={() => onStartSession(summary)}
 		>

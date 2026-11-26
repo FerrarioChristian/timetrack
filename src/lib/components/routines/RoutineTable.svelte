@@ -39,7 +39,7 @@
 		<Search
 			class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
 		/>
-		<Input bind:value={search} placeholder={m.common_search()} class="h-8 pl-8 text-sm" />
+		<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
 	</div>
 
 	<Card.Root>

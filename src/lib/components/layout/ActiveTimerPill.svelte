@@ -132,7 +132,7 @@
 							</div>
 							<Button
 								variant="destructive"
-								size="xs"
+								size="sm"
 								disabled={stoppingId === s.activityId}
 								onclick={() => stopSession(s.activityId, s.activityName)}
 							>

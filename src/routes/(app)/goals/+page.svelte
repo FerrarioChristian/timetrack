@@ -48,7 +48,7 @@
 				</div>
 				<div class="space-y-1">
 					<p class="text-sm font-medium">{m.goals_empty_title()}</p>
-					<p class="text-xs text-muted-foreground">{m.goals_empty_desc()}</p>
+					<p class="text-sm text-muted-foreground">{m.goals_empty_desc()}</p>
 				</div>
 				<Button
 					size="sm"

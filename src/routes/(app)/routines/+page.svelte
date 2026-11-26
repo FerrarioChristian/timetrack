@@ -86,7 +86,7 @@
 			<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_due()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_due()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.dueTodayCount}
 						</p>
@@ -100,7 +100,7 @@
 
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_estimated()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_estimated()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.totalEstimatedMinutesDue}m
 						</p>
@@ -109,11 +109,11 @@
 
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_completed_today()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_completed_today()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.completedTodayCount}
 						</p>
-						<p class="text-xs text-muted-foreground">
+						<p class="text-sm text-muted-foreground">
 							{data.stats.completedThisWeekCount} this week
 						</p>
 					</Card.Content>
@@ -121,7 +121,7 @@
 
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_on_time()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_on_time()}</p>
 						<p
 							class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
 						>
@@ -134,7 +134,7 @@
 			{#if data.existingGroups.length > 1}
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Button
-						size="xs"
+						size="sm"
 						variant={selectedGroup === 'all' ? 'default' : 'outline'}
 						onclick={() => (selectedGroup = 'all')}
 					>
@@ -142,7 +142,7 @@
 					</Button>
 					{#each data.existingGroups as grp (grp)}
 						<Button
-							size="xs"
+							size="sm"
 							variant={selectedGroup === grp ? 'default' : 'outline'}
 							onclick={() => (selectedGroup = grp)}
 						>
@@ -201,7 +201,7 @@
 			<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_on_time()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_on_time()}</p>
 						<p
 							class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
 						>
@@ -212,7 +212,7 @@
 
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_completed_month()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_completed_month()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.completedThisMonthCount}
 						</p>
@@ -221,7 +221,7 @@
 
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_actual_week()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_actual_week()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 							{formatDuration(data.stats.totalActualSecondsThisWeek)}
 						</p>
@@ -230,7 +230,7 @@
 
 				<Card.Root>
 					<Card.Content class="p-4">
-						<p class="text-xs text-muted-foreground">{m.routines_kpi_avg_duration()}</p>
+						<p class="text-sm text-muted-foreground">{m.routines_kpi_avg_duration()}</p>
 						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.averageDurationMinutes !== null
 								? `${data.stats.averageDurationMinutes}m`

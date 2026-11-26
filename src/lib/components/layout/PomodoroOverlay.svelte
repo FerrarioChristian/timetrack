@@ -38,7 +38,7 @@
 				<div class="flex items-center gap-1.5">
 					{#each PRESETS as mins (mins)}
 						<Button
-							size="xs"
+							size="sm"
 							variant={pomodoro.durationMinutes === mins ? 'default' : 'outline'}
 							onclick={() => pomodoro.setDuration(mins)}
 						>
@@ -81,7 +81,7 @@
 							Complete
 						</span>
 					{:else if pomodoro.status === 'paused'}
-						<span class="text-xs text-muted-foreground">Paused</span>
+						<span class="text-sm text-muted-foreground">Paused</span>
 					{/if}
 				</div>
 			</div>
