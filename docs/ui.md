@@ -1,9 +1,18 @@
 # UI, Design System & Components Guide
 
-## 1. Visual Language (Notion-Style Light & Dark)
+## 1. Visual Language & Active Preset (`--preset b27GcrRo`)
 
-- **Styling**: Tailwind CSS v4 CSS-first configuration in `src/routes/layout.css`.
-- **Palette**: Neutral achromatic OKLCH tokens (`:root` light airy surface + `.dark` refined dark surface) with `mode-watcher` (`<ModeWatcher />` in `src/routes/+layout.svelte`).
+- **Styling**: Tailwind CSS v4 CSS-first configuration in `src/routes/layout.css`, generated cleanly via:
+  ```bash
+  bunx shadcn-svelte@latest init --preset b27GcrRo
+  ```
+- **Preset Configuration** (`components.json`):
+  - `style`: `rhea`
+  - `baseColor`: `neutral`
+  - `menuColor`: `default`
+  - `menuAccent`: `subtle`
+  - `iconLibrary`: `lucide`
+- **Dark / Light Mode**: Managed by `mode-watcher` (`<ModeWatcher />` in `src/routes/+layout.svelte`) using the untouched preset OKLCH tokens in `src/routes/layout.css`.
 - **Typography**: `@fontsource-variable/inter`. Always use `font-mono tabular-nums` on timers, durations, KPI numbers, and numeric table columns so live ticks never jitter.
 - **Semantic Accents**:
   - Work / Targets: Blue (`blue-500`)
@@ -15,15 +24,25 @@
 
 ---
 
-## 2. `shadcn-svelte` Philosophy
+## 2. `shadcn-svelte` Philosophy — Keep Defaults First
 
-Components are installed locally into `src/lib/components/ui/` via the official CLI and configured in `components.json` (`vega` preset, `neutral` base color, `#lib` aliases):
+> **Strict UI Rule**: When building or updating UI, **stay as close to `shadcn-svelte`'s default styles, tokens, and component props as possible**. Only introduce custom styling when strictly necessary for a real functional or layout need.
+
+Components are installed locally into `src/lib/components/ui/` via the official CLI:
 
 ```bash
 bunx shadcn-svelte@latest add <component-name>
 ```
 
-- **Do not** manually re-implement accessible primitives (dialogs, sheets, alert dialogs, tooltips, dropdowns, sidebars). Use the installed `shadcn-svelte` components.
+### Do / Don't Guidelines
+
+- **Use installed primitives instead of custom HTML controls**: Use `Select`, `Tabs`, `Progress`, `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `Checkbox`, `Switch`, `Table`, and `Card` rather than raw `<select>`, custom segmented buttons, or hand-rolled modals/progress bars.
+- **Use built-in variants and sizes**: Use `Button` sizes (`default`, `sm`, `xs`, `lg`, `icon`, `icon-sm`, `icon-xs`) and `AlertDialog.Action` `variant="destructive"` instead of overriding dimensions (`h-5`, `h-6`, `size-6`, `size-7`) or button colors (`bg-destructive text-white`) via `class`.
+- **Preserve preset typography & surfaces**: Do **not** add arbitrary micro-sizes (`text-[10px]`, `text-[11px]`), custom `shadow-none`/`shadow-xs`, custom `border-border/80`, or custom active colors on `Sidebar.MenuButton` (keep `menuAccent: "subtle"` intact). Leave `src/routes/layout.css` at its preset defaults unless the user explicitly asks for a theme token change.
+- **Respect `rhea` structural conventions**:
+  - `Card.Root` already provides `rounded-[min(var(--radius-4xl),24px)]`, `ring-1 ring-foreground/10`, and `py-(--card-spacing)`. Always wrap `<Table.Root>` inside `<Card.Content>`, and do **not** add `p-4`/`pt-6` to `<Card.Content>` (which causes double vertical padding). For hover emphasis on clickable cards, use `ring-*` rather than `border-*`.
+  - `Sheet.Content` has zero outer padding while `Sheet.Header` has `p-6`: give scrollable Sheet body containers matching horizontal padding (`px-6`) and leave right clearance (`pr-14`) on headers with action buttons so they don't collide with the close button.
+  - `Sidebar.Separator` needs `class="mx-0"` because Tailwind v4's `data-horizontal:w-full` overrides `w-auto`.
 - **Import style**:
   - Multi-part components use namespace imports: `import * as Dialog from '#lib/components/ui/dialog/index.js';`
   - Single-part components use named imports: `import { Button } from '#lib/components/ui/button/index.js';`
@@ -69,3 +88,4 @@ Charts wrap `layerchart` primitives (`BarChart`) inside `<Chart.Container config
   - `src/lib/components/activities/ActivityTrendChart.svelte`
   - `src/lib/components/routines/RoutineSessionChart.svelte`
 - Always provide an explicit empty state when the dataset has zero values.
+- **Multi-color bars gotcha**: In `layerchart`'s `BarChart`, bind `c="category"` + `cRange={colorRange}` (an array of hex strings aligned with the data) rather than passing a raw hex field name to `c="..."`.
