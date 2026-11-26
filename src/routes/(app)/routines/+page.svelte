@@ -83,15 +83,19 @@
 		</Tabs.List>
 
 		<Tabs.Content value="today" class="mt-5 space-y-5">
-			<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+			<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_due()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_due()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
+						<p class="font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.dueTodayCount}
 						</p>
 						{#if data.stats.overdueCount > 0}
-							<p class="text-xs text-amber-600 dark:text-amber-400">
+							<p class="mt-1 text-sm text-amber-600 dark:text-amber-400">
 								{m.dashboard_kpi_routines_overdue({ count: String(data.stats.overdueCount) })}
 							</p>
 						{/if}
@@ -99,31 +103,43 @@
 				</Card.Root>
 
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_estimated()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_estimated()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
+						<p class="font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.totalEstimatedMinutesDue}m
 						</p>
 					</Card.Content>
 				</Card.Root>
 
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_completed_today()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_completed_today()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
+						<p class="font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.completedTodayCount}
 						</p>
-						<p class="text-sm text-muted-foreground">
+						<p class="mt-1 text-sm text-muted-foreground">
 							{data.stats.completedThisWeekCount} this week
 						</p>
 					</Card.Content>
 				</Card.Root>
 
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_on_time()}</p>
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_on_time()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
 						<p
-							class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+							class="font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
 						>
 							{data.stats.onTimeRatePercent}%
 						</p>
@@ -198,12 +214,16 @@
 		</Tabs.Content>
 
 		<Tabs.Content value="stats" class="mt-5 space-y-5">
-			<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+			<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_on_time()}</p>
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_on_time()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
 						<p
-							class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+							class="font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
 						>
 							{data.stats.onTimeRatePercent}%
 						</p>
@@ -211,27 +231,39 @@
 				</Card.Root>
 
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_completed_month()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_completed_month()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
+						<p class="font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.completedThisMonthCount}
 						</p>
 					</Card.Content>
 				</Card.Root>
 
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_actual_week()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_actual_week()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
+						<p class="font-mono text-2xl font-semibold tabular-nums">
 							{formatDuration(data.stats.totalActualSecondsThisWeek)}
 						</p>
 					</Card.Content>
 				</Card.Root>
 
 				<Card.Root>
-					<Card.Content class="p-4">
-						<p class="text-sm text-muted-foreground">{m.routines_kpi_avg_duration()}</p>
-						<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_kpi_avg_duration()}
+						</Card.Title>
+					</Card.Header>
+					<Card.Content>
+						<p class="font-mono text-2xl font-semibold tabular-nums">
 							{data.stats.averageDurationMinutes !== null
 								? `${data.stats.averageDurationMinutes}m`
 								: '—'}

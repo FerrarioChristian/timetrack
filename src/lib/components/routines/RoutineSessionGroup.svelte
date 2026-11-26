@@ -18,19 +18,17 @@
 	let { summary, onStartSession, onOpenTimer, onEdit }: Props = $props();
 </script>
 
-<Card.Root class="overflow-hidden">
-	<Card.Header
-		class="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-muted/25 py-3"
-	>
-		<div class="flex flex-wrap items-center gap-2">
-			<Card.Title class="text-sm font-semibold">{summary.sessionGroup}</Card.Title>
-			<Badge variant="secondary" class="h-5 font-mono text-[11px] tabular-nums">
+<Card.Root>
+	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-3 border-b">
+		<div class="flex flex-wrap items-center gap-2.5">
+			<Card.Title class="text-base">{summary.sessionGroup}</Card.Title>
+			<Badge variant="secondary" class="font-mono tabular-nums">
 				{summary.dueTasks} due
 			</Badge>
 			<span
-				class="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums"
+				class="inline-flex items-center gap-1 font-mono text-sm text-muted-foreground tabular-nums"
 			>
-				<Clock class="size-3" />
+				<Clock class="size-3.5" />
 				~{summary.totalEstimatedMinutesDue}m
 			</span>
 		</div>
@@ -40,12 +38,12 @@
 			class="bg-emerald-600 text-white hover:bg-emerald-700"
 			onclick={() => onStartSession(summary)}
 		>
-			<Play class="size-3 fill-current" />
+			<Play class="size-3.5 fill-current" />
 			{m.routines_start_session()}
 		</Button>
 	</Card.Header>
 
-	<Card.Content class="divide-y divide-border/60 p-0">
+	<Card.Content class="divide-y">
 		{#each summary.dueRoutines as routine (routine.id)}
 			<RoutineRow {routine} {onOpenTimer} {onEdit} />
 		{/each}

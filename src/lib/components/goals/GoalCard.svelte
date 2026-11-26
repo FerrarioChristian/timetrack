@@ -61,24 +61,24 @@
 				</div>
 			</div>
 
-			<div class="flex items-center gap-0.5">
+			<div class="flex items-center gap-1">
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					class="size-7 text-muted-foreground"
+					class="text-muted-foreground"
 					onclick={() => onEdit(goal)}
 					aria-label={m.common_edit()}
 				>
-					<Pencil class="size-3.5" />
+					<Pencil class="size-4" />
 				</Button>
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					class="size-7 text-muted-foreground hover:text-destructive"
+					class="text-muted-foreground hover:text-destructive"
 					onclick={() => onDelete(goal)}
 					aria-label={m.common_delete()}
 				>
-					<Trash2 class="size-3.5" />
+					<Trash2 class="size-4" />
 				</Button>
 			</div>
 		</div>
@@ -86,10 +86,10 @@
 
 	<Card.Content class="space-y-3">
 		<div class="flex items-baseline justify-between gap-2">
-			<span class="font-mono text-xl font-semibold tabular-nums">
+			<span class="font-mono text-2xl font-semibold tabular-nums">
 				{formatDuration(goal.currentSeconds)}
 			</span>
-			<span class="font-mono text-xs text-muted-foreground tabular-nums">
+			<span class="font-mono text-sm text-muted-foreground tabular-nums">
 				/ {formatDuration(goal.targetSeconds)} ({Math.round(goal.progressPercent)}%)
 			</span>
 		</div>
@@ -101,12 +101,12 @@
 			></div>
 		</div>
 
-		<div class="flex items-center gap-1.5 text-xs">
+		<div class="flex items-center gap-1.5 text-sm">
 			{#if goal.isReached}
-				<CheckCircle2 class="size-3.5 text-emerald-500" />
+				<CheckCircle2 class="size-4 text-emerald-500" />
 				<span class="font-medium text-emerald-600 dark:text-emerald-400">{m.goals_reached()}</span>
 			{:else if goal.isLimitExceeded}
-				<AlertTriangle class="size-3.5 text-destructive" />
+				<AlertTriangle class="size-4 text-destructive" />
 				<span class="font-medium text-destructive">{m.goals_limit_exceeded()}</span>
 			{:else if goal.goalType === 'LIMIT'}
 				<span class="text-muted-foreground">{m.goals_within_limit()}</span>

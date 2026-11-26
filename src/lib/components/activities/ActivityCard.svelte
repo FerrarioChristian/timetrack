@@ -39,41 +39,37 @@
 </script>
 
 <Card.Root
-	class="group flex flex-col justify-between transition-colors hover:border-border {isRunning
-		? 'ring-1 ring-emerald-500/40'
+	class="group flex flex-col justify-between {isRunning
+		? 'ring-emerald-500/50'
 		: ''} {activity.archivedAt ? 'opacity-70' : ''}"
 >
-	<Card.Header class="pb-3">
+	<Card.Header>
 		<div class="flex items-start justify-between gap-2">
-			<div class="min-w-0 flex-1 space-y-1">
-				<a
-					href="/activities/{activity.id}"
-					class="inline-flex items-center gap-1.5 text-base font-semibold tracking-tight hover:underline"
-				>
-					<span class="truncate">{activity.name}</span>
-					<ArrowUpRight
-						class="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
-					/>
-				</a>
+			<div class="min-w-0 flex-1 space-y-2">
+				<Card.Title class="text-base">
+					<a
+						href="/activities/{activity.id}"
+						class="inline-flex items-center gap-1.5 hover:underline"
+					>
+						<span class="truncate">{activity.name}</span>
+						<ArrowUpRight
+							class="size-4 shrink-0 opacity-0 transition-opacity group-hover:opacity-60"
+						/>
+					</a>
+				</Card.Title>
 				<div class="flex flex-wrap items-center gap-1.5">
 					{#if activity.categoryName}
-						<Badge
-							variant="outline"
-							class="h-5 gap-1.5 px-1.5 text-[11px] font-normal {color.badgeClass}"
-						>
+						<Badge variant="outline" class="gap-1.5 font-normal {color.badgeClass}">
 							<span class="size-1.5 rounded-full {color.dotClass}"></span>
 							{activity.categoryName}
 						</Badge>
 					{:else}
-						<Badge
-							variant="outline"
-							class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
-						>
+						<Badge variant="outline" class="font-normal text-muted-foreground">
 							{m.common_uncategorized()}
 						</Badge>
 					{/if}
 					{#if activity.archivedAt}
-						<Badge variant="secondary" class="h-5 px-1.5 text-[11px]">Archived</Badge>
+						<Badge variant="secondary">Archived</Badge>
 					{/if}
 				</div>
 			</div>
@@ -81,14 +77,14 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="icon-sm" class="size-7 text-muted-foreground">
+						<Button {...props} variant="ghost" size="icon-sm" class="text-muted-foreground">
 							<Ellipsis class="size-4" />
 						</Button>
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end" class="w-40">
 					<DropdownMenu.Item onclick={() => onEdit(activity)}>
-						<Pencil class="size-3.5" />
+						<Pencil class="size-4" />
 						{m.common_edit()}
 					</DropdownMenu.Item>
 					<form
@@ -107,10 +103,10 @@
 						<button type="submit" class="w-full">
 							<DropdownMenu.Item>
 								{#if activity.archivedAt}
-									<ArchiveRestore class="size-3.5" />
+									<ArchiveRestore class="size-4" />
 									{m.common_restore()}
 								{:else}
-									<Archive class="size-3.5" />
+									<Archive class="size-4" />
 									{m.common_archive()}
 								{/if}
 							</DropdownMenu.Item>
@@ -121,7 +117,7 @@
 						class="text-destructive focus:text-destructive"
 						onclick={() => onDelete(activity)}
 					>
-						<Trash2 class="size-3.5" />
+						<Trash2 class="size-4" />
 						{m.common_delete()}
 					</DropdownMenu.Item>
 				</DropdownMenu.Content>
@@ -129,29 +125,29 @@
 		</div>
 
 		{#if activity.description}
-			<p class="line-clamp-2 pt-1 text-xs text-muted-foreground">{activity.description}</p>
+			<Card.Description class="line-clamp-2 pt-1">{activity.description}</Card.Description>
 		{/if}
 	</Card.Header>
 
-	<Card.Content class="pb-4">
+	<Card.Content>
 		{#if isRunning}
 			<div
-				class="flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2"
+				class="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5"
 			>
 				<span
-					class="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+					class="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300"
 				>
 					<span class="size-2 animate-pulse rounded-full bg-emerald-500"></span>
 					{m.activity_details_running()}
 				</span>
 				<span
-					class="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
+					class="font-mono text-base font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
 				>
 					{formatClock(liveElapsed)}
 				</span>
 			</div>
 		{:else}
-			<div class="grid grid-cols-2 gap-2 rounded-md bg-muted/45 px-3 py-2 text-xs">
+			<div class="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 px-3.5 py-2.5 text-sm">
 				<div>
 					<p class="text-muted-foreground">{m.activities_total_week()}</p>
 					<p class="font-mono font-medium tabular-nums">{formatDuration(activity.weekSeconds)}</p>
@@ -165,7 +161,7 @@
 	</Card.Content>
 
 	{#if !activity.archivedAt}
-		<Card.Footer class="gap-2 border-t border-border/60 pt-3">
+		<Card.Footer class="gap-2 border-t">
 			{#if isRunning}
 				<form
 					method="POST"
@@ -179,8 +175,8 @@
 					class="w-full"
 				>
 					<input type="hidden" name="activityId" value={activity.id} />
-					<Button type="submit" variant="destructive" size="sm" class="w-full">
-						<Square class="size-3.5 fill-current" />
+					<Button type="submit" variant="destructive" class="w-full">
+						<Square class="size-4 fill-current" />
 						{m.dashboard_stop_tracking()}
 					</Button>
 				</form>
@@ -197,19 +193,18 @@
 					class="flex-1"
 				>
 					<input type="hidden" name="activityId" value={activity.id} />
-					<Button type="submit" size="sm" class="w-full">
-						<Play class="size-3.5" />
+					<Button type="submit" class="w-full">
+						<Play class="size-4" />
 						{m.activities_start()}
 					</Button>
 				</form>
 				<Button
 					type="button"
 					variant="outline"
-					size="sm"
 					class="flex-1"
 					onclick={() => pomodoro.openForActivity(activity.id, activity.name)}
 				>
-					<Timer class="size-3.5 text-amber-500" />
+					<Timer class="size-4 text-amber-500" />
 					{m.activities_pomodoro()}
 				</Button>
 			{/if}

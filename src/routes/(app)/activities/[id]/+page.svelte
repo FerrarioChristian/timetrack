@@ -188,8 +188,8 @@
 	</Card.Root>
 
 	<Card.Root>
-		<Card.Header class="flex flex-row items-center justify-between gap-2 pb-3">
-			<Card.Title class="text-base font-medium">{m.activity_details_sessions_title()}</Card.Title>
+		<Card.Header class="flex flex-row items-center justify-between gap-2">
+			<Card.Title class="text-base">{m.activity_details_sessions_title()}</Card.Title>
 			<Button
 				size="sm"
 				variant="outline"
@@ -198,11 +198,11 @@
 					sessionDialogOpen = true;
 				}}
 			>
-				<Plus class="size-3.5" />
+				<Plus class="size-4" />
 				{m.activity_details_add_session()}
 			</Button>
 		</Card.Header>
-		<Card.Content class="p-0">
+		<Card.Content>
 			<SessionHistoryTable
 				sessions={data.activity.sessions}
 				{nowMs}

@@ -61,58 +61,60 @@
 				</Button>
 			</Card.Content>
 		{:else}
-			<Table.Root>
-				<Table.Header>
-					<Table.Row>
-						<Table.Head>{m.common_name()}</Table.Head>
-						<Table.Head>{m.categories_color()}</Table.Head>
-						<Table.Head class="text-right">{m.categories_activity_count()}</Table.Head>
-						<Table.Head class="w-28 text-right">{m.common_actions()}</Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each data.categories as cat (cat.id)}
-						{@const token = getCategoryColor(cat.color)}
+			<Card.Content>
+				<Table.Root>
+					<Table.Header>
 						<Table.Row>
-							<Table.Cell class="font-medium">
-								<div class="flex items-center gap-2.5">
-									<span class="size-2.5 shrink-0 rounded-full {token.dotClass}"></span>
-									<span>{cat.name}</span>
-								</div>
-							</Table.Cell>
-							<Table.Cell>
-								<Badge variant="outline" class="font-normal {token.badgeClass}">
-									{token.label}
-								</Badge>
-							</Table.Cell>
-							<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
-								{cat.activityCount}
-							</Table.Cell>
-							<Table.Cell class="text-right">
-								<div class="flex items-center justify-end gap-1">
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										onclick={() => openEdit(cat)}
-										aria-label={m.common_edit()}
-									>
-										<Pencil class="size-3.5" />
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										class="text-muted-foreground hover:text-destructive"
-										onclick={() => (deletingId = cat.id)}
-										aria-label={m.common_delete()}
-									>
-										<Trash2 class="size-3.5" />
-									</Button>
-								</div>
-							</Table.Cell>
+							<Table.Head>{m.common_name()}</Table.Head>
+							<Table.Head>{m.categories_color()}</Table.Head>
+							<Table.Head class="text-right">{m.categories_activity_count()}</Table.Head>
+							<Table.Head class="w-28 text-right">{m.common_actions()}</Table.Head>
 						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
+					</Table.Header>
+					<Table.Body>
+						{#each data.categories as cat (cat.id)}
+							{@const token = getCategoryColor(cat.color)}
+							<Table.Row>
+								<Table.Cell class="font-medium">
+									<div class="flex items-center gap-2.5">
+										<span class="size-2.5 shrink-0 rounded-full {token.dotClass}"></span>
+										<span>{cat.name}</span>
+									</div>
+								</Table.Cell>
+								<Table.Cell>
+									<Badge variant="outline" class="font-normal {token.badgeClass}">
+										{token.label}
+									</Badge>
+								</Table.Cell>
+								<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
+									{cat.activityCount}
+								</Table.Cell>
+								<Table.Cell class="text-right">
+									<div class="flex items-center justify-end gap-1">
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											onclick={() => openEdit(cat)}
+											aria-label={m.common_edit()}
+										>
+											<Pencil class="size-4" />
+										</Button>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											class="text-muted-foreground hover:text-destructive"
+											onclick={() => (deletingId = cat.id)}
+											aria-label={m.common_delete()}
+										>
+											<Trash2 class="size-4" />
+										</Button>
+									</div>
+								</Table.Cell>
+							</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
+			</Card.Content>
 		{/if}
 	</Card.Root>
 </div>

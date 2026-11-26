@@ -37,14 +37,14 @@
 					{#if r.status === 'OVERDUE'}
 						<Badge
 							variant="outline"
-							class="h-5 border-amber-400/50 bg-amber-500/10 px-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+							class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
 						>
 							{m.routines_status_overdue({ days: String(r.daysOverdue) })}
 						</Badge>
 					{:else}
 						<Badge
 							variant="outline"
-							class="h-5 border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[11px] text-emerald-700 dark:text-emerald-300"
+							class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 						>
 							{m.routines_status_due_today()}
 						</Badge>

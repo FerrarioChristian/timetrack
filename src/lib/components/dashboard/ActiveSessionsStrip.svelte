@@ -38,9 +38,9 @@
 			{#each sessions as s (s.id)}
 				{@const color = getCategoryColor(s.categoryColor)}
 				{@const elapsed = Math.max(0, Math.floor((nowMs - new Date(s.startAt).getTime()) / 1000))}
-				<Card.Root class="border-emerald-500/35 bg-emerald-500/5 shadow-none">
-					<Card.Content class="flex items-center justify-between gap-3 p-4">
-						<div class="min-w-0 flex-1 space-y-1">
+				<Card.Root class="bg-emerald-500/5 ring-emerald-500/35">
+					<Card.Content class="flex items-center justify-between gap-3">
+						<div class="min-w-0 flex-1 space-y-1.5">
 							<a
 								href="/activities/{s.activityId}"
 								class="block truncate text-sm font-semibold hover:underline"
@@ -49,10 +49,7 @@
 							</a>
 							<div class="flex items-center gap-2">
 								{#if s.categoryName}
-									<Badge
-										variant="outline"
-										class="h-5 px-1.5 text-[11px] font-normal {color.badgeClass}"
-									>
+									<Badge variant="outline" class="font-normal {color.badgeClass}">
 										{s.categoryName}
 									</Badge>
 								{/if}

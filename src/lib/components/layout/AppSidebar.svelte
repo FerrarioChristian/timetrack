@@ -52,9 +52,6 @@
 		{ title: m.nav_goals(), href: '/goals', icon: Target },
 		{ title: m.nav_categories(), href: '/categories', icon: Tags }
 	]);
-
-	const activeButtonClass =
-		'data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:hover:bg-primary/90 data-[active=true]:hover:text-primary-foreground';
 </script>
 
 <Sidebar.Root collapsible="icon" variant="sidebar">
@@ -88,11 +85,7 @@
 					{#each overviewItems as item (item.href)}
 						{@const Icon = item.icon}
 						<Sidebar.MenuItem>
-							<Sidebar.MenuButton
-								isActive={isActive(item.href)}
-								tooltipContent={item.title}
-								class={activeButtonClass}
-							>
+							<Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.title}>
 								{#snippet child({ props })}
 									<a href={item.href} {...props}>
 										<Icon />
@@ -113,11 +106,7 @@
 					{#each workspaceItems as item (item.href)}
 						{@const Icon = item.icon}
 						<Sidebar.MenuItem>
-							<Sidebar.MenuButton
-								isActive={isActive(item.href)}
-								tooltipContent={item.title}
-								class={activeButtonClass}
-							>
+							<Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.title}>
 								{#snippet child({ props })}
 									<a href={item.href} {...props}>
 										<Icon />
@@ -126,13 +115,7 @@
 								{/snippet}
 							</Sidebar.MenuButton>
 							{#if item.badge}
-								<Sidebar.MenuBadge
-									class={isActive(item.href)
-										? 'text-primary-foreground/90'
-										: 'bg-muted text-muted-foreground'}
-								>
-									{item.badge}
-								</Sidebar.MenuBadge>
+								<Sidebar.MenuBadge>{item.badge}</Sidebar.MenuBadge>
 							{/if}
 						</Sidebar.MenuItem>
 					{/each}

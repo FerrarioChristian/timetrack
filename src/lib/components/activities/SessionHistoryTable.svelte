@@ -53,10 +53,10 @@
 					? Math.max(0, Math.floor((nowMs - new Date(session.startAt).getTime()) / 1000))
 					: session.durationSeconds}
 				<Table.Row>
-					<Table.Cell class="font-mono text-xs tabular-nums">
+					<Table.Cell class="font-mono tabular-nums">
 						{formatDateTime(session.startAt)}
 					</Table.Cell>
-					<Table.Cell class="font-mono text-xs tabular-nums">
+					<Table.Cell class="font-mono tabular-nums">
 						{#if session.endAt}
 							{formatDateTime(session.endAt)}
 						{:else}
@@ -68,10 +68,10 @@
 							</Badge>
 						{/if}
 					</Table.Cell>
-					<Table.Cell class="font-mono text-xs font-medium tabular-nums">
+					<Table.Cell class="font-mono font-medium tabular-nums">
 						{isLive ? formatClock(liveSec) : formatDuration(session.durationSeconds)}
 					</Table.Cell>
-					<Table.Cell class="hidden max-w-64 truncate text-xs text-muted-foreground md:table-cell">
+					<Table.Cell class="hidden max-w-64 truncate text-muted-foreground md:table-cell">
 						{session.notes ?? '—'}
 					</Table.Cell>
 					<Table.Cell class="text-right">
