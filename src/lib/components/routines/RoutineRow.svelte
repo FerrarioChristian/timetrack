@@ -5,26 +5,40 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Link2 from '@lucide/svelte/icons/link-2';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import FastForward from '@lucide/svelte/icons/fast-forward';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		routine: RoutineView;
+		actionPrefix?: string;
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
+		onDelete?: (routine: RoutineView) => void;
 	}
 
-	let { routine, onOpenTimer, onEdit }: Props = $props();
+	let { routine, actionPrefix = '', onOpenTimer, onEdit, onDelete }: Props = $props();
+
+	let focus = $derived(getFocusMeta(routine.focusLevel));
+	let slotMeta = $derived(getTimeSlotMeta(routine.timeSlot));
+
+	let postponeForm: HTMLFormElement | undefined = $state();
+	let skipForm: HTMLFormElement | undefined = $state();
 </script>
 
 <div class="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0">
 	<div class="flex min-w-0 flex-1 items-start gap-3">
 		<form
 			method="POST"
-			action="?/complete"
+			action="{actionPrefix}?/complete"
 			use:enhance={() => {
 				return async ({ result, update }) => {
 					if (result.type === 'success') toast.success(`Completed: ${routine.name}`);
@@ -46,8 +60,12 @@
 
 		<div class="min-w-0 flex-1 space-y-1.5">
 			<div class="flex flex-wrap items-center gap-2">
+				<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}></span>
 				<span class="text-sm font-medium">{routine.name}</span>
-				{#if routine.status === 'OVERDUE'}
+
+				{#if routine.isPulledEarly}
+					<Badge variant="secondary">{m.routines_pulled_early()}</Badge>
+				{:else if routine.status === 'OVERDUE'}
 					<Badge
 						variant="outline"
 						class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
@@ -60,6 +78,16 @@
 						class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 					>
 						{m.routines_status_due_today()}
+					</Badge>
+				{/if}
+
+				{#if routine.preferredTime}
+					<Badge variant="outline" class="font-mono font-normal tabular-nums">
+						{routine.preferredTime}
+					</Badge>
+				{:else if routine.timeSlot !== 'FLEXIBLE'}
+					<Badge variant="outline" class="font-normal text-muted-foreground">
+						{slotMeta.label}
 					</Badge>
 				{/if}
 			</div>
@@ -84,6 +112,7 @@
 					~{routine.estimatedMinutes}m
 				</span>
 				<span>{routine.recurrenceLabel}</span>
+				<span>{focus.label}</span>
 				{#if routine.activityName}
 					<span class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
 						<Link2 class="size-3.5" />
@@ -99,14 +128,72 @@
 			<Timer class="size-4" />
 			{m.routines_timer()}
 		</Button>
-		<Button
-			variant="ghost"
-			size="icon-sm"
-			class="text-muted-foreground"
-			onclick={() => onEdit(routine)}
-			aria-label={m.common_edit()}
+
+		<form
+			bind:this={postponeForm}
+			method="POST"
+			action="{actionPrefix}?/postpone"
+			class="hidden"
+			use:enhance={() => {
+				return async ({ result, update }) => {
+					if (result.type === 'success') toast.success(`Postponed "${routine.name}" to tomorrow`);
+					await update();
+				};
+			}}
 		>
-			<Pencil class="size-4" />
-		</Button>
+			<input type="hidden" name="id" value={routine.id} />
+		</form>
+
+		<form
+			bind:this={skipForm}
+			method="POST"
+			action="{actionPrefix}?/skip"
+			class="hidden"
+			use:enhance={() => {
+				return async ({ result, update }) => {
+					if (result.type === 'success') toast.success(`Skipped occurrence of "${routine.name}"`);
+					await update();
+				};
+			}}
+		>
+			<input type="hidden" name="id" value={routine.id} />
+		</form>
+
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				{#snippet child({ props })}
+					<Button
+						{...props}
+						variant="ghost"
+						size="icon-sm"
+						class="text-muted-foreground"
+						aria-label={m.common_actions()}
+					>
+						<MoreHorizontal class="size-4" />
+					</Button>
+				{/snippet}
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Content align="end">
+				<DropdownMenu.Item onclick={() => postponeForm?.requestSubmit()}>
+					<CalendarArrowUp class="size-4" />
+					{m.routines_postpone_tomorrow()}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item onclick={() => skipForm?.requestSubmit()}>
+					<FastForward class="size-4" />
+					{m.routines_skip_occurrence()}
+				</DropdownMenu.Item>
+				<DropdownMenu.Separator />
+				<DropdownMenu.Item onclick={() => onEdit(routine)}>
+					<Pencil class="size-4" />
+					{m.common_edit()}
+				</DropdownMenu.Item>
+				{#if onDelete}
+					<DropdownMenu.Item variant="destructive" onclick={() => onDelete(routine)}>
+						<Trash2 class="size-4" />
+						{m.common_delete()}
+					</DropdownMenu.Item>
+				{/if}
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
 	</div>
 </div>

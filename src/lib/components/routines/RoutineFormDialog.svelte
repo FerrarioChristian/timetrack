@@ -11,12 +11,21 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import {
+		FOCUS_LEVELS,
+		FOCUS_LEVEL_META,
+		TIME_SLOTS,
+		TIME_SLOT_META,
+		type FocusLevel,
+		type TimeSlot
+	} from '#lib/utils/focus.js';
+	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		open: boolean;
-		existingGroups: string[];
+		groups: RoutineGroupView[];
 		activities: Array<{ id: string; name: string }>;
 		editing?: RoutineView | null;
 		onClose: () => void;
@@ -32,18 +41,15 @@
 		{ id: 7, label: 'Sun' }
 	];
 
-	const DEFAULT_GROUPS = [
-		'Deep Work Setup',
-		'Home & Environment',
-		'Health & Habits',
-		'Learning & Growth'
-	];
-
-	let { open = $bindable(), existingGroups, activities, editing = null, onClose }: Props = $props();
+	let { open = $bindable(), groups, activities, editing = null, onClose }: Props = $props();
 
 	let name = $state('');
 	let description = $state('');
-	let sessionGroup = $state('');
+	let groupId = $state('__new__');
+	let newGroupName = $state('');
+	let focusLevel = $state<FocusLevel>('LOW');
+	let timeSlot = $state<TimeSlot>('FLEXIBLE');
+	let preferredTime = $state('');
 	let estimatedMinutes = $state(10);
 	let recurrenceType = $state<'DAYS_INTERVAL' | 'WEEKLY_DAYS'>('DAYS_INTERVAL');
 	let frequencyDays = $state(7);
@@ -53,14 +59,19 @@
 	let newStepText = $state('');
 	let submitting = $state(false);
 
+	let selectedGroupLabel = $derived(
+		groupId === '__new__'
+			? `+ ${m.routines_group_new()}`
+			: (groups.find((g) => g.id === groupId)?.name ?? `+ ${m.routines_group_new()}`)
+	);
+
+	let selectedFocusLabel = $derived(FOCUS_LEVEL_META[focusLevel].label);
+	let selectedTimeSlotLabel = $derived(TIME_SLOT_META[timeSlot].label);
+
 	let selectedActivityLabel = $derived(
 		activityId === '__none__'
 			? m.common_none()
 			: (activities.find((a) => a.id === activityId)?.name ?? m.common_none())
-	);
-
-	let groupSuggestions = $derived(
-		Array.from(new Set([...existingGroups, ...DEFAULT_GROUPS])).sort()
 	);
 
 	$effect(() => {
@@ -68,7 +79,11 @@
 			if (editing) {
 				name = editing.name;
 				description = editing.description ?? '';
-				sessionGroup = editing.sessionGroup;
+				groupId = editing.groupId;
+				newGroupName = '';
+				focusLevel = editing.focusLevel;
+				timeSlot = editing.timeSlot;
+				preferredTime = editing.preferredTime ?? '';
 				estimatedMinutes = editing.estimatedMinutes;
 				recurrenceType = editing.recurrenceType;
 				frequencyDays = editing.frequencyDays ?? 7;
@@ -78,7 +93,11 @@
 			} else {
 				name = '';
 				description = '';
-				sessionGroup = existingGroups[0] ?? 'Deep Work Setup';
+				groupId = groups[0]?.id ?? '__new__';
+				newGroupName = '';
+				focusLevel = 'LOW';
+				timeSlot = 'FLEXIBLE';
+				preferredTime = '';
 				estimatedMinutes = 10;
 				recurrenceType = 'DAYS_INTERVAL';
 				frequencyDays = 7;
@@ -147,6 +166,9 @@
 			{#if editing}
 				<input type="hidden" name="id" value={editing.id} />
 			{/if}
+			<input type="hidden" name="groupId" value={groupId === '__new__' ? '' : groupId} />
+			<input type="hidden" name="focusLevel" value={focusLevel} />
+			<input type="hidden" name="timeSlot" value={timeSlot} />
 			<input type="hidden" name="recurrenceType" value={recurrenceType} />
 			<input type="hidden" name="targetDaysOfWeek" value={JSON.stringify(selectedWeekdays)} />
 			<input type="hidden" name="checklistItems" value={JSON.stringify(checklistItems)} />
@@ -159,27 +181,24 @@
 					required
 					maxlength={120}
 					bind:value={name}
-					placeholder="Morning Mobility Flow"
+					placeholder="Clean Bathroom (Core)"
 				/>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="rt-group">{m.routines_session_group()}</Label>
-					<Input
-						id="rt-group"
-						name="sessionGroup"
-						list="routine-group-suggestions"
-						required
-						maxlength={80}
-						bind:value={sessionGroup}
-						placeholder="Deep Work Setup"
-					/>
-					<datalist id="routine-group-suggestions">
-						{#each groupSuggestions as grp (grp)}
-							<option value={grp}></option>
-						{/each}
-					</datalist>
+					<Select.Root type="single" bind:value={groupId}>
+						<Select.Trigger id="rt-group" class="w-full">
+							<span data-slot="select-value">{selectedGroupLabel}</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each groups as grp (grp.id)}
+								<Select.Item value={grp.id} label={grp.name} />
+							{/each}
+							<Select.Item value="__new__" label={`+ ${m.routines_group_new()}`} />
+						</Select.Content>
+					</Select.Root>
 				</div>
 
 				<div class="space-y-1.5">
@@ -193,6 +212,63 @@
 						required
 						bind:value={estimatedMinutes}
 					/>
+				</div>
+			</div>
+
+			{#if groupId === '__new__'}
+				<div class="space-y-1.5">
+					<Label for="rt-new-group">New group name</Label>
+					<Input
+						id="rt-new-group"
+						name="newGroupName"
+						required
+						maxlength={80}
+						bind:value={newGroupName}
+						placeholder="e.g. House — Bathroom"
+					/>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-3 gap-3">
+				<div class="space-y-1.5">
+					<Label for="rt-focus">{m.focus_level()}</Label>
+					<Select.Root type="single" bind:value={focusLevel}>
+						<Select.Trigger id="rt-focus" class="w-full">
+							<span data-slot="select-value" class="flex items-center gap-1.5">
+								<span class="size-2 rounded-full {FOCUS_LEVEL_META[focusLevel].dotClass}"></span>
+								{selectedFocusLabel}
+							</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each FOCUS_LEVELS as lvl (lvl)}
+								<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
+									<span class="flex items-center gap-2">
+										<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+										{FOCUS_LEVEL_META[lvl].label}
+									</span>
+								</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="rt-slot">{m.time_slot()}</Label>
+					<Select.Root type="single" bind:value={timeSlot}>
+						<Select.Trigger id="rt-slot" class="w-full">
+							<span data-slot="select-value">{selectedTimeSlotLabel}</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each TIME_SLOTS as slot (slot)}
+								<Select.Item value={slot} label={TIME_SLOT_META[slot].label} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="rt-time">{m.preferred_time()}</Label>
+					<Input id="rt-time" name="preferredTime" type="time" bind:value={preferredTime} />
 				</div>
 			</div>
 
@@ -210,26 +286,22 @@
 			<div class="space-y-2 rounded-xl border p-3">
 				<Label>{m.routines_recurrence()}</Label>
 				<div class="grid grid-cols-2 gap-2">
-					<button
+					<Button
 						type="button"
+						variant={recurrenceType === 'DAYS_INTERVAL' ? 'default' : 'outline'}
+						size="sm"
 						onclick={() => (recurrenceType = 'DAYS_INTERVAL')}
-						class="rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
-						'DAYS_INTERVAL'
-							? 'border-foreground bg-muted/70'
-							: 'border-border hover:bg-muted/40'}"
 					>
 						{m.routines_recurrence_interval()}
-					</button>
-					<button
+					</Button>
+					<Button
 						type="button"
+						variant={recurrenceType === 'WEEKLY_DAYS' ? 'default' : 'outline'}
+						size="sm"
 						onclick={() => (recurrenceType = 'WEEKLY_DAYS')}
-						class="rounded-xl border px-3 py-2 text-left text-xs font-medium transition-colors {recurrenceType ===
-						'WEEKLY_DAYS'
-							? 'border-foreground bg-muted/70'
-							: 'border-border hover:bg-muted/40'}"
 					>
 						{m.routines_recurrence_weekly()}
-					</button>
+					</Button>
 				</div>
 
 				{#if recurrenceType === 'DAYS_INTERVAL'}

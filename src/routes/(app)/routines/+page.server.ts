@@ -3,15 +3,25 @@ import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { activities } from '#lib/server/db/schema.js';
-import { routineSchema } from '#lib/schemas/routine.js';
+import { routineGroupSchema, routineSchema } from '#lib/schemas/routine.js';
+import { listCategoriesWithCounts } from '#lib/server/services/category.service.js';
+import {
+	createRoutineGroup,
+	deleteRoutineGroup,
+	updateRoutineGroup
+} from '#lib/server/services/routine-group.service.js';
 import {
 	completeRoutine,
 	createRoutine,
 	deleteRoutine,
 	getRoutinesPageData,
+	postponeRoutine,
+	pullRoutineToToday,
+	skipRoutineOccurrence,
 	undoLastRoutineCompletion,
 	updateRoutine
 } from '#lib/server/services/routine.service.js';
+import { addDays, toLocalDateString } from '#lib/utils/date.js';
 
 function parseJsonArray<T>(raw: FormDataEntryValue | null, fallback: T[]): T[] {
 	if (!raw || typeof raw !== 'string') return fallback;
@@ -25,13 +35,14 @@ function parseJsonArray<T>(raw: FormDataEntryValue | null, fallback: T[]): T[] {
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = locals.user!;
-	const [pageData, userActivities] = await Promise.all([
+	const [pageData, userActivities, userCategories] = await Promise.all([
 		getRoutinesPageData(user.id, user.timezone),
 		db
 			.select({ id: activities.id, name: activities.name })
 			.from(activities)
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
-			.orderBy(asc(activities.name))
+			.orderBy(asc(activities.name)),
+		listCategoriesWithCounts(user.id)
 	]);
 
 	const tabParam = url.searchParams.get('tab');
@@ -41,6 +52,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		...pageData,
 		activities: userActivities,
+		categories: userCategories,
 		initialTab
 	};
 };
@@ -51,7 +63,13 @@ export const actions: Actions = {
 		const parsed = routineSchema.safeParse({
 			name: fd.get('name'),
 			description: fd.get('description') || null,
-			sessionGroup: fd.get('sessionGroup'),
+			groupId: fd.get('groupId') || null,
+			newGroupName: fd.get('newGroupName') || null,
+			sessionGroup: fd.get('sessionGroup') || null,
+			categoryId: fd.get('categoryId') || null,
+			focusLevel: fd.get('focusLevel') || 'LOW',
+			timeSlot: fd.get('timeSlot') || 'FLEXIBLE',
+			preferredTime: fd.get('preferredTime') || null,
 			estimatedMinutes: fd.get('estimatedMinutes'),
 			recurrenceType: fd.get('recurrenceType') || 'DAYS_INTERVAL',
 			frequencyDays: fd.get('frequencyDays') || null,
@@ -74,7 +92,13 @@ export const actions: Actions = {
 		const parsed = routineSchema.safeParse({
 			name: fd.get('name'),
 			description: fd.get('description') || null,
-			sessionGroup: fd.get('sessionGroup'),
+			groupId: fd.get('groupId') || null,
+			newGroupName: fd.get('newGroupName') || null,
+			sessionGroup: fd.get('sessionGroup') || null,
+			categoryId: fd.get('categoryId') || null,
+			focusLevel: fd.get('focusLevel') || 'LOW',
+			timeSlot: fd.get('timeSlot') || 'FLEXIBLE',
+			preferredTime: fd.get('preferredTime') || null,
 			estimatedMinutes: fd.get('estimatedMinutes'),
 			recurrenceType: fd.get('recurrenceType') || 'DAYS_INTERVAL',
 			frequencyDays: fd.get('frequencyDays') || null,
@@ -103,14 +127,17 @@ export const actions: Actions = {
 	complete: async ({ locals, request }) => {
 		const fd = await request.formData();
 		const id = String(fd.get('id') ?? '');
-		const rawSec = fd.get('actualDurationSeconds');
-		const actualDurationSeconds = rawSec ? Number(rawSec) : null;
+		const rawDur = fd.get('actualDurationSeconds');
+		const actualDurationSeconds = rawDur ? Number(rawDur) : null;
+		const notes = fd.get('notes') ? String(fd.get('notes')) : null;
+
 		const res = await completeRoutine(locals.user!.id, locals.user!.timezone, {
 			routineId: id,
 			actualDurationSeconds:
 				actualDurationSeconds && Number.isFinite(actualDurationSeconds)
 					? actualDurationSeconds
-					: null
+					: null,
+			notes
 		});
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
@@ -121,6 +148,85 @@ export const actions: Actions = {
 		const id = String(fd.get('id') ?? '');
 		const res = await undoLastRoutineCompletion(locals.user!.id, id);
 		if (!res.ok) return fail(400, { error: res.error });
+		return { ok: true };
+	},
+
+	postpone: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const explicitDate = String(fd.get('untilDate') ?? '').trim();
+		const todayStr = toLocalDateString(new Date(), locals.user!.timezone);
+		const untilDate = /^\d{4}-\d{2}-\d{2}$/.test(explicitDate)
+			? explicitDate
+			: addDays(todayStr, 1);
+
+		const res = await postponeRoutine(locals.user!.id, id, untilDate);
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	},
+
+	skip: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const res = await skipRoutineOccurrence(locals.user!.id, id, locals.user!.timezone);
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	},
+
+	pullToToday: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const res = await pullRoutineToToday(locals.user!.id, id, locals.user!.timezone);
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	},
+
+	createGroup: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const parsed = routineGroupSchema.safeParse({
+			name: fd.get('name'),
+			description: fd.get('description') || null,
+			categoryId: fd.get('categoryId') || null,
+			defaultTimeSlot: fd.get('defaultTimeSlot') || 'FLEXIBLE'
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
+		}
+		const res = await createRoutineGroup(locals.user!.id, parsed.data);
+		if (!res.ok) return fail(409, { error: 'A routine group with this name already exists' });
+		return { ok: true };
+	},
+
+	updateGroup: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const parsed = routineGroupSchema.safeParse({
+			name: fd.get('name'),
+			description: fd.get('description') || null,
+			categoryId: fd.get('categoryId') || null,
+			defaultTimeSlot: fd.get('defaultTimeSlot') || 'FLEXIBLE'
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
+		}
+		const res = await updateRoutineGroup(locals.user!.id, id, parsed.data);
+		if (!res.ok) {
+			return fail(res.error === 'DUPLICATE_NAME' ? 409 : 404, {
+				error:
+					res.error === 'DUPLICATE_NAME'
+						? 'A routine group with this name already exists'
+						: 'Routine group not found'
+			});
+		}
+		return { ok: true };
+	},
+
+	deleteGroup: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const reassignToGroupId = String(fd.get('reassignToGroupId') ?? '').trim() || null;
+		const res = await deleteRoutineGroup(locals.user!.id, id, reassignToGroupId);
+		if (!res.ok) return fail(400, { error: 'Could not delete routine group' });
 		return { ok: true };
 	}
 };

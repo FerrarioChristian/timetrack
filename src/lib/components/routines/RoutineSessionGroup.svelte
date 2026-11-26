@@ -1,27 +1,55 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import Play from '@lucide/svelte/icons/play';
 	import Clock from '@lucide/svelte/icons/clock';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import { toast } from 'svelte-sonner';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import RoutineRow from './RoutineRow.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { getFocusMeta } from '#lib/utils/focus.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		summary: RoutineSessionSummary;
+		actionPrefix?: string;
 		onStartSession: (summary: RoutineSessionSummary) => void;
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
+		onDelete?: (routine: RoutineView) => void;
+		onEditGroup?: (groupId: string) => void;
 	}
 
-	let { summary, onStartSession, onOpenTimer, onEdit }: Props = $props();
+	let {
+		summary,
+		actionPrefix = '',
+		onStartSession,
+		onOpenTimer,
+		onEdit,
+		onDelete,
+		onEditGroup
+	}: Props = $props();
+
+	let upcomingOpen = $state(true);
+	let color = $derived(getCategoryColor(summary.categoryColor));
 </script>
 
 <Card.Root>
 	<Card.Header class="flex flex-row flex-wrap items-center justify-between gap-3 border-b">
 		<div class="flex flex-wrap items-center gap-2.5">
 			<Card.Title class="text-base">{summary.sessionGroup}</Card.Title>
+			{#if summary.categoryName}
+				<Badge variant="outline" class="gap-1.5 font-normal {color.badgeClass}">
+					<span class="size-1.5 rounded-full {color.dotClass}"></span>
+					{summary.categoryName}
+				</Badge>
+			{/if}
 			<Badge variant="secondary" class="font-mono tabular-nums">
 				{summary.dueTasks} due
 			</Badge>
@@ -33,19 +61,88 @@
 			</span>
 		</div>
 
-		<Button
-			size="sm"
-			class="bg-emerald-600 text-white hover:bg-emerald-700"
-			onclick={() => onStartSession(summary)}
-		>
-			<Play class="size-3.5 fill-current" />
-			{m.routines_start_session()}
-		</Button>
+		<div class="flex items-center gap-1.5">
+			{#if onEditGroup}
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					class="text-muted-foreground"
+					onclick={() => onEditGroup(summary.groupId)}
+					aria-label={m.routines_group_edit()}
+				>
+					<Pencil class="size-4" />
+				</Button>
+			{/if}
+			<Button
+				size="sm"
+				class="bg-emerald-600 text-white hover:bg-emerald-700"
+				onclick={() => onStartSession(summary)}
+			>
+				<Play class="size-3.5 fill-current" />
+				{m.routines_start_session()}
+			</Button>
+		</div>
 	</Card.Header>
 
 	<Card.Content class="divide-y">
 		{#each summary.dueRoutines as routine (routine.id)}
-			<RoutineRow {routine} {onOpenTimer} {onEdit} />
+			<RoutineRow {routine} {actionPrefix} {onOpenTimer} {onEdit} {onDelete} />
 		{/each}
 	</Card.Content>
+
+	{#if summary.upcomingSoonRoutines.length > 0}
+		<Card.Footer class="block border-t pt-3">
+			<Collapsible.Root bind:open={upcomingOpen}>
+				<Collapsible.Trigger
+					class="flex w-full items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground"
+				>
+					<span>
+						{m.routines_upcoming_soon()} ({summary.upcomingSoonRoutines.length})
+					</span>
+					<ChevronDown class="size-3.5 transition-transform {upcomingOpen ? 'rotate-180' : ''}" />
+				</Collapsible.Trigger>
+
+				<Collapsible.Content class="mt-2.5 space-y-2">
+					{#each summary.upcomingSoonRoutines as up (up.id)}
+						{@const focus = getFocusMeta(up.focusLevel)}
+						<div
+							class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/25 px-3 py-2"
+						>
+							<div class="flex min-w-0 items-center gap-2">
+								<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+								<span class="truncate text-sm font-medium">{up.name}</span>
+								<Badge variant="outline" class="font-normal text-muted-foreground">
+									{up.daysUntilDue === 1
+										? 'Tomorrow'
+										: m.routines_status_upcoming({ days: String(up.daysUntilDue) })}
+								</Badge>
+								<span class="font-mono text-xs text-muted-foreground tabular-nums">
+									~{up.estimatedMinutes}m
+								</span>
+							</div>
+
+							<form
+								method="POST"
+								action="{actionPrefix}?/pullToToday"
+								use:enhance={() => {
+									return async ({ result, update }) => {
+										if (result.type === 'success') {
+											toast.success(`Pulled "${up.name}" into today's session`);
+										}
+										await update();
+									};
+								}}
+							>
+								<input type="hidden" name="id" value={up.id} />
+								<Button type="submit" variant="outline" size="xs">
+									<CalendarPlus class="size-3.5" />
+									{m.routines_pull_today()}
+								</Button>
+							</form>
+						</div>
+					{/each}
+				</Collapsible.Content>
+			</Collapsible.Root>
+		</Card.Footer>
+	{/if}
 </Card.Root>

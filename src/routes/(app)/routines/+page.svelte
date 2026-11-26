@@ -2,20 +2,27 @@
 	import { enhance } from '$app/forms';
 	import { replaceState } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Layers from '@lucide/svelte/icons/layers';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import { toast } from 'svelte-sonner';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import RoutineSessionGroup from '#lib/components/routines/RoutineSessionGroup.svelte';
 	import RoutineTable from '#lib/components/routines/RoutineTable.svelte';
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
+	import RoutineGroupDialog from '#lib/components/routines/RoutineGroupDialog.svelte';
+	import RoutineGroupsManagerDialog from '#lib/components/routines/RoutineGroupsManagerDialog.svelte';
 	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import ConsistencyHeatmap from '#lib/components/routines/ConsistencyHeatmap.svelte';
 	import RoutineSessionChart from '#lib/components/routines/RoutineSessionChart.svelte';
 	import { formatDuration } from '#lib/utils/duration.js';
+	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
+	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -23,10 +30,14 @@
 	let { data }: PageProps = $props();
 
 	let activeTab = $derived(data.initialTab);
-	let selectedGroup = $state<string>('all');
+	let selectedGroupId = $state<string>('all');
+	let selectedFocus = $state<'all' | FocusLevel>('all');
 	let formOpen = $state(false);
 	let editingRoutine = $state<RoutineView | null>(null);
 	let deletingRoutine = $state<RoutineView | null>(null);
+	let groupsManagerOpen = $state(false);
+	let groupDialogOpen = $state(false);
+	let editingGroup = $state<RoutineGroupView | null>(null);
 	let timerRoutine = $state<RoutineView | null>(null);
 	let timerOpen = $state(false);
 	let runnerSession = $state<RoutineSessionSummary | null>(null);
@@ -43,13 +54,32 @@
 		}
 	}
 
-	let dueSessionGroups = $derived(
-		data.sessionSummaries.filter((s) => {
-			if (s.dueTasks === 0) return false;
-			if (selectedGroup !== 'all' && s.sessionGroup !== selectedGroup) return false;
-			return true;
-		})
-	);
+	function openEditGroupById(groupId: string) {
+		const found = data.groups.find((g) => g.id === groupId) ?? null;
+		if (!found) return;
+		editingGroup = found;
+		groupDialogOpen = true;
+	}
+
+	let dueSessionGroups = $derived.by(() => {
+		return data.sessionSummaries
+			.filter((s) => selectedGroupId === 'all' || s.groupId === selectedGroupId)
+			.map((s) => {
+				if (selectedFocus === 'all') return s;
+				const filteredDue = s.dueRoutines.filter((r) => r.focusLevel === selectedFocus);
+				const filteredUpcoming = s.upcomingSoonRoutines.filter(
+					(r) => r.focusLevel === selectedFocus
+				);
+				return {
+					...s,
+					dueTasks: filteredDue.length,
+					totalEstimatedMinutesDue: filteredDue.reduce((acc, r) => acc + r.estimatedMinutes, 0),
+					dueRoutines: filteredDue,
+					upcomingSoonRoutines: filteredUpcoming
+				};
+			})
+			.filter((s) => s.dueTasks > 0);
+	});
 </script>
 
 <svelte:head>
@@ -62,15 +92,21 @@
 			<h1 class="text-2xl font-semibold tracking-tight">{m.routines_title()}</h1>
 			<p class="text-sm text-muted-foreground">{m.routines_subtitle()}</p>
 		</div>
-		<Button
-			onclick={() => {
-				editingRoutine = null;
-				formOpen = true;
-			}}
-		>
-			<Plus class="size-4" />
-			{m.routines_new()}
-		</Button>
+		<div class="flex flex-wrap items-center gap-2">
+			<Button variant="outline" onclick={() => (groupsManagerOpen = true)}>
+				<Layers class="size-4" />
+				{m.routines_manage_groups()}
+			</Button>
+			<Button
+				onclick={() => {
+					editingRoutine = null;
+					formOpen = true;
+				}}
+			>
+				<Plus class="size-4" />
+				{m.routines_new()}
+			</Button>
+		</div>
 	</div>
 
 	<Tabs.Root value={activeTab} onValueChange={handleTabChange}>
@@ -147,26 +183,49 @@
 				</Card.Root>
 			</div>
 
-			{#if data.existingGroups.length > 1}
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				{#if data.groups.length > 1}
+					<div class="flex flex-wrap items-center gap-1.5">
+						<Button
+							size="sm"
+							variant={selectedGroupId === 'all' ? 'default' : 'outline'}
+							onclick={() => (selectedGroupId = 'all')}
+						>
+							{m.common_all()}
+						</Button>
+						{#each data.groups as grp (grp.id)}
+							<Button
+								size="sm"
+								variant={selectedGroupId === grp.id ? 'default' : 'outline'}
+								onclick={() => (selectedGroupId = grp.id)}
+							>
+								{grp.name}
+							</Button>
+						{/each}
+					</div>
+				{/if}
+
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Button
 						size="sm"
-						variant={selectedGroup === 'all' ? 'default' : 'outline'}
-						onclick={() => (selectedGroup = 'all')}
+						variant={selectedFocus === 'all' ? 'secondary' : 'outline'}
+						onclick={() => (selectedFocus = 'all')}
 					>
-						{m.common_all()}
+						All focus
 					</Button>
-					{#each data.existingGroups as grp (grp)}
+					{#each FOCUS_LEVELS as lvl (lvl)}
 						<Button
 							size="sm"
-							variant={selectedGroup === grp ? 'default' : 'outline'}
-							onclick={() => (selectedGroup = grp)}
+							variant={selectedFocus === lvl ? 'secondary' : 'outline'}
+							onclick={() => (selectedFocus = lvl)}
+							class="gap-1.5"
 						>
-							{grp}
+							<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+							{FOCUS_LEVEL_META[lvl].label}
 						</Button>
 					{/each}
 				</div>
-			{/if}
+			</div>
 
 			{#if dueSessionGroups.length === 0}
 				<Card.Root class="border-dashed">
@@ -177,7 +236,7 @@
 				</Card.Root>
 			{:else}
 				<div class="space-y-4">
-					{#each dueSessionGroups as summary (summary.sessionGroup)}
+					{#each dueSessionGroups as summary (summary.groupId)}
 						<RoutineSessionGroup
 							{summary}
 							onStartSession={(s) => {
@@ -192,15 +251,63 @@
 								editingRoutine = r;
 								formOpen = true;
 							}}
+							onDelete={(r) => (deletingRoutine = r)}
+							onEditGroup={openEditGroupById}
 						/>
 					{/each}
 				</div>
+			{/if}
+
+			{#if data.postponedRoutines.length > 0}
+				<Card.Root size="sm">
+					<Card.Header class="pb-2">
+						<Card.Title class="text-sm font-medium text-muted-foreground">
+							{m.routines_postponed()} ({data.postponedRoutines.length})
+						</Card.Title>
+					</Card.Header>
+					<Card.Content class="space-y-2">
+						{#each data.postponedRoutines as pr (pr.id)}
+							<div
+								class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3 py-2"
+							>
+								<div class="flex items-center gap-2">
+									<span class="text-sm font-medium">{pr.name}</span>
+									<Badge variant="outline" class="font-normal text-muted-foreground">
+										{pr.sessionGroup}
+									</Badge>
+									<span class="font-mono text-xs text-muted-foreground">
+										Until {pr.nextDueDate}
+									</span>
+								</div>
+								<form
+									method="POST"
+									action="?/pullToToday"
+									use:enhance={() => {
+										return async ({ result, update }) => {
+											if (result.type === 'success') {
+												toast.success(`Brought "${pr.name}" back to today`);
+											}
+											await update();
+										};
+									}}
+								>
+									<input type="hidden" name="id" value={pr.id} />
+									<Button type="submit" variant="outline" size="xs">
+										<CalendarPlus class="size-3.5" />
+										{m.routines_pull_today()}
+									</Button>
+								</form>
+							</div>
+						{/each}
+					</Card.Content>
+				</Card.Root>
 			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="all" class="mt-5">
 			<RoutineTable
 				routines={data.routines}
+				groups={data.groups}
 				onOpenTimer={(r) => {
 					timerRoutine = r;
 					timerOpen = true;
@@ -285,7 +392,7 @@
 			<Card.Root>
 				<Card.Header class="pb-2">
 					<Card.Title class="text-base font-medium">
-						Completions by Session Group (This Week)
+						Completions by Routine Group (This Week)
 					</Card.Title>
 				</Card.Header>
 				<Card.Content>
@@ -298,12 +405,35 @@
 
 <RoutineFormDialog
 	bind:open={formOpen}
-	existingGroups={data.existingGroups}
+	groups={data.groups}
 	activities={data.activities}
 	editing={editingRoutine}
 	onClose={() => {
 		formOpen = false;
 		editingRoutine = null;
+	}}
+/>
+
+<RoutineGroupsManagerDialog
+	bind:open={groupsManagerOpen}
+	groups={data.groups}
+	onCreateGroup={() => {
+		editingGroup = null;
+		groupDialogOpen = true;
+	}}
+	onEditGroup={(grp) => {
+		editingGroup = grp;
+		groupDialogOpen = true;
+	}}
+/>
+
+<RoutineGroupDialog
+	bind:open={groupDialogOpen}
+	categories={data.categories}
+	editing={editingGroup}
+	onClose={() => {
+		groupDialogOpen = false;
+		editingGroup = null;
 	}}
 />
 

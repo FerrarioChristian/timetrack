@@ -6,40 +6,141 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Search from '@lucide/svelte/icons/search';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
+	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import { toast } from 'svelte-sonner';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import {
+		FOCUS_LEVELS,
+		FOCUS_LEVEL_META,
+		getFocusMeta,
+		type FocusLevel
+	} from '#lib/utils/focus.js';
+	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		routines: RoutineView[];
+		groups: RoutineGroupView[];
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
 		onDelete: (routine: RoutineView) => void;
 	}
 
-	let { routines, onOpenTimer, onEdit, onDelete }: Props = $props();
+	let { routines, groups, onOpenTimer, onEdit, onDelete }: Props = $props();
 	let search = $state('');
+	let selectedGroupId = $state<string>('all');
+	let selectedFocus = $state<'all' | FocusLevel>('all');
+
+	let selectedGroupLabel = $derived(
+		selectedGroupId === 'all'
+			? 'All groups'
+			: (groups.find((g) => g.id === selectedGroupId)?.name ?? 'All groups')
+	);
+
+	let selectedFocusLabel = $derived(
+		selectedFocus === 'all' ? 'All focus levels' : FOCUS_LEVEL_META[selectedFocus].label
+	);
 
 	let filtered = $derived.by(() => {
 		const q = search.trim().toLowerCase();
-		if (!q) return routines;
-		return routines.filter((r) =>
-			`${r.name} ${r.sessionGroup} ${r.description ?? ''}`.toLowerCase().includes(q)
-		);
+		return routines.filter((r) => {
+			if (selectedGroupId !== 'all' && r.groupId !== selectedGroupId) return false;
+			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (q) {
+				const haystack =
+					`${r.name} ${r.sessionGroup} ${r.categoryName ?? ''} ${r.description ?? ''}`.toLowerCase();
+				if (!haystack.includes(q)) return false;
+			}
+			return true;
+		});
 	});
+
+	let actionForm: HTMLFormElement | undefined = $state();
+	let actionType = $state<'undo' | 'postpone' | 'skip' | 'pullToToday'>('postpone');
+	let actionRoutineId = $state('');
+	let actionRoutineName = $state('');
+
+	function triggerRowAction(
+		type: 'undo' | 'postpone' | 'skip' | 'pullToToday',
+		routine: RoutineView
+	) {
+		actionType = type;
+		actionRoutineId = routine.id;
+		actionRoutineName = routine.name;
+		queueMicrotask(() => actionForm?.requestSubmit());
+	}
 </script>
 
+<form
+	bind:this={actionForm}
+	method="POST"
+	action={`?/${actionType}`}
+	class="hidden"
+	use:enhance={() => {
+		const currentType = actionType;
+		const currentName = actionRoutineName;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				if (currentType === 'undo') toast.success(`Undid completion: ${currentName}`);
+				else if (currentType === 'postpone')
+					toast.success(`Postponed "${currentName}" to tomorrow`);
+				else if (currentType === 'skip') toast.success(`Skipped occurrence of "${currentName}"`);
+				else if (currentType === 'pullToToday') toast.success(`Pulled "${currentName}" to today`);
+			}
+			await update();
+		};
+	}}
+>
+	<input type="hidden" name="id" value={actionRoutineId} />
+</form>
+
 <div class="space-y-4">
-	<div class="relative max-w-xs">
-		<Search
-			class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-		/>
-		<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
+	<div class="flex flex-wrap items-center gap-2.5">
+		<div class="relative w-full max-w-xs">
+			<Search
+				class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+			/>
+			<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
+		</div>
+
+		<Select.Root type="single" bind:value={selectedGroupId}>
+			<Select.Trigger class="min-w-44">
+				<span data-slot="select-value">{selectedGroupLabel}</span>
+			</Select.Trigger>
+			<Select.Content>
+				<Select.Item value="all" label="All groups" />
+				{#each groups as g (g.id)}
+					<Select.Item value={g.id} label={g.name} />
+				{/each}
+			</Select.Content>
+		</Select.Root>
+
+		<Select.Root type="single" bind:value={selectedFocus}>
+			<Select.Trigger class="min-w-40">
+				<span data-slot="select-value">{selectedFocusLabel}</span>
+			</Select.Trigger>
+			<Select.Content>
+				<Select.Item value="all" label="All focus levels" />
+				{#each FOCUS_LEVELS as lvl (lvl)}
+					<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
+						<span class="flex items-center gap-2">
+							<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+							{FOCUS_LEVEL_META[lvl].label}
+						</span>
+					</Select.Item>
+				{/each}
+			</Select.Content>
+		</Select.Root>
 	</div>
 
 	<Card.Root>
@@ -53,29 +154,40 @@
 					<Table.Header>
 						<Table.Row>
 							<Table.Head>Routine</Table.Head>
-							<Table.Head class="hidden md:table-cell">{m.routines_session_group()}</Table.Head>
-							<Table.Head class="hidden sm:table-cell">{m.routines_recurrence()}</Table.Head>
+							<Table.Head class="hidden lg:table-cell">{m.routines_session_group()}</Table.Head>
+							<Table.Head class="hidden md:table-cell">{m.routines_recurrence()}</Table.Head>
 							<Table.Head class="text-right">Est.</Table.Head>
 							<Table.Head>{m.common_status()}</Table.Head>
-							<Table.Head class="w-44 text-right">{m.common_actions()}</Table.Head>
+							<Table.Head class="w-28 text-right">{m.common_actions()}</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
 						{#each filtered as r (r.id)}
+							{@const focus = getFocusMeta(r.focusLevel)}
 							<Table.Row>
 								<Table.Cell>
-									<p class="font-medium">{r.name}</p>
-									{#if r.checklistItems.length > 0}
-										<p class="text-xs text-muted-foreground">
-											{r.checklistItems.length} checklist steps
-										</p>
-									{/if}
+									<div class="flex items-center gap-2">
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
+										></span>
+										<div class="min-w-0">
+											<p class="truncate font-medium">{r.name}</p>
+											<p class="text-xs text-muted-foreground lg:hidden">
+												{r.sessionGroup}
+												{#if r.preferredTime}
+													· {r.preferredTime}
+												{/if}
+											</p>
+										</div>
+									</div>
 								</Table.Cell>
-								<Table.Cell class="hidden text-muted-foreground md:table-cell">
+								<Table.Cell class="hidden text-muted-foreground lg:table-cell">
 									{r.sessionGroup}
 								</Table.Cell>
-								<Table.Cell class="hidden text-muted-foreground sm:table-cell">
-									{r.recurrenceLabel}
+								<Table.Cell class="hidden text-muted-foreground md:table-cell">
+									<span>{r.recurrenceLabel}</span>
+									{#if r.preferredTime}
+										<span class="ml-1.5 font-mono text-xs tabular-nums">{r.preferredTime}</span>
+									{/if}
 								</Table.Cell>
 								<Table.Cell class="text-right font-mono tabular-nums">
 									{r.estimatedMinutes}m
@@ -93,11 +205,15 @@
 											variant="outline"
 											class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 										>
-											{m.routines_status_due_today()}
+											{r.isPulledEarly ? m.routines_pulled_early() : m.routines_status_due_today()}
 										</Badge>
 									{:else if r.status === 'COMPLETED_TODAY'}
 										<Badge variant="secondary" class="text-emerald-600 dark:text-emerald-400">
 											{m.routines_status_completed_today()}
+										</Badge>
+									{:else if r.status === 'POSTPONED'}
+										<Badge variant="outline" class="font-normal text-muted-foreground">
+											{m.routines_postponed()} ({r.nextDueDate.slice(5)})
 										</Badge>
 									{:else}
 										<Badge variant="outline" class="font-normal text-muted-foreground">
@@ -138,50 +254,54 @@
 											<Timer class="size-4" />
 										</Button>
 
-										{#if r.lastCompletedDate}
-											<form
-												method="POST"
-												action="?/undo"
-												use:enhance={() => {
-													return async ({ result, update }) => {
-														if (result.type === 'success')
-															toast.success(`Undid completion: ${r.name}`);
-														await update();
-													};
-												}}
-											>
-												<input type="hidden" name="id" value={r.id} />
-												<Button
-													type="submit"
-													variant="ghost"
-													size="icon-sm"
-													class="text-muted-foreground"
-													title={m.routines_undo_last()}
-												>
-													<Undo2 class="size-4" />
-												</Button>
-											</form>
-										{/if}
-
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											class="text-muted-foreground"
-											onclick={() => onEdit(r)}
-											title={m.common_edit()}
-										>
-											<Pencil class="size-4" />
-										</Button>
-
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											class="text-muted-foreground hover:text-destructive"
-											onclick={() => onDelete(r)}
-											title={m.common_delete()}
-										>
-											<Trash2 class="size-4" />
-										</Button>
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger>
+												{#snippet child({ props })}
+													<Button
+														{...props}
+														variant="ghost"
+														size="icon-sm"
+														class="text-muted-foreground"
+														aria-label={m.common_actions()}
+													>
+														<MoreHorizontal class="size-4" />
+													</Button>
+												{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content align="end">
+												{#if !r.isDueOrOverdue && r.status !== 'COMPLETED_TODAY'}
+													<DropdownMenu.Item onclick={() => triggerRowAction('pullToToday', r)}>
+														<CalendarPlus class="size-4" />
+														{m.routines_pull_today()}
+													</DropdownMenu.Item>
+												{/if}
+												{#if r.isDueOrOverdue}
+													<DropdownMenu.Item onclick={() => triggerRowAction('postpone', r)}>
+														<CalendarArrowUp class="size-4" />
+														{m.routines_postpone_tomorrow()}
+													</DropdownMenu.Item>
+													<DropdownMenu.Item onclick={() => triggerRowAction('skip', r)}>
+														<FastForward class="size-4" />
+														{m.routines_skip_occurrence()}
+													</DropdownMenu.Item>
+												{/if}
+												{#if r.lastCompletedDate}
+													<DropdownMenu.Item onclick={() => triggerRowAction('undo', r)}>
+														<Undo2 class="size-4" />
+														{m.routines_undo_last()}
+													</DropdownMenu.Item>
+												{/if}
+												<DropdownMenu.Separator />
+												<DropdownMenu.Item onclick={() => onEdit(r)}>
+													<Pencil class="size-4" />
+													{m.common_edit()}
+												</DropdownMenu.Item>
+												<DropdownMenu.Item variant="destructive" onclick={() => onDelete(r)}>
+													<Trash2 class="size-4" />
+													{m.common_delete()}
+												</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
 									</div>
 								</Table.Cell>
 							</Table.Row>
