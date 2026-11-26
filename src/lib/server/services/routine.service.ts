@@ -26,6 +26,7 @@ import {
 } from '#lib/server/domain/heatmap.js';
 import {
 	addDays,
+	diffDays,
 	getMonthYear,
 	startOfIsoWeek,
 	startOfMonth,
@@ -607,6 +608,205 @@ export async function pullRoutineToToday(
 
 	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
 	return { ok: true };
+}
+
+export async function clearRoutineScheduleOverride(
+	userId: string,
+	routineId: string
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const updated = await db
+		.update(routines)
+		.set({
+			postponedUntil: null,
+			skippedUntil: null,
+			pulledToDate: null
+		})
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+		.returning({ id: routines.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
+export interface RoutineCompletionDetailRow {
+	id: string;
+	completedAt: string;
+	completedDate: string;
+	actualDurationSeconds: number | null;
+	onTime: boolean;
+	notes: string | null;
+	linkedActivitySessionId: string | null;
+}
+
+export interface RoutineDetailView {
+	routine: RoutineView;
+	completions: RoutineCompletionDetailRow[];
+	stats: {
+		totalCompletions: number;
+		onTimeRatePercent: number;
+		averageDurationMinutes: number | null;
+		currentStreak: number;
+		longestStreak: number;
+		lastCompletedDaysAgo: number | null;
+	};
+	todayStr: string;
+}
+
+export async function getRoutineDetails(
+	userId: string,
+	routineId: string,
+	timeZone: string
+): Promise<RoutineDetailView | null> {
+	const todayStr = toLocalDateString(new Date(), timeZone);
+
+	const [row] = await db
+		.select({
+			id: routines.id,
+			name: routines.name,
+			description: routines.description,
+			groupId: routines.groupId,
+			groupName: routineGroups.name,
+			groupCategoryId: routineGroups.categoryId,
+			groupDefaultTimeSlot: routineGroups.defaultTimeSlot,
+			routineCategoryId: routines.categoryId,
+			focusLevel: routines.focusLevel,
+			timeSlot: routines.timeSlot,
+			preferredTime: routines.preferredTime,
+			estimatedMinutes: routines.estimatedMinutes,
+			recurrenceType: routines.recurrenceType,
+			frequencyDays: routines.frequencyDays,
+			targetDaysOfWeek: routines.targetDaysOfWeek,
+			activityId: routines.activityId,
+			activityName: activities.name,
+			lastCompletedAt: routines.lastCompletedAt,
+			lastCompletedDate: routines.lastCompletedDate,
+			postponedUntil: routines.postponedUntil,
+			skippedUntil: routines.skippedUntil,
+			pulledToDate: routines.pulledToDate
+		})
+		.from(routines)
+		.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
+		.leftJoin(activities, eq(routines.activityId, activities.id))
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+		.limit(1);
+
+	if (!row) return null;
+
+	const resolvedCategoryId = row.routineCategoryId ?? row.groupCategoryId ?? null;
+
+	const [catRow, checklistRows, completionRows] = await Promise.all([
+		resolvedCategoryId
+			? db
+					.select({ id: categories.id, name: categories.name, color: categories.color })
+					.from(categories)
+					.where(and(eq(categories.id, resolvedCategoryId), eq(categories.userId, userId)))
+					.limit(1)
+					.then((r) => r[0] ?? null)
+			: Promise.resolve(null),
+		db
+			.select()
+			.from(routineChecklistItems)
+			.where(eq(routineChecklistItems.routineId, routineId))
+			.orderBy(asc(routineChecklistItems.sortOrder)),
+		db
+			.select()
+			.from(routineCompletions)
+			.where(
+				and(eq(routineCompletions.routineId, routineId), eq(routineCompletions.userId, userId))
+			)
+			.orderBy(desc(routineCompletions.completedAt))
+			.limit(60)
+	]);
+
+	const ev = evaluateRoutine(row, todayStr);
+	const effectiveTimeSlot = row.timeSlot !== 'FLEXIBLE' ? row.timeSlot : row.groupDefaultTimeSlot;
+
+	const routineView: RoutineView = {
+		id: row.id,
+		name: row.name,
+		description: row.description,
+		groupId: row.groupId,
+		sessionGroup: row.groupName,
+		categoryId: resolvedCategoryId,
+		categoryName: catRow?.name ?? null,
+		categoryColor: catRow?.color ?? 'slate',
+		focusLevel: row.focusLevel,
+		timeSlot: effectiveTimeSlot,
+		preferredTime: row.preferredTime,
+		estimatedMinutes: row.estimatedMinutes,
+		recurrenceType: row.recurrenceType,
+		frequencyDays: row.frequencyDays,
+		targetDaysOfWeek: row.targetDaysOfWeek,
+		recurrenceLabel: describeRecurrence(row),
+		activityId: row.activityId,
+		activityName: row.activityName,
+		lastCompletedAt: row.lastCompletedAt ? row.lastCompletedAt.toISOString() : null,
+		lastCompletedDate: row.lastCompletedDate,
+		postponedUntil: row.postponedUntil,
+		skippedUntil: row.skippedUntil,
+		pulledToDate: row.pulledToDate,
+		checklistItems: checklistRows.map((c) => ({
+			id: c.id,
+			label: c.label,
+			sortOrder: c.sortOrder
+		})),
+		status: ev.status,
+		nextDueDate: ev.nextDueDate,
+		daysOverdue: ev.daysOverdue,
+		daysUntilDue: ev.daysUntilDue,
+		isDueOrOverdue: ev.isDueOrOverdue,
+		isPulledEarly: ev.isPulledEarly
+	};
+
+	let onTimeCount = 0;
+	let durSum = 0;
+	let durCount = 0;
+	for (const c of completionRows) {
+		if (c.onTime) onTimeCount++;
+		if (c.actualDurationSeconds && c.actualDurationSeconds > 0) {
+			durSum += c.actualDurationSeconds;
+			durCount++;
+		}
+	}
+
+	const hm = buildConsistencyHeatmap({
+		completions: completionRows.map((c) => ({
+			routineId: c.routineId,
+			completedDate: c.completedDate
+		})),
+		todayStr,
+		weeks: 26,
+		routineId
+	});
+
+	const lastCompletedDaysAgo = row.lastCompletedDate
+		? Math.max(0, diffDays(row.lastCompletedDate, todayStr))
+		: null;
+
+	return {
+		routine: routineView,
+		completions: completionRows.map((c) => ({
+			id: c.id,
+			completedAt: c.completedAt.toISOString(),
+			completedDate: c.completedDate,
+			actualDurationSeconds: c.actualDurationSeconds,
+			onTime: c.onTime,
+			notes: c.notes,
+			linkedActivitySessionId: c.linkedActivitySessionId
+		})),
+		stats: {
+			totalCompletions: completionRows.length,
+			onTimeRatePercent:
+				completionRows.length > 0
+					? Math.round((onTimeCount / completionRows.length) * 1000) / 10
+					: 100,
+			averageDurationMinutes: durCount > 0 ? Math.round((durSum / durCount / 60) * 10) / 10 : null,
+			currentStreak: hm.stats.currentStreak,
+			longestStreak: hm.stats.longestStreak,
+			lastCompletedDaysAgo
+		},
+		todayStr
+	};
 }
 
 export async function deleteRoutine(

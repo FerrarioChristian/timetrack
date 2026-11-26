@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNotNull, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
@@ -234,6 +234,85 @@ export async function listPlannedTodosForRange(params: {
 	}));
 }
 
+export async function listCompletedTodosInRange(
+	userId: string,
+	startUtc: Date,
+	endUtc: Date
+): Promise<ActivityTodoView[]> {
+	const rows = await db
+		.select({
+			id: activityTodos.id,
+			activityId: activityTodos.activityId,
+			activityName: activities.name,
+			activityFocus: activities.focusLevel,
+			categoryName: categories.name,
+			categoryColor: categories.color,
+			title: activityTodos.title,
+			notes: activityTodos.notes,
+			status: activityTodos.status,
+			estimatedMinutes: activityTodos.estimatedMinutes,
+			plannedDate: activityTodos.plannedDate,
+			timeSlot: activityTodos.timeSlot,
+			preferredTime: activityTodos.preferredTime,
+			focusLevelOverride: activityTodos.focusLevelOverride,
+			completedAt: activityTodos.completedAt,
+			createdAt: activityTodos.createdAt
+		})
+		.from(activityTodos)
+		.innerJoin(activities, eq(activityTodos.activityId, activities.id))
+		.leftJoin(categories, eq(activities.categoryId, categories.id))
+		.where(
+			and(
+				eq(activityTodos.userId, userId),
+				isNull(activities.archivedAt),
+				eq(activityTodos.status, 'DONE'),
+				gte(activityTodos.completedAt, startUtc),
+				lt(activityTodos.completedAt, endUtc)
+			)
+		)
+		.orderBy(desc(activityTodos.completedAt));
+
+	if (rows.length === 0) return [];
+
+	const sessionRows = await db
+		.select({
+			todoId: activitySessions.todoId,
+			startAt: activitySessions.startAt,
+			endAt: activitySessions.endAt
+		})
+		.from(activitySessions)
+		.where(and(eq(activitySessions.userId, userId), isNotNull(activitySessions.todoId)));
+
+	const nowMs = Date.now();
+	const secondsByTodo = new Map<string, number>();
+	for (const s of sessionRows) {
+		if (!s.todoId) continue;
+		const endMs = s.endAt ? s.endAt.getTime() : nowMs;
+		const sec = Math.max(0, Math.floor((endMs - s.startAt.getTime()) / 1000));
+		secondsByTodo.set(s.todoId, (secondsByTodo.get(s.todoId) ?? 0) + sec);
+	}
+
+	return rows.map((t) => ({
+		id: t.id,
+		activityId: t.activityId,
+		activityName: t.activityName,
+		categoryName: t.categoryName,
+		categoryColor: t.categoryColor ?? 'slate',
+		title: t.title,
+		notes: t.notes,
+		status: t.status,
+		estimatedMinutes: t.estimatedMinutes,
+		plannedDate: t.plannedDate,
+		timeSlot: t.timeSlot,
+		preferredTime: t.preferredTime,
+		focusLevel: t.focusLevelOverride ?? t.activityFocus,
+		focusLevelOverride: t.focusLevelOverride,
+		trackedSeconds: secondsByTodo.get(t.id) ?? 0,
+		completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+		createdAt: t.createdAt.toISOString()
+	}));
+}
+
 export async function createTodo(
 	userId: string,
 	activityId: string,
@@ -340,6 +419,14 @@ export async function postponeTodo(
 	todoId: string,
 	plannedDate: string
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	return rescheduleTodo(userId, todoId, plannedDate);
+}
+
+export async function rescheduleTodo(
+	userId: string,
+	todoId: string,
+	plannedDate: string | null
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
 	const updated = await db
 		.update(activityTodos)
 		.set({ plannedDate })
@@ -348,6 +435,106 @@ export async function postponeTodo(
 
 	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
 	return { ok: true };
+}
+
+export interface TodoSessionRow {
+	id: string;
+	startAt: string;
+	endAt: string | null;
+	durationSeconds: number;
+	notes: string | null;
+}
+
+export interface TodoDetailView {
+	todo: ActivityTodoView & { activityFocusLevel: FocusLevel };
+	sessions: TodoSessionRow[];
+	isTrackingNow: boolean;
+}
+
+export async function getTodoDetails(
+	userId: string,
+	todoId: string
+): Promise<TodoDetailView | null> {
+	const [row] = await db
+		.select({
+			id: activityTodos.id,
+			activityId: activityTodos.activityId,
+			activityName: activities.name,
+			activityFocus: activities.focusLevel,
+			categoryName: categories.name,
+			categoryColor: categories.color,
+			title: activityTodos.title,
+			notes: activityTodos.notes,
+			status: activityTodos.status,
+			estimatedMinutes: activityTodos.estimatedMinutes,
+			plannedDate: activityTodos.plannedDate,
+			timeSlot: activityTodos.timeSlot,
+			preferredTime: activityTodos.preferredTime,
+			focusLevelOverride: activityTodos.focusLevelOverride,
+			completedAt: activityTodos.completedAt,
+			createdAt: activityTodos.createdAt
+		})
+		.from(activityTodos)
+		.innerJoin(activities, eq(activityTodos.activityId, activities.id))
+		.leftJoin(categories, eq(activities.categoryId, categories.id))
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
+		.limit(1);
+
+	if (!row) return null;
+
+	const sessionRows = await db
+		.select({
+			id: activitySessions.id,
+			startAt: activitySessions.startAt,
+			endAt: activitySessions.endAt,
+			notes: activitySessions.notes
+		})
+		.from(activitySessions)
+		.where(and(eq(activitySessions.todoId, todoId), eq(activitySessions.userId, userId)))
+		.orderBy(desc(activitySessions.startAt));
+
+	const nowMs = Date.now();
+	let trackedSeconds = 0;
+	let isTrackingNow = false;
+
+	const sessions: TodoSessionRow[] = sessionRows.map((s) => {
+		if (s.endAt === null) isTrackingNow = true;
+		const endMs = s.endAt ? s.endAt.getTime() : nowMs;
+		const durationSeconds = Math.max(0, Math.floor((endMs - s.startAt.getTime()) / 1000));
+		trackedSeconds += durationSeconds;
+		return {
+			id: s.id,
+			startAt: s.startAt.toISOString(),
+			endAt: s.endAt ? s.endAt.toISOString() : null,
+			durationSeconds,
+			notes: s.notes
+		};
+	});
+
+	return {
+		todo: {
+			id: row.id,
+			activityId: row.activityId,
+			activityName: row.activityName,
+			activityFocusLevel: row.activityFocus,
+			categoryName: row.categoryName,
+			categoryColor: row.categoryColor ?? 'slate',
+			title: row.title,
+			notes: row.notes,
+			status: row.status,
+			estimatedMinutes: row.estimatedMinutes,
+			plannedDate: row.plannedDate,
+			timeSlot: row.timeSlot,
+			preferredTime: row.preferredTime,
+			focusLevel: row.focusLevelOverride ?? row.activityFocus,
+			focusLevelOverride: row.focusLevelOverride,
+			trackedSeconds,
+			completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+			createdAt: row.createdAt.toISOString()
+		},
+		sessions,
+		isTrackingNow
+	};
 }
 
 export async function deleteTodo(

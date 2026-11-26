@@ -29,6 +29,7 @@ import {
 	type RoutineView
 } from './routine.service.js';
 import {
+	listCompletedTodosInRange,
 	listOpenTodosByActivity,
 	listPlannedTodosForRange,
 	type ActivityTodoView,
@@ -91,6 +92,7 @@ export interface TodayCommandCenterData {
 	postponedRoutines: RoutineView[];
 	completedRoutinesToday: RoutineView[];
 	plannedTodos: ActivityTodoView[];
+	completedTodosToday: ActivityTodoView[];
 	planItems: TodayPlanItemView[];
 	quickActivities: QuickStartActivityView[];
 }
@@ -123,6 +125,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		activeSessions,
 		routinesData,
 		plannedTodos,
+		completedTodosInWindow,
 		planRows,
 		sleep,
 		userActivities,
@@ -148,6 +151,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			rangeEnd: todayStr,
 			includeOverdueOpenBefore: todayStr
 		}),
+		listCompletedTodosInRange(user.id, dayStartUtc, dayEndUtc),
 		db
 			.select({
 				id: dailyPlanItems.id,
@@ -193,6 +197,18 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	const completedRoutinesToday = routinesData.routines.filter(
 		(r) => r.status === 'COMPLETED_TODAY'
 	);
+
+	// Merge completed todos from today (including overdue or unscheduled todos completed today)
+	const completedTodoMap = new Map<string, ActivityTodoView>();
+	for (const t of completedTodosInWindow) {
+		completedTodoMap.set(t.id, t);
+	}
+	for (const t of plannedTodos) {
+		if (t.status === 'DONE' && !completedTodoMap.has(t.id)) {
+			completedTodoMap.set(t.id, t);
+		}
+	}
+	const completedTodosToday = [...completedTodoMap.values()];
 
 	const planItems: TodayPlanItemView[] = planRows.map((p) => ({
 		id: p.id,
@@ -332,6 +348,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		postponedRoutines: routinesData.postponedRoutines,
 		completedRoutinesToday,
 		plannedTodos,
+		completedTodosToday,
 		planItems,
 		quickActivities: userActivities.map((a) => ({
 			id: a.id,
