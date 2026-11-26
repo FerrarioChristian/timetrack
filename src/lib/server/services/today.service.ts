@@ -1,0 +1,346 @@
+import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
+import { db } from '#lib/server/db/index.js';
+import {
+	activities,
+	activitySessions,
+	categories,
+	dailyPlanItems,
+	type DailyPlanType,
+	type FocusLevel,
+	type TimeSlot
+} from '#lib/server/db/schema.js';
+import type { SessionUser } from '#lib/server/auth/session.js';
+import {
+	computeDailyBudget,
+	type CommittedBudgetItem,
+	type DailyBudgetResult
+} from '#lib/server/domain/budget.js';
+import {
+	computeRawSecondsInRange,
+	computeWallClockSecondsInRange
+} from '#lib/server/domain/duration.js';
+import { addDays, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
+import { DEMO_USERNAME, ensureFreshDemoSessions } from './demo-seeder.service.js';
+import { findUserByUsername } from './auth.service.js';
+import { listActiveSessions, type ActiveSessionView } from './session.service.js';
+import {
+	getRoutinesPageData,
+	type RoutineSessionSummary,
+	type RoutineView
+} from './routine.service.js';
+import {
+	listOpenTodosByActivity,
+	listPlannedTodosForRange,
+	type ActivityTodoView,
+	type CompactTodoRef
+} from './todo.service.js';
+import { getSleepSummary, type SleepSummary } from './sleep.service.js';
+
+export interface TodayTimelineItem {
+	id: string;
+	kind: 'ROUTINE' | 'TODO' | 'PLAN';
+	time: string; // 'HH:MM'
+	title: string;
+	subtitle: string | null;
+	estimatedMinutes: number | null;
+	focusLevel: FocusLevel;
+	completed: boolean;
+	activityId?: string | null;
+	routineId?: string;
+	todoId?: string;
+	planItemId?: string;
+}
+
+export interface TodayPlanItemView {
+	id: string;
+	title: string;
+	itemType: DailyPlanType;
+	plannedMinutes: number | null;
+	startTime: string | null;
+	completed: boolean;
+	activityId: string | null;
+	activityName: string | null;
+	focusLevel: FocusLevel;
+	notes: string | null;
+}
+
+export interface QuickStartActivityView {
+	id: string;
+	name: string;
+	categoryName: string | null;
+	categoryColor: string;
+	focusLevel: FocusLevel;
+	isRunning: boolean;
+	openTodos: CompactTodoRef[];
+}
+
+export interface TodayCommandCenterData {
+	todayStr: string;
+	currentTimeHHMM: string;
+	schedule: {
+		wakeTime: string;
+		bedTime: string;
+		sleepTargetMinutes: number;
+	};
+	sleep: SleepSummary;
+	budget: DailyBudgetResult;
+	activeSessions: ActiveSessionView[];
+	scheduledTimeline: TodayTimelineItem[];
+	dueSessionGroups: RoutineSessionSummary[];
+	dueRoutines: RoutineView[];
+	postponedRoutines: RoutineView[];
+	completedRoutinesToday: RoutineView[];
+	plannedTodos: ActivityTodoView[];
+	planItems: TodayPlanItemView[];
+	quickActivities: QuickStartActivityView[];
+}
+
+function getCurrentTimeHHMM(date: Date, timeZone: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		timeZone,
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: false
+	}).format(date);
+}
+
+export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCommandCenterData> {
+	if (user.username === DEMO_USERNAME) {
+		const fullDemo = await findUserByUsername(DEMO_USERNAME);
+		if (fullDemo) {
+			await ensureFreshDemoSessions(fullDemo);
+		}
+	}
+
+	const now = new Date();
+	const todayStr = toLocalDateString(now, user.timezone);
+	const currentTimeHHMM = getCurrentTimeHHMM(now, user.timezone);
+	const dayStartUtc = zonedDateTimeToUtc(todayStr, 0, 0, 0, user.timezone);
+	const dayEndUtc = zonedDateTimeToUtc(addDays(todayStr, 1), 0, 0, 0, user.timezone);
+
+	const [
+		todaySessions,
+		activeSessions,
+		routinesData,
+		plannedTodos,
+		planRows,
+		sleep,
+		userActivities,
+		openTodosMap
+	] = await Promise.all([
+		db
+			.select({
+				startAt: activitySessions.startAt,
+				endAt: activitySessions.endAt
+			})
+			.from(activitySessions)
+			.where(
+				and(
+					eq(activitySessions.userId, user.id),
+					or(isNull(activitySessions.endAt), gte(activitySessions.endAt, dayStartUtc))
+				)
+			),
+		listActiveSessions(user.id),
+		getRoutinesPageData(user.id, user.timezone),
+		listPlannedTodosForRange({
+			userId: user.id,
+			rangeStart: todayStr,
+			rangeEnd: todayStr,
+			includeOverdueOpenBefore: todayStr
+		}),
+		db
+			.select({
+				id: dailyPlanItems.id,
+				title: dailyPlanItems.title,
+				itemType: dailyPlanItems.itemType,
+				plannedMinutes: dailyPlanItems.plannedMinutes,
+				startTime: dailyPlanItems.startTime,
+				completed: dailyPlanItems.completed,
+				activityId: dailyPlanItems.activityId,
+				activityName: activities.name,
+				activityFocus: activities.focusLevel,
+				notes: dailyPlanItems.notes
+			})
+			.from(dailyPlanItems)
+			.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
+			.where(and(eq(dailyPlanItems.userId, user.id), eq(dailyPlanItems.date, todayStr)))
+			.orderBy(asc(dailyPlanItems.sortOrder), asc(dailyPlanItems.createdAt)),
+		getSleepSummary(user.id, user.timezone, todayStr),
+		db
+			.select({
+				id: activities.id,
+				name: activities.name,
+				categoryName: categories.name,
+				categoryColor: categories.color,
+				focusLevel: activities.focusLevel
+			})
+			.from(activities)
+			.leftJoin(categories, eq(activities.categoryId, categories.id))
+			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
+			.orderBy(asc(activities.name))
+			.limit(8),
+		listOpenTodosByActivity(user.id)
+	]);
+
+	const trackedWallClockSeconds = computeWallClockSecondsInRange(
+		todaySessions,
+		dayStartUtc,
+		dayEndUtc,
+		now
+	);
+	const trackedRawSeconds = computeRawSecondsInRange(todaySessions, dayStartUtc, dayEndUtc, now);
+
+	const completedRoutinesToday = routinesData.routines.filter(
+		(r) => r.status === 'COMPLETED_TODAY'
+	);
+
+	const planItems: TodayPlanItemView[] = planRows.map((p) => ({
+		id: p.id,
+		title: p.title,
+		itemType: p.itemType,
+		plannedMinutes: p.plannedMinutes,
+		startTime: p.startTime,
+		completed: p.completed,
+		activityId: p.activityId,
+		activityName: p.activityName,
+		focusLevel: p.activityFocus ?? (p.itemType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
+		notes: p.notes
+	}));
+
+	// Build committed daily workload items for budget calculator
+	const committedItems: CommittedBudgetItem[] = [];
+	for (const r of routinesData.dueRoutines) {
+		committedItems.push({
+			minutes: r.estimatedMinutes,
+			focusLevel: r.focusLevel,
+			completed: false
+		});
+	}
+	for (const r of completedRoutinesToday) {
+		committedItems.push({
+			minutes: r.estimatedMinutes,
+			focusLevel: r.focusLevel,
+			completed: true
+		});
+	}
+	for (const t of plannedTodos) {
+		if (t.estimatedMinutes && t.estimatedMinutes > 0) {
+			committedItems.push({
+				minutes: t.estimatedMinutes,
+				focusLevel: t.focusLevel,
+				completed: t.status === 'DONE'
+			});
+		}
+	}
+	for (const p of planItems) {
+		if (p.plannedMinutes && p.plannedMinutes > 0) {
+			committedItems.push({
+				minutes: p.plannedMinutes,
+				focusLevel: p.focusLevel,
+				completed: p.completed
+			});
+		}
+	}
+
+	const budget = computeDailyBudget({
+		wakeTime: user.wakeTime,
+		bedTime: user.bedTime,
+		sleepTargetMinutes: user.sleepTargetMinutes,
+		loggedSleepMinutes: sleep.todayLog?.durationMinutes ?? null,
+		trackedWallClockSeconds,
+		trackedRawSeconds,
+		committedItems
+	});
+
+	// Build chronological time-anchored timeline
+	const scheduledTimeline: TodayTimelineItem[] = [];
+	for (const r of [...routinesData.dueRoutines, ...completedRoutinesToday]) {
+		if (r.preferredTime) {
+			scheduledTimeline.push({
+				id: `routine:${r.id}`,
+				kind: 'ROUTINE',
+				time: r.preferredTime,
+				title: r.name,
+				subtitle: r.sessionGroup,
+				estimatedMinutes: r.estimatedMinutes,
+				focusLevel: r.focusLevel,
+				completed: r.status === 'COMPLETED_TODAY',
+				routineId: r.id
+			});
+		}
+	}
+	for (const t of plannedTodos) {
+		if (t.preferredTime) {
+			scheduledTimeline.push({
+				id: `todo:${t.id}`,
+				kind: 'TODO',
+				time: t.preferredTime,
+				title: t.title,
+				subtitle: t.activityName,
+				estimatedMinutes: t.estimatedMinutes,
+				focusLevel: t.focusLevel,
+				completed: t.status === 'DONE',
+				activityId: t.activityId,
+				todoId: t.id
+			});
+		}
+	}
+	for (const p of planItems) {
+		if (p.startTime) {
+			scheduledTimeline.push({
+				id: `plan:${p.id}`,
+				kind: 'PLAN',
+				time: p.startTime,
+				title: p.title,
+				subtitle: p.activityName ?? p.itemType,
+				estimatedMinutes: p.plannedMinutes,
+				focusLevel: p.focusLevel,
+				completed: p.completed,
+				activityId: p.activityId,
+				planItemId: p.id
+			});
+		}
+	}
+	scheduledTimeline.sort((a, b) => a.time.localeCompare(b.time));
+
+	const activeIds = new Set(activeSessions.map((s) => s.activityId));
+	const dueSessionGroups = routinesData.sessionSummaries.filter((s) => s.dueTasks > 0);
+
+	// Order groups by timeSlot affinity
+	const slotOrder: Record<TimeSlot, number> = {
+		MORNING: 0,
+		AFTERNOON: 1,
+		EVENING: 2,
+		FLEXIBLE: 3
+	};
+	dueSessionGroups.sort((a, b) => slotOrder[a.defaultTimeSlot] - slotOrder[b.defaultTimeSlot]);
+
+	return {
+		todayStr,
+		currentTimeHHMM,
+		schedule: {
+			wakeTime: user.wakeTime,
+			bedTime: user.bedTime,
+			sleepTargetMinutes: user.sleepTargetMinutes
+		},
+		sleep,
+		budget,
+		activeSessions,
+		scheduledTimeline,
+		dueSessionGroups,
+		dueRoutines: routinesData.dueRoutines,
+		postponedRoutines: routinesData.postponedRoutines,
+		completedRoutinesToday,
+		plannedTodos,
+		planItems,
+		quickActivities: userActivities.map((a) => ({
+			id: a.id,
+			name: a.name,
+			categoryName: a.categoryName,
+			categoryColor: a.categoryColor ?? 'slate',
+			focusLevel: a.focusLevel,
+			isRunning: activeIds.has(a.id),
+			openTodos: openTodosMap.get(a.id) ?? []
+		}))
+	};
+}

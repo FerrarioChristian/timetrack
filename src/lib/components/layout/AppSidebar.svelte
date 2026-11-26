@@ -5,6 +5,7 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Target from '@lucide/svelte/icons/target';
@@ -38,7 +39,8 @@
 
 	const overviewItems = $derived([
 		{ title: m.nav_dashboard(), href: '/', icon: LayoutDashboard },
-		{ title: m.nav_calendar(), href: '/calendar', icon: CalendarDays }
+		{ title: m.nav_calendar(), href: '/calendar', icon: CalendarDays },
+		{ title: m.nav_stats(), href: '/stats', icon: BarChart3 }
 	]);
 
 	const workspaceItems = $derived([

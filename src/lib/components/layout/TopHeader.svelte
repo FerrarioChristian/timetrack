@@ -16,6 +16,7 @@
 		const p = page.url.pathname;
 		if (p === '/') return m.nav_dashboard();
 		if (p.startsWith('/calendar')) return m.nav_calendar();
+		if (p.startsWith('/stats')) return m.nav_stats();
 		if (p.startsWith('/activities')) return m.nav_activities();
 		if (p.startsWith('/routines')) return m.nav_routines();
 		if (p.startsWith('/goals')) return m.nav_goals();
