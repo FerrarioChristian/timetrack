@@ -45,29 +45,29 @@
 <Sheet.Root bind:open>
 	<Sheet.Content side="right" class="flex w-full flex-col overflow-y-auto sm:max-w-lg">
 		{#if day}
-			<Sheet.Header class="border-b border-border/70 pb-4">
-				<div class="flex items-center justify-between gap-2 pr-6">
-					<div>
+			<Sheet.Header class="border-b pr-14">
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
 						<Sheet.Title class="text-lg">{formattedDate}</Sheet.Title>
 						<Sheet.Description class="font-mono text-xs">{day.date}</Sheet.Description>
 					</div>
-					<Button size="sm" onclick={() => onAddPlan(day.date)}>
-						<Plus class="size-3.5" />
+					<Button size="sm" class="shrink-0" onclick={() => onAddPlan(day.date)}>
+						<Plus class="size-4" />
 						{m.common_add()}
 					</Button>
 				</div>
 			</Sheet.Header>
 
-			<div class="flex-1 space-y-6 py-5">
+			<div class="flex-1 space-y-6 px-6 py-5">
 				<!-- Section 1: Work & Study -->
 				<section class="space-y-3">
-					<div class="flex items-center justify-between">
-						<h3 class="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
-							<span class="size-2 rounded-full bg-blue-500"></span>
+					<div class="flex items-center justify-between gap-2">
+						<h3 class="flex items-center gap-2 text-sm font-semibold">
+							<span class="size-2.5 rounded-full bg-blue-500"></span>
 							{m.calendar_section_work()}
 						</h3>
 						{#if day.targetMinutes > 0 || day.trackedSeconds > 0}
-							<span class="font-mono text-xs text-muted-foreground tabular-nums">
+							<span class="font-mono text-sm text-muted-foreground tabular-nums">
 								{formatDuration(day.trackedSeconds, { showSeconds: false })}
 								{#if day.targetMinutes > 0}
 									/ {formatMinutes(day.targetMinutes)} ({day.workProgressPercent}%)
@@ -92,17 +92,17 @@
 							<div class="space-y-2">
 								{#each day.workTargets as wt (wt.id)}
 									<div
-										class="flex items-start justify-between gap-2 rounded-lg border border-blue-500/20 bg-blue-500/5 p-3"
+										class="flex items-start justify-between gap-2 rounded-xl border border-blue-500/20 bg-blue-500/5 p-3.5"
 									>
-										<div class="min-w-0 flex-1 space-y-0.5">
+										<div class="min-w-0 flex-1 space-y-1">
 											<div class="flex flex-wrap items-center gap-2">
 												<span class="text-sm font-medium">{wt.title}</span>
-												<Badge variant="outline" class="h-5 font-mono text-[11px] tabular-nums">
+												<Badge variant="outline" class="font-mono tabular-nums">
 													{formatMinutes(wt.plannedMinutes)}
 												</Badge>
 											</div>
 											{#if wt.activityName}
-												<p class="text-xs text-blue-600 dark:text-blue-400">{wt.activityName}</p>
+												<p class="text-sm text-blue-600 dark:text-blue-400">{wt.activityName}</p>
 											{/if}
 											{#if wt.notes}
 												<p class="text-sm text-muted-foreground">{wt.notes}</p>
@@ -113,10 +113,10 @@
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												class="size-7 text-muted-foreground"
+												class="text-muted-foreground"
 												onclick={() => onEditWorkTarget(wt)}
 											>
-												<Pencil class="size-3.5" />
+												<Pencil class="size-4" />
 											</Button>
 											<form
 												method="POST"
@@ -133,9 +133,9 @@
 													type="submit"
 													variant="ghost"
 													size="icon-sm"
-													class="size-7 text-muted-foreground hover:text-destructive"
+													class="text-muted-foreground hover:text-destructive"
 												>
-													<Trash2 class="size-3.5" />
+													<Trash2 class="size-4" />
 												</Button>
 											</form>
 										</div>
@@ -145,18 +145,20 @@
 						{/if}
 
 						{#if day.trackedSessions.length > 0}
-							<div class="space-y-1.5">
-								<p class="text-[11px] font-medium text-muted-foreground">Tracked Sessions</p>
+							<div class="space-y-2">
+								<p class="text-xs font-medium text-muted-foreground">Tracked Sessions</p>
 								{#each day.trackedSessions as s (s.id)}
 									{@const token = getCategoryColor(s.categoryColor)}
 									<a
 										href="/activities/{s.activityId}"
-										class="flex items-center justify-between gap-2 rounded-md border border-border/60 px-2.5 py-2 text-xs hover:bg-muted/35"
+										class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors hover:bg-muted/35"
 									>
 										<div class="flex min-w-0 items-center gap-2">
 											<span class="size-2 shrink-0 rounded-full {token.dotClass}"></span>
 											<span class="truncate font-medium">{s.activityName}</span>
-											<span class="font-mono text-muted-foreground">{s.startTimeLabel}</span>
+											<span class="font-mono text-xs text-muted-foreground">
+												{s.startTimeLabel}
+											</span>
 										</div>
 										<span class="shrink-0 font-mono font-medium tabular-nums">
 											{formatDuration(s.durationSeconds)}
@@ -172,8 +174,8 @@
 
 				<!-- Section 2: Cyclic Routines -->
 				<section class="space-y-3">
-					<h3 class="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
-						<span class="size-2 rounded-full bg-emerald-500"></span>
+					<h3 class="flex items-center gap-2 text-sm font-semibold">
+						<span class="size-2.5 rounded-full bg-emerald-500"></span>
 						{m.calendar_section_routines()}
 					</h3>
 
@@ -182,10 +184,8 @@
 					{:else}
 						<div class="space-y-2">
 							{#each day.routines as r (r.routineId + r.status)}
-								<div
-									class="flex items-center justify-between gap-2 rounded-lg border border-border/70 px-3 py-2.5"
-								>
-									<div class="min-w-0 flex-1 space-y-0.5">
+								<div class="flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3">
+									<div class="min-w-0 flex-1 space-y-1">
 										<p
 											class="truncate text-sm font-medium {r.status === 'COMPLETED'
 												? 'text-muted-foreground line-through'
@@ -193,10 +193,10 @@
 										>
 											{r.name}
 										</p>
-										<div class="flex items-center gap-2 text-[11px] text-muted-foreground">
+										<div class="flex items-center gap-2 text-xs text-muted-foreground">
 											<span>{r.sessionGroup}</span>
-											<span class="inline-flex items-center gap-0.5 font-mono">
-												<Clock class="size-3" />
+											<span class="inline-flex items-center gap-1 font-mono">
+												<Clock class="size-3.5" />
 												{r.actualDurationSeconds
 													? formatDuration(r.actualDurationSeconds)
 													: `~${r.estimatedMinutes}m`}
@@ -204,7 +204,7 @@
 										</div>
 									</div>
 
-									<div class="flex shrink-0 items-center gap-1.5">
+									<div class="flex shrink-0 items-center gap-2">
 										{#if r.status === 'COMPLETED'}
 											<Badge variant="secondary" class="text-emerald-600 dark:text-emerald-400">
 												Done
@@ -213,12 +213,12 @@
 											{#if r.status === 'OVERDUE'}
 												<Badge
 													variant="outline"
-													class="border-amber-400/50 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300"
+													class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
 												>
 													Overdue
 												</Badge>
 											{:else if r.status === 'PROJECTED_FUTURE'}
-												<Badge variant="outline" class="text-[11px] text-muted-foreground">
+												<Badge variant="outline" class="text-muted-foreground">
 													{m.calendar_routine_projected()}
 												</Badge>
 											{/if}
@@ -235,7 +235,7 @@
 											>
 												<input type="hidden" name="routineId" value={r.routineId} />
 												<Button type="submit" size="sm" variant="outline">
-													<Check class="size-3" />
+													<Check class="size-3.5" />
 													{r.status === 'PROJECTED_FUTURE'
 														? m.calendar_routine_advance()
 														: m.calendar_routine_complete()}
@@ -253,8 +253,8 @@
 
 				<!-- Section 3: Plans & Personal Events -->
 				<section class="space-y-3">
-					<h3 class="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase">
-						<span class="size-2 rounded-full bg-violet-500"></span>
+					<h3 class="flex items-center gap-2 text-sm font-semibold">
+						<span class="size-2.5 rounded-full bg-violet-500"></span>
 						{m.calendar_section_plans()}
 					</h3>
 
@@ -263,27 +263,25 @@
 					{:else}
 						<div class="space-y-2">
 							{#each day.events as ev (ev.id)}
-								<div
-									class="flex items-start justify-between gap-2 rounded-lg border border-border/70 px-3 py-2.5"
-								>
-									<div class="flex min-w-0 flex-1 items-start gap-2.5">
+								<div class="flex items-start justify-between gap-2 rounded-xl border px-3.5 py-3">
+									<div class="flex min-w-0 flex-1 items-start gap-3">
 										<form method="POST" action="?/togglePlanItem" use:enhance>
 											<input type="hidden" name="id" value={ev.id} />
 											<button
 												type="submit"
 												aria-label="Toggle completed"
-												class="mt-0.5 flex size-4.5 items-center justify-center rounded border transition-colors {ev.completed
+												class="mt-0.5 flex size-5 items-center justify-center rounded-md border transition-colors {ev.completed
 													? 'border-violet-600 bg-violet-600 text-white'
 													: 'border-input hover:border-foreground'}"
 											>
 												{#if ev.completed}
-													<Check class="size-3" />
+													<Check class="size-3.5" />
 												{/if}
 											</button>
 										</form>
 
-										<div class="min-w-0 flex-1">
-											<div class="flex flex-wrap items-center gap-1.5">
+										<div class="min-w-0 flex-1 space-y-1">
+											<div class="flex flex-wrap items-center gap-2">
 												{#if ev.startTime}
 													<span class="font-mono text-xs text-muted-foreground">
 														{ev.startTime}
@@ -296,12 +294,12 @@
 												>
 													{ev.title}
 												</span>
-												<Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-normal">
+												<Badge variant="outline" class="font-normal">
 													{ev.itemType === 'EVENT' ? 'Event' : 'Personal'}
 												</Badge>
 											</div>
 											{#if ev.notes}
-												<p class="mt-0.5 text-xs text-muted-foreground">{ev.notes}</p>
+												<p class="text-sm text-muted-foreground">{ev.notes}</p>
 											{/if}
 										</div>
 									</div>
@@ -310,10 +308,10 @@
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											class="size-7 text-muted-foreground"
+											class="text-muted-foreground"
 											onclick={() => onEditEvent(ev)}
 										>
-											<Pencil class="size-3.5" />
+											<Pencil class="size-4" />
 										</Button>
 										<form
 											method="POST"
@@ -330,9 +328,9 @@
 												type="submit"
 												variant="ghost"
 												size="icon-sm"
-												class="size-7 text-muted-foreground hover:text-destructive"
+												class="text-muted-foreground hover:text-destructive"
 											>
-												<Trash2 class="size-3.5" />
+												<Trash2 class="size-4" />
 											</Button>
 										</form>
 									</div>
