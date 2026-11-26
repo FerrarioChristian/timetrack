@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 import * as schema from './schema';
@@ -7,9 +9,25 @@ export type Database = PostgresJsDatabase<typeof schema>;
 let _client: Sql | null = null;
 let _db: Database | null = null;
 
+function resolveDatabaseUrl(): string | undefined {
+	if (process.env.DATABASE_URL) {
+		return process.env.DATABASE_URL;
+	}
+	try {
+		const raw = readFileSync(resolve(process.cwd(), '.env'), 'utf8');
+		const match = raw.match(/^\s*DATABASE_URL\s*=\s*["']?([^"'\r\n]+)["']?/m);
+		if (match?.[1]) {
+			return match[1].trim();
+		}
+	} catch {
+		// No .env file present
+	}
+	return undefined;
+}
+
 function initDb(): { client: Sql; db: Database } {
 	if (!_db || !_client) {
-		const connectionString = process.env.DATABASE_URL;
+		const connectionString = resolveDatabaseUrl();
 		if (!connectionString) {
 			throw new Error('DATABASE_URL environment variable is not set');
 		}
