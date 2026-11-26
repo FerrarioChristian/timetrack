@@ -7,7 +7,11 @@ import {
 	toLocalDateString,
 	zonedDateTimeToUtc
 } from '#lib/utils/date.js';
-import { clipSessionSecondsToRange, splitSessionByDay } from './duration.js';
+import {
+	clipSessionSecondsToRange,
+	computeWallClockSecondsInRange,
+	splitSessionByDay
+} from './duration.js';
 
 export interface SessionWithCategory {
 	id: string;
@@ -29,7 +33,9 @@ export interface CategoryBreakdownItem {
 
 export interface DashboardStats {
 	totalSecondsToday: number;
+	rawSecondsToday: number;
 	totalSecondsThisWeek: number;
+	rawSecondsThisWeek: number;
 	categoryBreakdown: CategoryBreakdownItem[];
 }
 
@@ -49,18 +55,26 @@ export function computeDashboardStats(params: {
 	const weekStartUtc = zonedDateTimeToUtc(mondayStr, 0, 0, 0, timeZone);
 	const weekEndUtc = zonedDateTimeToUtc(nextMondayStr, 0, 0, 0, timeZone);
 
-	let totalSecondsToday = 0;
-	let totalSecondsThisWeek = 0;
+	const totalSecondsToday = computeWallClockSecondsInRange(sessions, dayStartUtc, dayEndUtc, now);
+	const totalSecondsThisWeek = computeWallClockSecondsInRange(
+		sessions,
+		weekStartUtc,
+		weekEndUtc,
+		now
+	);
+
+	let rawSecondsToday = 0;
+	let rawSecondsThisWeek = 0;
 	const byCategory = new Map<
 		string,
 		{ categoryId: string | null; categoryName: string; color: string; seconds: number }
 	>();
 
 	for (const session of sessions) {
-		totalSecondsToday += clipSessionSecondsToRange(session, dayStartUtc, dayEndUtc, now);
+		rawSecondsToday += clipSessionSecondsToRange(session, dayStartUtc, dayEndUtc, now);
 		const weekSec = clipSessionSecondsToRange(session, weekStartUtc, weekEndUtc, now);
 		if (weekSec > 0) {
-			totalSecondsThisWeek += weekSec;
+			rawSecondsThisWeek += weekSec;
 			const key = session.categoryId ?? '__uncategorized__';
 			const existing = byCategory.get(key);
 			if (existing) {
@@ -85,7 +99,9 @@ export function computeDashboardStats(params: {
 
 	return {
 		totalSecondsToday,
+		rawSecondsToday,
 		totalSecondsThisWeek,
+		rawSecondsThisWeek,
 		categoryBreakdown
 	};
 }

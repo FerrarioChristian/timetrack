@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
 	computeNextDueDate,
+	computeSkipUntilDate,
 	describeRecurrence,
 	evaluateRoutine
 } from '../../src/lib/server/domain/recurrence.js';
@@ -129,5 +130,70 @@ describe('Routine recurrence engine', () => {
 				targetDaysOfWeek: [4, 1]
 			})
 		).toBe('Every Mon, Thu');
+	});
+
+	test('supports postpone, skip occurrence, and pull-forward to today', () => {
+		// Postponed until tomorrow -> status POSTPONED, not due today
+		const postponed = evaluateRoutine(
+			{
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 7,
+				targetDaysOfWeek: null,
+				lastCompletedDate: '2026-11-18',
+				postponedUntil: '2026-11-26'
+			},
+			today
+		);
+		expect(postponed.status).toBe('POSTPONED');
+		expect(postponed.isDueOrOverdue).toBe(false);
+		expect(postponed.nextDueDate).toBe('2026-11-26');
+
+		// On the postponed date, becomes DUE_TODAY (on time)
+		const onPostponedDay = evaluateRoutine(
+			{
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 7,
+				targetDaysOfWeek: null,
+				lastCompletedDate: '2026-11-18',
+				postponedUntil: today
+			},
+			today
+		);
+		expect(onPostponedDay.status).toBe('DUE_TODAY');
+		expect(onPostponedDay.isDueOrOverdue).toBe(true);
+
+		// Skip occurrence advances to next cycle cleanly
+		const skipDate = computeSkipUntilDate(
+			{ recurrenceType: 'DAYS_INTERVAL', frequencyDays: 7, targetDaysOfWeek: null },
+			today
+		);
+		expect(skipDate).toBe('2026-12-02');
+		const skipped = evaluateRoutine(
+			{
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 7,
+				targetDaysOfWeek: null,
+				lastCompletedDate: '2026-11-18',
+				skippedUntil: skipDate
+			},
+			today
+		);
+		expect(skipped.status).toBe('UPCOMING');
+		expect(skipped.nextDueDate).toBe('2026-12-02');
+
+		// Pull tomorrow's task into today -> DUE_TODAY with isPulledEarly = true
+		const pulled = evaluateRoutine(
+			{
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 14,
+				targetDaysOfWeek: null,
+				lastCompletedDate: '2026-11-12', // Normally due Nov 26 (tomorrow)
+				pulledToDate: today
+			},
+			today
+		);
+		expect(pulled.status).toBe('DUE_TODAY');
+		expect(pulled.isDueOrOverdue).toBe(true);
+		expect(pulled.isPulledEarly).toBe(true);
 	});
 });

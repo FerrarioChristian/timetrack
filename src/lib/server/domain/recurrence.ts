@@ -1,13 +1,16 @@
 import { addDays, diffDays, getIsoWeekday } from '#lib/utils/date.js';
 
 export type RoutineRecurrenceType = 'DAYS_INTERVAL' | 'WEEKLY_DAYS';
-export type RoutineStatus = 'OVERDUE' | 'DUE_TODAY' | 'COMPLETED_TODAY' | 'UPCOMING';
+export type RoutineStatus = 'OVERDUE' | 'DUE_TODAY' | 'COMPLETED_TODAY' | 'POSTPONED' | 'UPCOMING';
 
 export interface RecurrenceInput {
 	recurrenceType: RoutineRecurrenceType;
 	frequencyDays: number | null;
 	targetDaysOfWeek: number[] | null;
 	lastCompletedDate: string | null;
+	postponedUntil?: string | null;
+	skippedUntil?: string | null;
+	pulledToDate?: string | null;
 }
 
 export interface RoutineEvaluation {
@@ -16,6 +19,7 @@ export interface RoutineEvaluation {
 	daysOverdue: number;
 	daysUntilDue: number;
 	isDueOrOverdue: boolean;
+	isPulledEarly: boolean;
 	onTimeIfCompletedToday: boolean;
 }
 
@@ -47,18 +51,15 @@ function findNextMatchingWeekday(fromDateStr: string, weekdays: Set<number>): st
 }
 
 /**
- * Computes the next due date ('YYYY-MM-DD') for a routine relative to `todayStr`.
- *
- * Semantics:
- * - DAYS_INTERVAL: floating interval relative to `lastCompletedDate` (`lastCompletedDate + interval`).
- *   If never completed, due `todayStr`.
- * - WEEKLY_DAYS: anchored to specific ISO weekdays (`1=Mon .. 7=Sun`).
- *   If completed today, returns next matching weekday from tomorrow.
- *   If not completed today and today is a target weekday, returns `todayStr` (DUE_TODAY).
- *   Otherwise scans `lastCompletedDate + 1 .. yesterday` for the earliest missed target day (OVERDUE),
- *   or returns the next upcoming matching weekday.
+ * Computes the base cycle next due date ('YYYY-MM-DD') ignoring postpone/skip/pull overrides.
  */
-export function computeNextDueDate(input: RecurrenceInput, todayStr: string): string {
+export function computeBaseNextDueDate(
+	input: Pick<
+		RecurrenceInput,
+		'recurrenceType' | 'frequencyDays' | 'targetDaysOfWeek' | 'lastCompletedDate'
+	>,
+	todayStr: string
+): string {
 	if (input.recurrenceType === 'WEEKLY_DAYS') {
 		const weekdaySet = new Set(normalizeTargetWeekdays(input.targetDaysOfWeek));
 
@@ -96,50 +97,151 @@ export function computeNextDueDate(input: RecurrenceInput, todayStr: string): st
 	return addDays(input.lastCompletedDate, interval);
 }
 
-export function evaluateRoutine(input: RecurrenceInput, todayStr: string): RoutineEvaluation {
-	const nextDueDate = computeNextDueDate(input, todayStr);
+/**
+ * Computes the effective next due date accounting for `postponedUntil`, `skippedUntil`, and `pulledToDate`.
+ */
+export function computeNextDueDate(input: RecurrenceInput, todayStr: string): string {
+	const base = computeBaseNextDueDate(input, todayStr);
 
 	if (input.lastCompletedDate === todayStr) {
-		const daysUntilDue = Math.max(0, diffDays(todayStr, nextDueDate));
+		return base;
+	}
+
+	if (input.pulledToDate === todayStr) {
+		return todayStr;
+	}
+
+	if (input.postponedUntil && input.postponedUntil > todayStr) {
+		return input.postponedUntil;
+	}
+
+	if (input.skippedUntil && input.skippedUntil > todayStr && input.skippedUntil > base) {
+		return input.skippedUntil;
+	}
+
+	return base;
+}
+
+/**
+ * Computes the date a routine should be deferred until when the user chooses
+ * "Skip this occurrence" on `todayStr`.
+ */
+export function computeSkipUntilDate(
+	input: Pick<RecurrenceInput, 'recurrenceType' | 'frequencyDays' | 'targetDaysOfWeek'>,
+	todayStr: string
+): string {
+	if (input.recurrenceType === 'WEEKLY_DAYS') {
+		const weekdaySet = new Set(normalizeTargetWeekdays(input.targetDaysOfWeek));
+		return findNextMatchingWeekday(addDays(todayStr, 1), weekdaySet);
+	}
+
+	const interval =
+		input.frequencyDays !== null && input.frequencyDays > 0 ? input.frequencyDays : 7;
+	return addDays(todayStr, interval);
+}
+
+export function evaluateRoutine(input: RecurrenceInput, todayStr: string): RoutineEvaluation {
+	const baseNextDueDate = computeBaseNextDueDate(input, todayStr);
+
+	if (input.lastCompletedDate === todayStr) {
+		const daysUntilDue = Math.max(0, diffDays(todayStr, baseNextDueDate));
 		return {
 			status: 'COMPLETED_TODAY',
-			nextDueDate,
+			nextDueDate: baseNextDueDate,
 			daysOverdue: 0,
 			daysUntilDue,
 			isDueOrOverdue: false,
+			isPulledEarly: false,
 			onTimeIfCompletedToday: true
 		};
 	}
 
-	if (nextDueDate < todayStr) {
-		const daysOverdue = diffDays(nextDueDate, todayStr);
+	// Explicitly pulled forward to today by the user (e.g. batching tomorrow's task with today's)
+	if (input.pulledToDate === todayStr) {
+		return {
+			status: 'DUE_TODAY',
+			nextDueDate: todayStr,
+			daysOverdue: 0,
+			daysUntilDue: 0,
+			isDueOrOverdue: true,
+			isPulledEarly: baseNextDueDate > todayStr,
+			onTimeIfCompletedToday: true
+		};
+	}
+
+	// Explicitly postponed to a future date
+	if (input.postponedUntil && input.postponedUntil > todayStr) {
+		return {
+			status: 'POSTPONED',
+			nextDueDate: input.postponedUntil,
+			daysOverdue: 0,
+			daysUntilDue: diffDays(todayStr, input.postponedUntil),
+			isDueOrOverdue: false,
+			isPulledEarly: false,
+			onTimeIfCompletedToday: true
+		};
+	}
+
+	// Current occurrence skipped until next cycle
+	if (input.skippedUntil && input.skippedUntil > todayStr) {
+		const effectiveNext =
+			input.skippedUntil > baseNextDueDate ? input.skippedUntil : baseNextDueDate;
+		return {
+			status: 'UPCOMING',
+			nextDueDate: effectiveNext,
+			daysOverdue: 0,
+			daysUntilDue: diffDays(todayStr, effectiveNext),
+			isDueOrOverdue: false,
+			isPulledEarly: false,
+			onTimeIfCompletedToday: true
+		};
+	}
+
+	// If postponedUntil is today, treat as DUE_TODAY (on time for the rescheduled day)
+	if (input.postponedUntil === todayStr) {
+		return {
+			status: 'DUE_TODAY',
+			nextDueDate: todayStr,
+			daysOverdue: 0,
+			daysUntilDue: 0,
+			isDueOrOverdue: true,
+			isPulledEarly: false,
+			onTimeIfCompletedToday: true
+		};
+	}
+
+	if (baseNextDueDate < todayStr) {
+		const daysOverdue = diffDays(baseNextDueDate, todayStr);
 		return {
 			status: 'OVERDUE',
-			nextDueDate,
+			nextDueDate: baseNextDueDate,
 			daysOverdue,
 			daysUntilDue: 0,
 			isDueOrOverdue: true,
+			isPulledEarly: false,
 			onTimeIfCompletedToday: false
 		};
 	}
 
-	if (nextDueDate === todayStr) {
+	if (baseNextDueDate === todayStr) {
 		return {
 			status: 'DUE_TODAY',
-			nextDueDate,
+			nextDueDate: baseNextDueDate,
 			daysOverdue: 0,
 			daysUntilDue: 0,
 			isDueOrOverdue: true,
+			isPulledEarly: false,
 			onTimeIfCompletedToday: true
 		};
 	}
 
 	return {
 		status: 'UPCOMING',
-		nextDueDate,
+		nextDueDate: baseNextDueDate,
 		daysOverdue: 0,
-		daysUntilDue: diffDays(todayStr, nextDueDate),
+		daysUntilDue: diffDays(todayStr, baseNextDueDate),
 		isDueOrOverdue: false,
+		isPulledEarly: false,
 		onTimeIfCompletedToday: true
 	};
 }

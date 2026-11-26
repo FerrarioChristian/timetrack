@@ -23,7 +23,10 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 				recurrenceType: routines.recurrenceType,
 				frequencyDays: routines.frequencyDays,
 				targetDaysOfWeek: routines.targetDaysOfWeek,
-				lastCompletedDate: routines.lastCompletedDate
+				lastCompletedDate: routines.lastCompletedDate,
+				postponedUntil: routines.postponedUntil,
+				skippedUntil: routines.skippedUntil,
+				pulledToDate: routines.pulledToDate
 			})
 			.from(routines)
 			.where(and(eq(routines.userId, locals.user.id), isNull(routines.archivedAt)))

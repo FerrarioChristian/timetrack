@@ -12,6 +12,9 @@ export interface SessionUser {
 	id: string;
 	username: string;
 	timezone: string;
+	wakeTime: string;
+	bedTime: string;
+	sleepTargetMinutes: number;
 }
 
 export interface SessionValidationResult {
@@ -51,7 +54,10 @@ export async function validateSessionToken(token: string): Promise<SessionValida
 			expiresAt: authSessions.expiresAt,
 			userId: users.id,
 			username: users.username,
-			timezone: users.timezone
+			timezone: users.timezone,
+			wakeTime: users.wakeTime,
+			bedTime: users.bedTime,
+			sleepTargetMinutes: users.sleepTargetMinutes
 		})
 		.from(authSessions)
 		.innerJoin(users, eq(authSessions.userId, users.id))
@@ -82,7 +88,10 @@ export async function validateSessionToken(token: string): Promise<SessionValida
 		user: {
 			id: row.userId,
 			username: row.username,
-			timezone: row.timezone
+			timezone: row.timezone,
+			wakeTime: row.wakeTime,
+			bedTime: row.bedTime,
+			sleepTargetMinutes: row.sleepTargetMinutes
 		}
 	};
 }

@@ -5,6 +5,11 @@ export interface TimeInterval {
 	endAt: Date | null;
 }
 
+export interface EpochSpan {
+	startMs: number;
+	endMs: number;
+}
+
 export interface DailyDurationSlice {
 	date: string;
 	seconds: number;
@@ -25,6 +30,80 @@ export function clipSessionSecondsToRange(
 	const endMs = Math.min(effectiveEnd.getTime(), rangeEnd.getTime());
 	if (endMs <= startMs) return 0;
 	return Math.floor((endMs - startMs) / 1000);
+}
+
+/**
+ * Merges overlapping or adjacent `[startMs, endMs]` intervals into disjoint sorted spans.
+ */
+export function mergeTimeIntervals(spans: EpochSpan[]): EpochSpan[] {
+	const valid = spans
+		.filter((s) => s.endMs > s.startMs)
+		.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+
+	if (valid.length === 0) return [];
+
+	const merged: EpochSpan[] = [{ ...valid[0] }];
+	for (let i = 1; i < valid.length; i++) {
+		const curr = valid[i];
+		const last = merged[merged.length - 1];
+		if (curr.startMs <= last.endMs) {
+			if (curr.endMs > last.endMs) {
+				last.endMs = curr.endMs;
+			}
+		} else {
+			merged.push({ ...curr });
+		}
+	}
+
+	return merged;
+}
+
+/**
+ * Computes true wall-clock tracked seconds inside `[rangeStart, rangeEnd)` by merging
+ * overlapping concurrent sessions so total time never exceeds real elapsed clock time.
+ */
+export function computeWallClockSecondsInRange(
+	sessions: TimeInterval[],
+	rangeStart: Date,
+	rangeEnd: Date,
+	now: Date = new Date()
+): number {
+	const rangeStartMs = rangeStart.getTime();
+	const rangeEndMs = rangeEnd.getTime();
+	if (rangeEndMs <= rangeStartMs) return 0;
+
+	const clipped: EpochSpan[] = [];
+	for (const s of sessions) {
+		const effectiveEnd = s.endAt ?? now;
+		const startMs = Math.max(s.startAt.getTime(), rangeStartMs);
+		const endMs = Math.min(effectiveEnd.getTime(), rangeEndMs);
+		if (endMs > startMs) {
+			clipped.push({ startMs, endMs });
+		}
+	}
+
+	const merged = mergeTimeIntervals(clipped);
+	let totalMs = 0;
+	for (const span of merged) {
+		totalMs += span.endMs - span.startMs;
+	}
+	return Math.floor(totalMs / 1000);
+}
+
+/**
+ * Computes raw attributed seconds (summing concurrent sessions individually) in `[rangeStart, rangeEnd)`.
+ */
+export function computeRawSecondsInRange(
+	sessions: TimeInterval[],
+	rangeStart: Date,
+	rangeEnd: Date,
+	now: Date = new Date()
+): number {
+	let total = 0;
+	for (const s of sessions) {
+		total += clipSessionSecondsToRange(s, rangeStart, rangeEnd, now);
+	}
+	return total;
 }
 
 /**

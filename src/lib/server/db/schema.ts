@@ -20,16 +20,31 @@ export const goalPeriodEnum = pgEnum('goal_period', ['WEEKLY', 'MONTHLY']);
 export const goalTypeEnum = pgEnum('goal_type', ['TARGET', 'LIMIT']);
 export const recurrenceTypeEnum = pgEnum('recurrence_type', ['DAYS_INTERVAL', 'WEEKLY_DAYS']);
 export const dailyPlanTypeEnum = pgEnum('daily_plan_type', ['WORK_TARGET', 'EVENT', 'PERSONAL']);
+export const focusLevelEnum = pgEnum('focus_level', ['LOW', 'MEDIUM', 'HIGH']);
+export const timeSlotEnum = pgEnum('time_slot', ['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE']);
+export const todoStatusEnum = pgEnum('todo_status', ['OPEN', 'IN_PROGRESS', 'DONE']);
 
 // --- Tables ---
 
-export const users = pgTable('users', {
-	id: uuid('id').defaultRandom().primaryKey(),
-	username: text('username').notNull().unique(),
-	passwordHash: text('password_hash').notNull(),
-	timezone: text('timezone').notNull().default('Europe/Rome'),
-	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
-});
+export const users = pgTable(
+	'users',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		username: text('username').notNull().unique(),
+		passwordHash: text('password_hash').notNull(),
+		timezone: text('timezone').notNull().default('Europe/Rome'),
+		wakeTime: text('wake_time').notNull().default('08:00'),
+		bedTime: text('bed_time').notNull().default('23:30'),
+		sleepTargetMinutes: integer('sleep_target_minutes').notNull().default(480),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		check(
+			'users_sleep_target_range_chk',
+			sql`${t.sleepTargetMinutes} >= 180 AND ${t.sleepTargetMinutes} <= 960`
+		)
+	]
+);
 
 export const authSessions = pgTable(
 	'auth_sessions',
@@ -71,12 +86,50 @@ export const activities = pgTable(
 		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
 		name: text('name').notNull(),
 		description: text('description'),
+		focusLevel: focusLevelEnum('focus_level').notNull().default('HIGH'),
+		defaultEstimatedMinutes: integer('default_estimated_minutes'),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [
+		check(
+			'activities_default_est_positive_chk',
+			sql`${t.defaultEstimatedMinutes} IS NULL OR ${t.defaultEstimatedMinutes} > 0`
+		),
 		index('activities_user_archived_idx').on(t.userId, t.archivedAt),
 		index('activities_category_id_idx').on(t.categoryId)
+	]
+);
+
+export const activityTodos = pgTable(
+	'activity_todos',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		activityId: uuid('activity_id')
+			.notNull()
+			.references(() => activities.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		notes: text('notes'),
+		status: todoStatusEnum('status').notNull().default('OPEN'),
+		estimatedMinutes: integer('estimated_minutes'),
+		plannedDate: date('planned_date', { mode: 'string' }),
+		timeSlot: timeSlotEnum('time_slot').notNull().default('FLEXIBLE'),
+		preferredTime: text('preferred_time'),
+		focusLevelOverride: focusLevelEnum('focus_level_override'),
+		sortOrder: integer('sort_order').notNull().default(0),
+		completedAt: timestamp('completed_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		check(
+			'activity_todos_estimated_positive_chk',
+			sql`${t.estimatedMinutes} IS NULL OR ${t.estimatedMinutes} > 0`
+		),
+		index('activity_todos_user_planned_idx').on(t.userId, t.plannedDate),
+		index('activity_todos_activity_status_idx').on(t.activityId, t.status, t.sortOrder)
 	]
 );
 
@@ -90,6 +143,7 @@ export const activitySessions = pgTable(
 		activityId: uuid('activity_id')
 			.notNull()
 			.references(() => activities.id, { onDelete: 'cascade' }),
+		todoId: uuid('todo_id').references(() => activityTodos.id, { onDelete: 'set null' }),
 		startAt: timestamp('start_at', { withTimezone: true }).notNull(),
 		endAt: timestamp('end_at', { withTimezone: true }),
 		notes: text('notes'),
@@ -104,7 +158,8 @@ export const activitySessions = pgTable(
 			sql`${t.endAt} IS NULL OR ${t.endAt} >= ${t.startAt}`
 		),
 		index('activity_sessions_user_start_idx').on(t.userId, t.startAt),
-		index('activity_sessions_activity_start_idx').on(t.activityId, t.startAt)
+		index('activity_sessions_activity_start_idx').on(t.activityId, t.startAt),
+		index('activity_sessions_todo_id_idx').on(t.todoId)
 	]
 );
 
@@ -132,6 +187,26 @@ export const goals = pgTable(
 	]
 );
 
+export const routineGroups = pgTable(
+	'routine_groups',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
+		name: text('name').notNull(),
+		description: text('description'),
+		defaultTimeSlot: timeSlotEnum('default_time_slot').notNull().default('FLEXIBLE'),
+		sortOrder: integer('sort_order').notNull().default(0),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('routine_groups_user_name_uidx').on(t.userId, t.name),
+		index('routine_groups_user_order_idx').on(t.userId, t.sortOrder)
+	]
+);
+
 export const routines = pgTable(
 	'routines',
 	{
@@ -139,16 +214,25 @@ export const routines = pgTable(
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
+		groupId: uuid('group_id')
+			.notNull()
+			.references(() => routineGroups.id, { onDelete: 'cascade' }),
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
 		activityId: uuid('activity_id').references(() => activities.id, { onDelete: 'set null' }),
 		name: text('name').notNull(),
 		description: text('description'),
-		sessionGroup: text('session_group').notNull(),
+		focusLevel: focusLevelEnum('focus_level').notNull().default('LOW'),
+		timeSlot: timeSlotEnum('time_slot').notNull().default('FLEXIBLE'),
+		preferredTime: text('preferred_time'),
 		estimatedMinutes: integer('estimated_minutes').notNull().default(5),
 		recurrenceType: recurrenceTypeEnum('recurrence_type').notNull().default('DAYS_INTERVAL'),
 		frequencyDays: integer('frequency_days'),
 		targetDaysOfWeek: smallint('target_days_of_week').array(),
 		lastCompletedAt: timestamp('last_completed_at', { withTimezone: true }),
 		lastCompletedDate: date('last_completed_date', { mode: 'string' }),
+		postponedUntil: date('postponed_until', { mode: 'string' }),
+		skippedUntil: date('skipped_until', { mode: 'string' }),
+		pulledToDate: date('pulled_to_date', { mode: 'string' }),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
@@ -158,7 +242,7 @@ export const routines = pgTable(
 			'routines_frequency_positive_chk',
 			sql`${t.frequencyDays} IS NULL OR ${t.frequencyDays} > 0`
 		),
-		index('routines_user_group_idx').on(t.userId, t.sessionGroup)
+		index('routines_user_group_idx').on(t.userId, t.groupId)
 	]
 );
 
@@ -228,17 +312,49 @@ export const dailyPlanItems = pgTable(
 	]
 );
 
+export const sleepLogs = pgTable(
+	'sleep_logs',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		date: date('date', { mode: 'string' }).notNull(),
+		bedAt: timestamp('bed_at', { withTimezone: true }),
+		wakeAt: timestamp('wake_at', { withTimezone: true }),
+		durationMinutes: integer('duration_minutes').notNull(),
+		quality: smallint('quality'),
+		notes: text('notes'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('sleep_logs_user_date_uidx').on(t.userId, t.date),
+		check(
+			'sleep_logs_duration_range_chk',
+			sql`${t.durationMinutes} > 0 AND ${t.durationMinutes} <= 1440`
+		),
+		check(
+			'sleep_logs_quality_range_chk',
+			sql`${t.quality} IS NULL OR (${t.quality} >= 1 AND ${t.quality} <= 5)`
+		),
+		index('sleep_logs_user_date_idx').on(t.userId, t.date)
+	]
+);
+
 // --- Drizzle Relations ---
 
 export const usersRelations = relations(users, ({ many }) => ({
 	authSessions: many(authSessions),
 	categories: many(categories),
 	activities: many(activities),
+	activityTodos: many(activityTodos),
 	activitySessions: many(activitySessions),
 	goals: many(goals),
+	routineGroups: many(routineGroups),
 	routines: many(routines),
 	routineCompletions: many(routineCompletions),
-	dailyPlanItems: many(dailyPlanItems)
+	dailyPlanItems: many(dailyPlanItems),
+	sleepLogs: many(sleepLogs)
 }));
 
 export const authSessionsRelations = relations(authSessions, ({ one }) => ({
@@ -248,21 +364,31 @@ export const authSessionsRelations = relations(authSessions, ({ one }) => ({
 export const categoriesRelations = relations(categories, ({ one, many }) => ({
 	user: one(users, { fields: [categories.userId], references: [users.id] }),
 	activities: many(activities),
+	routineGroups: many(routineGroups),
+	routines: many(routines),
 	goals: many(goals)
 }));
 
 export const activitiesRelations = relations(activities, ({ one, many }) => ({
 	user: one(users, { fields: [activities.userId], references: [users.id] }),
 	category: one(categories, { fields: [activities.categoryId], references: [categories.id] }),
+	todos: many(activityTodos),
 	sessions: many(activitySessions),
 	goals: many(goals),
 	routines: many(routines),
 	dailyPlanItems: many(dailyPlanItems)
 }));
 
+export const activityTodosRelations = relations(activityTodos, ({ one, many }) => ({
+	user: one(users, { fields: [activityTodos.userId], references: [users.id] }),
+	activity: one(activities, { fields: [activityTodos.activityId], references: [activities.id] }),
+	sessions: many(activitySessions)
+}));
+
 export const activitySessionsRelations = relations(activitySessions, ({ one }) => ({
 	user: one(users, { fields: [activitySessions.userId], references: [users.id] }),
-	activity: one(activities, { fields: [activitySessions.activityId], references: [activities.id] })
+	activity: one(activities, { fields: [activitySessions.activityId], references: [activities.id] }),
+	todo: one(activityTodos, { fields: [activitySessions.todoId], references: [activityTodos.id] })
 }));
 
 export const goalsRelations = relations(goals, ({ one }) => ({
@@ -271,8 +397,16 @@ export const goalsRelations = relations(goals, ({ one }) => ({
 	activity: one(activities, { fields: [goals.activityId], references: [activities.id] })
 }));
 
+export const routineGroupsRelations = relations(routineGroups, ({ one, many }) => ({
+	user: one(users, { fields: [routineGroups.userId], references: [users.id] }),
+	category: one(categories, { fields: [routineGroups.categoryId], references: [categories.id] }),
+	routines: many(routines)
+}));
+
 export const routinesRelations = relations(routines, ({ one, many }) => ({
 	user: one(users, { fields: [routines.userId], references: [users.id] }),
+	group: one(routineGroups, { fields: [routines.groupId], references: [routineGroups.id] }),
+	category: one(categories, { fields: [routines.categoryId], references: [categories.id] }),
 	activity: one(activities, { fields: [routines.activityId], references: [activities.id] }),
 	checklistItems: many(routineChecklistItems),
 	completions: many(routineCompletions)
@@ -305,6 +439,10 @@ export const dailyPlanItemsRelations = relations(dailyPlanItems, ({ one }) => ({
 	})
 }));
 
+export const sleepLogsRelations = relations(sleepLogs, ({ one }) => ({
+	user: one(users, { fields: [sleepLogs.userId], references: [users.id] })
+}));
+
 // --- Inferred Types ---
 
 export type User = typeof users.$inferSelect;
@@ -314,12 +452,19 @@ export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
 export type Activity = typeof activities.$inferSelect;
 export type NewActivity = typeof activities.$inferInsert;
+export type ActivityTodo = typeof activityTodos.$inferSelect;
+export type NewActivityTodo = typeof activityTodos.$inferInsert;
 export type ActivitySession = typeof activitySessions.$inferSelect;
 export type NewActivitySession = typeof activitySessions.$inferInsert;
 export type Goal = typeof goals.$inferSelect;
 export type NewGoal = typeof goals.$inferInsert;
 export type GoalPeriod = (typeof goalPeriodEnum.enumValues)[number];
 export type GoalType = (typeof goalTypeEnum.enumValues)[number];
+export type FocusLevel = (typeof focusLevelEnum.enumValues)[number];
+export type TimeSlot = (typeof timeSlotEnum.enumValues)[number];
+export type TodoStatus = (typeof todoStatusEnum.enumValues)[number];
+export type RoutineGroup = typeof routineGroups.$inferSelect;
+export type NewRoutineGroup = typeof routineGroups.$inferInsert;
 export type Routine = typeof routines.$inferSelect;
 export type NewRoutine = typeof routines.$inferInsert;
 export type RecurrenceType = (typeof recurrenceTypeEnum.enumValues)[number];
@@ -328,3 +473,5 @@ export type RoutineCompletion = typeof routineCompletions.$inferSelect;
 export type DailyPlanItem = typeof dailyPlanItems.$inferSelect;
 export type NewDailyPlanItem = typeof dailyPlanItems.$inferInsert;
 export type DailyPlanType = (typeof dailyPlanTypeEnum.enumValues)[number];
+export type SleepLog = typeof sleepLogs.$inferSelect;
+export type NewSleepLog = typeof sleepLogs.$inferInsert;

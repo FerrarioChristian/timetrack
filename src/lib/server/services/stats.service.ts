@@ -1,6 +1,12 @@
 import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
-import { activities, activitySessions, categories, routines } from '#lib/server/db/schema.js';
+import {
+	activities,
+	activitySessions,
+	categories,
+	routineGroups,
+	routines
+} from '#lib/server/db/schema.js';
 import { computeDashboardStats, type DashboardStats } from '#lib/server/domain/stats.js';
 import { evaluateRoutine, type RoutineStatus } from '#lib/server/domain/recurrence.js';
 import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
@@ -76,10 +82,23 @@ export async function getDashboardOverview(user: {
 			),
 		listActiveSessions(user.id),
 		db
-			.select()
+			.select({
+				id: routines.id,
+				name: routines.name,
+				sessionGroup: routineGroups.name,
+				estimatedMinutes: routines.estimatedMinutes,
+				recurrenceType: routines.recurrenceType,
+				frequencyDays: routines.frequencyDays,
+				targetDaysOfWeek: routines.targetDaysOfWeek,
+				lastCompletedDate: routines.lastCompletedDate,
+				postponedUntil: routines.postponedUntil,
+				skippedUntil: routines.skippedUntil,
+				pulledToDate: routines.pulledToDate
+			})
 			.from(routines)
+			.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
 			.where(and(eq(routines.userId, user.id), isNull(routines.archivedAt)))
-			.orderBy(asc(routines.sessionGroup), asc(routines.name)),
+			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name), asc(routines.name)),
 		db
 			.select({
 				id: activities.id,

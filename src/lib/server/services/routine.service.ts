@@ -3,12 +3,17 @@ import { db } from '#lib/server/db/index.js';
 import {
 	activities,
 	activitySessions,
+	categories,
 	routineChecklistItems,
 	routineCompletions,
+	routineGroups,
 	routines,
-	type RecurrenceType
+	type FocusLevel,
+	type RecurrenceType,
+	type TimeSlot
 } from '#lib/server/db/schema.js';
 import {
+	computeSkipUntilDate,
 	describeRecurrence,
 	evaluateRoutine,
 	normalizeTargetWeekdays,
@@ -26,12 +31,24 @@ import {
 	startOfMonth,
 	toLocalDateString
 } from '#lib/utils/date.js';
+import {
+	getOrCreateRoutineGroup,
+	listRoutineGroups,
+	type RoutineGroupView
+} from './routine-group.service.js';
 
 export interface RoutineView {
 	id: string;
 	name: string;
 	description: string | null;
+	groupId: string;
 	sessionGroup: string;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryColor: string;
+	focusLevel: FocusLevel;
+	timeSlot: TimeSlot;
+	preferredTime: string | null;
 	estimatedMinutes: number;
 	recurrenceType: RecurrenceType;
 	frequencyDays: number | null;
@@ -41,20 +58,30 @@ export interface RoutineView {
 	activityName: string | null;
 	lastCompletedAt: string | null;
 	lastCompletedDate: string | null;
+	postponedUntil: string | null;
+	skippedUntil: string | null;
+	pulledToDate: string | null;
 	checklistItems: Array<{ id: string; label: string; sortOrder: number }>;
 	status: RoutineStatus;
 	nextDueDate: string;
 	daysOverdue: number;
 	daysUntilDue: number;
 	isDueOrOverdue: boolean;
+	isPulledEarly: boolean;
 }
 
 export interface RoutineSessionSummary {
+	groupId: string;
 	sessionGroup: string;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryColor: string;
+	defaultTimeSlot: TimeSlot;
 	totalTasks: number;
 	dueTasks: number;
 	totalEstimatedMinutesDue: number;
 	dueRoutines: RoutineView[];
+	upcomingSoonRoutines: RoutineView[];
 }
 
 export interface RoutineStatsView {
@@ -74,6 +101,8 @@ export interface RoutineStatsView {
 export interface RoutinesPageData {
 	routines: RoutineView[];
 	dueRoutines: RoutineView[];
+	postponedRoutines: RoutineView[];
+	groups: RoutineGroupView[];
 	sessionSummaries: RoutineSessionSummary[];
 	existingGroups: string[];
 	stats: RoutineStatsView;
@@ -93,13 +122,21 @@ export async function getRoutinesPageData(
 	const monthStartStr = startOfMonth(year, month);
 	const heatmapStartStr = addDays(startOfIsoWeek(todayStr), -26 * 7);
 
-	const [routineRows, allCompletions] = await Promise.all([
+	const [groups, routineRows, allCompletions, categoryRows] = await Promise.all([
+		listRoutineGroups(userId),
 		db
 			.select({
 				id: routines.id,
 				name: routines.name,
 				description: routines.description,
-				sessionGroup: routines.sessionGroup,
+				groupId: routines.groupId,
+				groupName: routineGroups.name,
+				groupCategoryId: routineGroups.categoryId,
+				groupDefaultTimeSlot: routineGroups.defaultTimeSlot,
+				routineCategoryId: routines.categoryId,
+				focusLevel: routines.focusLevel,
+				timeSlot: routines.timeSlot,
+				preferredTime: routines.preferredTime,
 				estimatedMinutes: routines.estimatedMinutes,
 				recurrenceType: routines.recurrenceType,
 				frequencyDays: routines.frequencyDays,
@@ -107,12 +144,16 @@ export async function getRoutinesPageData(
 				activityId: routines.activityId,
 				activityName: activities.name,
 				lastCompletedAt: routines.lastCompletedAt,
-				lastCompletedDate: routines.lastCompletedDate
+				lastCompletedDate: routines.lastCompletedDate,
+				postponedUntil: routines.postponedUntil,
+				skippedUntil: routines.skippedUntil,
+				pulledToDate: routines.pulledToDate
 			})
 			.from(routines)
+			.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
 			.leftJoin(activities, eq(routines.activityId, activities.id))
 			.where(and(eq(routines.userId, userId), isNull(routines.archivedAt)))
-			.orderBy(asc(routines.sessionGroup), asc(routines.name)),
+			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name), asc(routines.name)),
 		db
 			.select({
 				routineId: routineCompletions.routineId,
@@ -121,8 +162,14 @@ export async function getRoutinesPageData(
 				onTime: routineCompletions.onTime
 			})
 			.from(routineCompletions)
-			.where(eq(routineCompletions.userId, userId))
+			.where(eq(routineCompletions.userId, userId)),
+		db
+			.select({ id: categories.id, name: categories.name, color: categories.color })
+			.from(categories)
+			.where(eq(categories.userId, userId))
 	]);
+
+	const categoryMap = new Map(categoryRows.map((c) => [c.id, c]));
 
 	const routineIds = routineRows.map((r) => r.id);
 	const checklistRows =
@@ -144,15 +191,26 @@ export async function getRoutinesPageData(
 		checklistByRoutine.set(item.routineId, list);
 	}
 
-	const routineGroupById = new Map<string, string>();
+	const routineGroupNameById = new Map<string, string>();
 	const views: RoutineView[] = routineRows.map((r) => {
-		routineGroupById.set(r.id, r.sessionGroup);
+		routineGroupNameById.set(r.id, r.groupName);
 		const ev = evaluateRoutine(r, todayStr);
+		const resolvedCategoryId = r.routineCategoryId ?? r.groupCategoryId ?? null;
+		const cat = resolvedCategoryId ? categoryMap.get(resolvedCategoryId) : null;
+		const effectiveTimeSlot = r.timeSlot !== 'FLEXIBLE' ? r.timeSlot : r.groupDefaultTimeSlot;
+
 		return {
 			id: r.id,
 			name: r.name,
 			description: r.description,
-			sessionGroup: r.sessionGroup,
+			groupId: r.groupId,
+			sessionGroup: r.groupName,
+			categoryId: resolvedCategoryId,
+			categoryName: cat?.name ?? null,
+			categoryColor: cat?.color ?? 'slate',
+			focusLevel: r.focusLevel,
+			timeSlot: effectiveTimeSlot,
+			preferredTime: r.preferredTime,
 			estimatedMinutes: r.estimatedMinutes,
 			recurrenceType: r.recurrenceType,
 			frequencyDays: r.frequencyDays,
@@ -162,37 +220,57 @@ export async function getRoutinesPageData(
 			activityName: r.activityName,
 			lastCompletedAt: r.lastCompletedAt ? r.lastCompletedAt.toISOString() : null,
 			lastCompletedDate: r.lastCompletedDate,
+			postponedUntil: r.postponedUntil,
+			skippedUntil: r.skippedUntil,
+			pulledToDate: r.pulledToDate,
 			checklistItems: checklistByRoutine.get(r.id) ?? [],
 			status: ev.status,
 			nextDueDate: ev.nextDueDate,
 			daysOverdue: ev.daysOverdue,
 			daysUntilDue: ev.daysUntilDue,
-			isDueOrOverdue: ev.isDueOrOverdue
+			isDueOrOverdue: ev.isDueOrOverdue,
+			isPulledEarly: ev.isPulledEarly
 		};
 	});
 
 	const dueRoutines = views.filter((r) => r.isDueOrOverdue);
+	const postponedRoutines = views.filter((r) => r.status === 'POSTPONED');
 
-	// Session grouping
-	const groupMap = new Map<string, RoutineView[]>();
+	// Group views by real groupId preserving group sortOrder
+	const routinesByGroupId = new Map<string, RoutineView[]>();
 	for (const r of views) {
-		const list = groupMap.get(r.sessionGroup) ?? [];
+		const list = routinesByGroupId.get(r.groupId) ?? [];
 		list.push(r);
-		groupMap.set(r.sessionGroup, list);
+		routinesByGroupId.set(r.groupId, list);
 	}
 
-	const sessionSummaries: RoutineSessionSummary[] = Array.from(groupMap.entries()).map(
-		([sessionGroup, list]) => {
-			const due = list.filter((r) => r.isDueOrOverdue);
-			return {
-				sessionGroup,
-				totalTasks: list.length,
-				dueTasks: due.length,
-				totalEstimatedMinutesDue: due.reduce((sum, r) => sum + r.estimatedMinutes, 0),
-				dueRoutines: due
-			};
-		}
-	);
+	const sessionSummaries: RoutineSessionSummary[] = groups.map((g) => {
+		const list = routinesByGroupId.get(g.id) ?? [];
+		const due = list.filter((r) => r.isDueOrOverdue);
+		const upcomingSoon = list
+			.filter(
+				(r) =>
+					!r.isDueOrOverdue &&
+					r.status !== 'COMPLETED_TODAY' &&
+					r.daysUntilDue >= 1 &&
+					r.daysUntilDue <= 3
+			)
+			.sort((a, b) => a.daysUntilDue - b.daysUntilDue || a.name.localeCompare(b.name));
+
+		return {
+			groupId: g.id,
+			sessionGroup: g.name,
+			categoryId: g.categoryId,
+			categoryName: g.categoryName,
+			categoryColor: g.categoryColor,
+			defaultTimeSlot: g.defaultTimeSlot,
+			totalTasks: list.length,
+			dueTasks: due.length,
+			totalEstimatedMinutesDue: due.reduce((sum, r) => sum + r.estimatedMinutes, 0),
+			dueRoutines: due,
+			upcomingSoonRoutines: upcomingSoon
+		};
+	});
 
 	// Stats
 	let dueTodayCount = 0;
@@ -227,7 +305,7 @@ export async function getRoutinesPageData(
 		if (c.completedDate >= weekStartStr && c.completedDate <= todayStr) {
 			completedThisWeekCount++;
 			if (c.actualDurationSeconds) totalActualSecondsThisWeek += c.actualDurationSeconds;
-			const grp = routineGroupById.get(c.routineId) ?? 'Other';
+			const grp = routineGroupNameById.get(c.routineId) ?? 'Other';
 			groupWeekCounts.set(grp, (groupWeekCounts.get(grp) ?? 0) + 1);
 		}
 		if (c.completedDate >= monthStartStr && c.completedDate <= todayStr) {
@@ -257,8 +335,10 @@ export async function getRoutinesPageData(
 	return {
 		routines: views,
 		dueRoutines,
+		postponedRoutines,
+		groups,
 		sessionSummaries,
-		existingGroups: Array.from(groupMap.keys()).sort(),
+		existingGroups: groups.map((g) => g.name),
 		stats: {
 			totalRoutines: views.length,
 			dueTodayCount,
@@ -293,31 +373,78 @@ async function verifyOwnedActivityId(
 	return owned ? owned.id : null;
 }
 
+async function verifyOwnedCategoryId(
+	userId: string,
+	categoryId: string | null | undefined
+): Promise<string | null> {
+	if (!categoryId) return null;
+	const [owned] = await db
+		.select({ id: categories.id })
+		.from(categories)
+		.where(and(eq(categories.id, categoryId), eq(categories.userId, userId)))
+		.limit(1);
+	return owned ? owned.id : null;
+}
+
+async function resolveGroupIdForUser(
+	userId: string,
+	input: { groupId?: string | null; sessionGroup?: string | null; newGroupName?: string | null }
+): Promise<string> {
+	if (input.newGroupName && input.newGroupName.trim().length > 0) {
+		return getOrCreateRoutineGroup(userId, input.newGroupName);
+	}
+	if (input.groupId) {
+		const [owned] = await db
+			.select({ id: routineGroups.id })
+			.from(routineGroups)
+			.where(and(eq(routineGroups.id, input.groupId), eq(routineGroups.userId, userId)))
+			.limit(1);
+		if (owned) return owned.id;
+	}
+	return getOrCreateRoutineGroup(userId, input.sessionGroup?.trim() || 'General');
+}
+
+export interface RoutineUpsertInput {
+	name: string;
+	description?: string | null;
+	groupId?: string | null;
+	sessionGroup?: string | null;
+	newGroupName?: string | null;
+	categoryId?: string | null;
+	focusLevel?: FocusLevel;
+	timeSlot?: TimeSlot;
+	preferredTime?: string | null;
+	estimatedMinutes: number;
+	recurrenceType: RecurrenceType;
+	frequencyDays?: number | null;
+	targetDaysOfWeek?: number[] | null;
+	activityId?: string | null;
+	checklistItems: string[];
+}
+
 export async function createRoutine(
 	userId: string,
-	input: {
-		name: string;
-		description?: string | null;
-		sessionGroup: string;
-		estimatedMinutes: number;
-		recurrenceType: RecurrenceType;
-		frequencyDays?: number | null;
-		targetDaysOfWeek?: number[] | null;
-		activityId?: string | null;
-		checklistItems: string[];
-	}
+	input: RoutineUpsertInput
 ): Promise<{ id: string }> {
-	const safeActivityId = await verifyOwnedActivityId(userId, input.activityId);
+	const [resolvedGroupId, safeActivityId, safeCategoryId] = await Promise.all([
+		resolveGroupIdForUser(userId, input),
+		verifyOwnedActivityId(userId, input.activityId),
+		verifyOwnedCategoryId(userId, input.categoryId)
+	]);
 
 	return db.transaction(async (tx) => {
 		const [created] = await tx
 			.insert(routines)
 			.values({
 				userId,
+				groupId: resolvedGroupId,
+				categoryId: safeCategoryId,
 				activityId: safeActivityId,
 				name: input.name.trim(),
 				description: input.description?.trim() || null,
-				sessionGroup: input.sessionGroup.trim(),
+				focusLevel: input.focusLevel ?? 'LOW',
+				timeSlot: input.timeSlot ?? 'FLEXIBLE',
+				preferredTime: input.preferredTime?.trim() || null,
 				estimatedMinutes: input.estimatedMinutes,
 				recurrenceType: input.recurrenceType,
 				frequencyDays: input.recurrenceType === 'DAYS_INTERVAL' ? (input.frequencyDays ?? 7) : null,
@@ -346,28 +473,26 @@ export async function createRoutine(
 export async function updateRoutine(
 	userId: string,
 	routineId: string,
-	input: {
-		name: string;
-		description?: string | null;
-		sessionGroup: string;
-		estimatedMinutes: number;
-		recurrenceType: RecurrenceType;
-		frequencyDays?: number | null;
-		targetDaysOfWeek?: number[] | null;
-		activityId?: string | null;
-		checklistItems: string[];
-	}
+	input: RoutineUpsertInput
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const safeActivityId = await verifyOwnedActivityId(userId, input.activityId);
+	const [resolvedGroupId, safeActivityId, safeCategoryId] = await Promise.all([
+		resolveGroupIdForUser(userId, input),
+		verifyOwnedActivityId(userId, input.activityId),
+		verifyOwnedCategoryId(userId, input.categoryId)
+	]);
 
 	return db.transaction(async (tx) => {
 		const updated = await tx
 			.update(routines)
 			.set({
+				groupId: resolvedGroupId,
+				categoryId: safeCategoryId,
 				activityId: safeActivityId,
 				name: input.name.trim(),
 				description: input.description?.trim() || null,
-				sessionGroup: input.sessionGroup.trim(),
+				focusLevel: input.focusLevel ?? 'LOW',
+				timeSlot: input.timeSlot ?? 'FLEXIBLE',
+				preferredTime: input.preferredTime?.trim() || null,
 				estimatedMinutes: input.estimatedMinutes,
 				recurrenceType: input.recurrenceType,
 				frequencyDays: input.recurrenceType === 'DAYS_INTERVAL' ? (input.frequencyDays ?? 7) : null,
@@ -413,6 +538,77 @@ export async function updateRoutineEstimate(
 	return { ok: true };
 }
 
+export async function postponeRoutine(
+	userId: string,
+	routineId: string,
+	untilDate: string
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const updated = await db
+		.update(routines)
+		.set({
+			postponedUntil: untilDate,
+			pulledToDate: null
+		})
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+		.returning({ id: routines.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
+export async function skipRoutineOccurrence(
+	userId: string,
+	routineId: string,
+	timeZone: string
+): Promise<{ ok: true; skippedUntil: string } | { ok: false; error: 'NOT_FOUND' }> {
+	const [routine] = await db
+		.select({
+			id: routines.id,
+			recurrenceType: routines.recurrenceType,
+			frequencyDays: routines.frequencyDays,
+			targetDaysOfWeek: routines.targetDaysOfWeek
+		})
+		.from(routines)
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+		.limit(1);
+
+	if (!routine) return { ok: false, error: 'NOT_FOUND' };
+
+	const todayStr = toLocalDateString(new Date(), timeZone);
+	const skippedUntil = computeSkipUntilDate(routine, todayStr);
+
+	await db
+		.update(routines)
+		.set({
+			skippedUntil,
+			postponedUntil: null,
+			pulledToDate: null
+		})
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)));
+
+	return { ok: true, skippedUntil };
+}
+
+export async function pullRoutineToToday(
+	userId: string,
+	routineId: string,
+	timeZone: string
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const todayStr = toLocalDateString(new Date(), timeZone);
+	const updated = await db
+		.update(routines)
+		.set({
+			pulledToDate: todayStr,
+			postponedUntil: null,
+			skippedUntil: null
+		})
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+		.returning({ id: routines.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
 export async function deleteRoutine(
 	userId: string,
 	routineId: string
@@ -428,7 +624,7 @@ export async function deleteRoutine(
 
 /**
  * Completes a routine, logs a RoutineCompletion, updates lastCompletedAt/Date,
- * and if linked to a TimeTrack activity with positive duration, creates a linked ActivitySession.
+ * clears postpone/skip/pull flags, and creates a linked ActivitySession if configured.
  */
 export async function completeRoutine(
 	userId: string,
@@ -478,7 +674,10 @@ export async function completeRoutine(
 			.update(routines)
 			.set({
 				lastCompletedAt: now,
-				lastCompletedDate: todayStr
+				lastCompletedDate: todayStr,
+				postponedUntil: null,
+				skippedUntil: null,
+				pulledToDate: null
 			})
 			.where(and(eq(routines.id, routine.id), eq(routines.userId, userId)));
 
@@ -584,16 +783,20 @@ export async function getRoutinesAndCompletionsForCalendar(
 			.select({
 				id: routines.id,
 				name: routines.name,
-				sessionGroup: routines.sessionGroup,
+				sessionGroup: routineGroups.name,
 				estimatedMinutes: routines.estimatedMinutes,
 				recurrenceType: routines.recurrenceType,
 				frequencyDays: routines.frequencyDays,
 				targetDaysOfWeek: routines.targetDaysOfWeek,
-				lastCompletedDate: routines.lastCompletedDate
+				lastCompletedDate: routines.lastCompletedDate,
+				postponedUntil: routines.postponedUntil,
+				skippedUntil: routines.skippedUntil,
+				pulledToDate: routines.pulledToDate
 			})
 			.from(routines)
+			.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
 			.where(and(eq(routines.userId, userId), isNull(routines.archivedAt)))
-			.orderBy(asc(routines.sessionGroup), asc(routines.name)),
+			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name), asc(routines.name)),
 		db
 			.select({
 				routineId: routineCompletions.routineId,

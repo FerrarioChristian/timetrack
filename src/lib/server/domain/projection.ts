@@ -16,6 +16,9 @@ export interface ProjectableRoutine {
 	frequencyDays: number | null;
 	targetDaysOfWeek: number[] | null;
 	lastCompletedDate: string | null;
+	postponedUntil?: string | null;
+	skippedUntil?: string | null;
+	pulledToDate?: string | null;
 }
 
 export interface RoutineCompletionRecord {
@@ -37,7 +40,7 @@ export interface ProjectedRoutineEvent {
 
 /**
  * Projects routine events (past/present completions, today's pending/overdue, and future occurrences)
- * over any inclusive date range `[rangeStart, rangeEnd]`.
+ * over any inclusive date range `[rangeStart, rangeEnd]`, respecting postpone/skip/pull overrides.
  */
 export function projectRoutinesForRange(params: {
 	routines: ProjectableRoutine[];
@@ -79,7 +82,7 @@ export function projectRoutinesForRange(params: {
 		});
 	}
 
-	// 2. Today's due / overdue routines (not already completed today)
+	// 2. Today's due / overdue / pulled routines (not already completed today)
 	if (todayStr >= rangeStart && todayStr <= rangeEnd) {
 		for (const routine of routines) {
 			if (completedTodayIds.has(routine.id)) continue;
@@ -104,13 +107,14 @@ export function projectRoutinesForRange(params: {
 
 	if (projectionStart <= rangeEnd) {
 		for (const routine of routines) {
+			const evaluation = evaluateRoutine(routine, todayStr);
+
 			if (routine.recurrenceType === 'DAYS_INTERVAL') {
 				const interval =
 					routine.frequencyDays !== null && routine.frequencyDays > 0 ? routine.frequencyDays : 7;
-				const evaluation = evaluateRoutine(routine, todayStr);
 				let cursor = evaluation.nextDueDate;
 
-				// If due today or overdue, assume completed today so next projection is today + interval
+				// If due today, overdue, or pulled today, assume completed today -> next is today + interval
 				if (cursor <= todayStr) {
 					cursor = addDays(todayStr, interval);
 				}
@@ -131,7 +135,31 @@ export function projectRoutinesForRange(params: {
 				}
 			} else {
 				const weekdaySet = new Set(normalizeTargetWeekdays(routine.targetDaysOfWeek));
-				let cursor = projectionStart;
+				const minFutureDate =
+					evaluation.status === 'POSTPONED' ||
+					(routine.skippedUntil && routine.skippedUntil > todayStr)
+						? evaluation.nextDueDate
+						: projectionStart;
+
+				// If postponed to a non-target weekday, still show that postponed date once
+				if (
+					evaluation.status === 'POSTPONED' &&
+					evaluation.nextDueDate >= projectionStart &&
+					evaluation.nextDueDate <= rangeEnd &&
+					!weekdaySet.has(getIsoWeekday(evaluation.nextDueDate))
+				) {
+					pushEvent(evaluation.nextDueDate, {
+						routineId: routine.id,
+						name: routine.name,
+						sessionGroup: routine.sessionGroup,
+						estimatedMinutes: routine.estimatedMinutes,
+						status: 'PROJECTED_FUTURE',
+						actualDurationSeconds: null,
+						onTime: true
+					});
+				}
+
+				let cursor = minFutureDate > projectionStart ? minFutureDate : projectionStart;
 				while (cursor <= rangeEnd) {
 					if (weekdaySet.has(getIsoWeekday(cursor))) {
 						pushEvent(cursor, {
