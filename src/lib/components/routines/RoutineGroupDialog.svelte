@@ -7,6 +7,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { TIME_SLOTS, TIME_SLOT_META, type TimeSlot } from '#lib/utils/focus.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -26,11 +28,14 @@
 	let defaultTimeSlot = $state<TimeSlot>('FLEXIBLE');
 	let submitting = $state(false);
 
-	let selectedCategoryLabel = $derived(
-		categoryId === '__none__'
-			? m.common_uncategorized()
-			: (categories.find((c) => c.id === categoryId)?.name ?? m.common_uncategorized())
-	);
+	let categoryOptions = $derived<ComboboxOption[]>([
+		{ value: '__none__', label: m.common_uncategorized() },
+		...categories.map((cat) => ({
+			value: cat.id,
+			label: cat.name,
+			dotClass: getCategoryColor(cat.color).dotClass
+		}))
+	]);
 
 	let selectedTimeSlotLabel = $derived(TIME_SLOT_META[defaultTimeSlot].label);
 
@@ -113,17 +118,14 @@
 						name="categoryId"
 						value={categoryId === '__none__' ? '' : categoryId}
 					/>
-					<Select.Root type="single" bind:value={categoryId}>
-						<Select.Trigger id="rg-cat" class="w-full">
-							<span data-slot="select-value">{selectedCategoryLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="__none__" label={m.common_uncategorized()} />
-							{#each categories as cat (cat.id)}
-								<Select.Item value={cat.id} label={cat.name} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						id="rg-cat"
+						bind:value={categoryId}
+						options={categoryOptions}
+						placeholder={m.common_uncategorized()}
+						searchPlaceholder="Search categories..."
+						class="w-full"
+					/>
 				</div>
 
 				<div class="space-y-1.5">

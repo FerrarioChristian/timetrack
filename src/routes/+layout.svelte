@@ -18,7 +18,7 @@
 </svelte:head>
 
 <ModeWatcher />
-<Toaster richColors position="bottom-right" />
+<Toaster position="bottom-right" />
 
 {@render children()}
 

@@ -38,23 +38,27 @@ This project runs on **SvelteKit 3**, which uses Node subpath imports defined in
 - `src/routes/+error.svelte`: Clean Notion-style error boundary displaying HTTP status code and navigation actions.
 - `src/routes/(auth)/`: Public authentication routes without sidebar (`/login`, `/register`).
 - `src/routes/(app)/`: Authenticated application shell (`+layout.server.ts` + `+layout.svelte` with `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`):
-  - `/` — **Today Command Center** (daily sleep/waking budget, focus-level filter, time-anchored schedule, planned todos, due routine groups with pull-forward/postpone, active timers)
+  - `/` — **Today Command Center** (conditional unlogged-sleep `Alert`, flat daily sleep/waking budget strip, focus-level filter, time-anchored schedule, planned todos, due routine groups with pull-forward/postpone, collapsible Completed & Postponed section with undoable todos/routines, active timers)
   - `/calendar` — Unified Month & Week calendar + `DayAgendaSheet` (work targets, planned todos, tracked sessions, routines, events, sleep badge)
-  - `/stats` — Dedicated **Statistics** dashboard (wall-clock vs. attributed multitasked time, category breakdown, focus distribution, top activities & tracked todos, 14-day sleep trend, consistency heatmap)
-  - `/activities` and `/activities/[id]` — Collapsible Category-grouped Activities list + Project Detail with Todos backlog and session history
-  - `/routines` — First-class Routine Groups management, Today Sessions (with pull-forward/postpone/skip), All Routines, Session Runner, Consistency Heatmap
+  - `/stats` — Dedicated **Statistics** dashboard (wall-clock vs. attributed multitasked time, category breakdown, focus distribution, top activities & tracked todos, 14-day sleep trend & log editor, consistency heatmap)
+  - `/activities`, `/activities/[id]`, and `/activities/[id]/todos/[todoId]` — Collapsible Category-grouped Activities list, Project Detail with Todos backlog & session history, and dedicated Todo Detail subpage (notes, estimate, planned date/time slot, focus override, linked sessions)
+  - `/routines` and `/routines/[id]` — First-class Routine Groups management, Today Sessions (with pull-forward/postpone/skip), All Routines, Session Runner, Consistency Heatmap, and dedicated Routine Detail subpage (last completed, avg actual vs estimate + 1-click calibration, on-time %, streak, recent occurrences history)
   - `/goals` — Weekly/monthly target and limit goals
   - `/categories` — Color-coded categories management
   - `/logout` — `POST`-only session invalidation action
-- `src/routes/api/`: Focused JSON endpoints for client-driven flows that should not trigger full form reloads:
+- `src/routes/api/`: Focused JSON endpoints for client-driven flows and Sonner **Undo** actions:
   - `POST /api/sessions/start` — Focus-aware timer start (optional `todoId`, inline `newTodoTitle`, `stopActivityIds`)
   - `POST /api/sessions/[activityId]/stop` — Stop session with optional wrap-up payload (`notes`, `markTodoDone`, `nextTodoTitle`, `nextTodoPlannedDate`)
   - `POST /api/sessions/manual` — Used by `PomodoroStore` to persist completed blocks
-  - `POST /api/todos/[id]/toggle` — Quick todo completion toggle
+  - `POST /api/todos/[id]/toggle` — Quick todo completion toggle / Undo
+  - `POST /api/todos/[id]/reschedule` — Update or restore a todo's `plannedDate` (Undo postpone)
+  - `POST /api/plan-items/[id]/toggle` — Toggle / Undo daily plan item completion
   - `POST /api/sleep` — Upsert nightly sleep log
   - `PATCH /api/user/schedule` — Update default wake time, bedtime, and sleep target
   - `POST /api/routines/complete-session` — Batch transactional completion from `SessionRunnerDialog`
-  - `PATCH /api/routines/[id]/estimate` — 1-click estimate calibration in `SessionRunnerDialog`
+  - `POST /api/routines/[id]/undo` — Undo latest routine completion (Sonner Undo & detail page)
+  - `POST /api/routines/[id]/clear-schedule` — Clear postpone/pull schedule overrides (Sonner Undo)
+  - `PATCH /api/routines/[id]/estimate` — 1-click estimate calibration in `SessionRunnerDialog` and `/routines/[id]`
 
 ---
 

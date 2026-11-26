@@ -36,11 +36,15 @@ bunx shadcn-svelte@latest add <component-name>
 
 ### Do / Don't Guidelines
 
-- **Use installed primitives instead of custom HTML controls**: Use `Select`, `Tabs`, `Progress`, `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `Checkbox`, `Switch`, `Table`, and `Card` rather than raw `<select>`, custom segmented buttons, or hand-rolled modals/progress bars.
+- **Use installed primitives instead of custom HTML controls**: Use `Select`, `Combobox` (`src/lib/components/shared/Combobox.svelte`, built on `Popover` + `Command`), `Breadcrumb`, `Alert`, `Tabs`, `Progress`, `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `Checkbox`, `Switch`, `Table`, and `Card` rather than raw `<select>`, custom segmented buttons, or hand-rolled modals/progress bars.
+- **Select vs. Combobox**: Keep `Select` for small fixed enums (≤4 static options like Focus Levels, Time Slots, Goal Period/Type/Scope). Use searchable `Combobox` for any dynamic or user-growing list (Categories, Routine Groups, Activities, Routines, Project Todos).
+- **Avoid over-cardification**: Do **not** wrap every list or metric block in a `<Card.Root>`. Prefer clean flat `<section>` blocks with crisp headings, `border-y`/`border-t`, and `divide-y` rows; reserve `Card` for genuinely distinct grouped containers (such as Routine Session Groups or chart cards).
+- **Sonner toasts with Undo**: Use neutral shadcn `<Toaster />` (without `richColors`) and prefer `toastWithUndo()` (`src/lib/utils/toast.ts`) with a 1-click **Undo** action button for reversible user actions (completing/postponing/skipping/pulling routines, toggling/postponing todos, toggling plan items).
 - **Use built-in variants and sizes**: Use `Button` sizes (`default`, `sm`, `xs`, `lg`, `icon`, `icon-sm`, `icon-xs`) and `AlertDialog.Action` `variant="destructive"` instead of overriding dimensions (`h-5`, `h-6`, `size-6`, `size-7`) or button colors (`bg-destructive text-white`) via `class`.
 - **Preserve preset typography & surfaces**: Do **not** add arbitrary micro-sizes (`text-[10px]`, `text-[11px]`), custom `shadow-none`/`shadow-xs`, custom `border-border/80`, or custom active colors on `Sidebar.MenuButton` (keep `menuAccent: "subtle"` intact). Leave `src/routes/layout.css` at its preset defaults unless the user explicitly asks for a theme token change.
 - **Respect `rhea` structural conventions**:
-  - `Card.Root` already provides `rounded-[min(var(--radius-4xl),24px)]`, `ring-1 ring-foreground/10`, and `py-(--card-spacing)`. Always wrap `<Table.Root>` inside `<Card.Content>`, and do **not** add `p-4`/`pt-6` to `<Card.Content>` (which causes double vertical padding). For hover emphasis on clickable cards, use `ring-*` rather than `border-*`.
+  - `Card.Root` already provides `rounded-[min(var(--radius-4xl),24px)]`, `ring-1 ring-foreground/10`, and `py-(--card-spacing)`. When placing `<Table.Root>` inside a card, wrap it in `<Card.Content>`, and do **not** add `p-4`/`pt-6` to `<Card.Content>` (which causes double vertical padding). For flat tables outside cards, use `<div class="overflow-hidden rounded-2xl border">`. For hover emphasis on clickable cards, use `ring-*` rather than `border-*`.
+  - `Select.Content` viewport and `DropdownMenu.Content` include `p-1.5` inner padding so rounded items sit concentrically inside outer popovers without touching the border.
   - `Sheet.Content` has zero outer padding while `Sheet.Header` has `p-6`: give scrollable Sheet body containers matching horizontal padding (`px-6`) and leave right clearance (`pr-14`) on headers with action buttons so they don't collide with the close button.
   - `Sidebar.Separator` needs `class="mx-0"` because Tailwind v4's `data-horizontal:w-full` overrides `w-auto`.
 - **Import style**:
@@ -58,8 +62,9 @@ Runes mode is **strictly enforced** in `vite.config.ts`. Follow these patterns:
 - Prefer **writable `$derived`** (`let tab = $derived(data.initialTab)`) instead of `$state` + `$effect` sync (enforced by ESLint `svelte/prefer-writable-derived`).
 - Avoid `{@const}` directly inside plain HTML elements (Svelte 5 requires `{@const}` to be an immediate child of `{#if}`, `{#each}`, `{#snippet}`, or a component; use `$derived` in `<script>` instead).
 - **Thin pages**: Every `+page.svelte` coordinates state/dialogs and delegates rendering to small, single-purpose components under `src/lib/components/<feature>/`:
-  - `layout/`: `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`, `ThemeToggle`
-  - `dashboard/`: `DailyBudgetCard`, `SleepWidget`, `ActiveSessionsStrip`, `WeeklyCategoryChart`
+  - `layout/`: `AppSidebar`, `TopHeader` (with shadcn `Breadcrumb`), `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`, `ThemeToggle`
+  - `shared/`: `Combobox` (searchable `Popover` + `Command` picker)
+  - `dashboard/`: `DailyBudgetCard`, `ActiveSessionsStrip`, `WeeklyCategoryChart` (sleep prompt renders conditionally on Today via shadcn `Alert` only when today's sleep is unlogged)
   - `stats/`: `FocusBreakdownCard`, `SleepTrendChart`
   - `sleep/`: `SleepLogDialog`, `ScheduleSettingsDialog`
   - `activities/`: `ActivityGroupList`, `ActivityFormDialog`, `ActivityTodosPanel`, `ActivityTrendChart`, `ManualSessionDialog`, `SessionHistoryTable`

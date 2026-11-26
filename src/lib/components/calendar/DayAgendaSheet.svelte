@@ -16,6 +16,7 @@
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { parseDateString } from '#lib/utils/date.js';
+	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type {
 		CalendarDayView,
 		CalendarPlanEventView,
@@ -46,14 +47,38 @@
 
 	let toggleTodoForm: HTMLFormElement | undefined = $state();
 	let toggleTodoId = $state('');
+	let toggleTodoTitle = $state('');
+	let toggleTodoWasDone = $state(false);
 
-	function triggerToggleTodo(id: string) {
-		toggleTodoId = id;
+	function triggerToggleTodo(todo: { id: string; title: string; status: string }) {
+		toggleTodoId = todo.id;
+		toggleTodoTitle = todo.title;
+		toggleTodoWasDone = todo.status === 'DONE';
 		queueMicrotask(() => toggleTodoForm?.requestSubmit());
 	}
 </script>
 
-<form bind:this={toggleTodoForm} method="POST" action="?/toggleTodo" class="hidden" use:enhance>
+<form
+	bind:this={toggleTodoForm}
+	method="POST"
+	action="?/toggleTodo"
+	class="hidden"
+	use:enhance={() => {
+		const id = toggleTodoId;
+		const title = toggleTodoTitle;
+		const wasDone = toggleTodoWasDone;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toastWithUndo(
+					wasDone ? `Reopened "${title}"` : `Completed "${title}"`,
+					() => postJson(`/api/todos/${id}/toggle`),
+					{ undoSuccessMessage: wasDone ? `Marked "${title}" done again` : `Reopened "${title}"` }
+				);
+			}
+			await update();
+		};
+	}}
+>
 	<input type="hidden" name="todoId" value={toggleTodoId} />
 </form>
 
@@ -122,19 +147,20 @@
 										<div class="flex min-w-0 flex-1 items-start gap-2.5">
 											<Checkbox
 												checked={todo.status === 'DONE'}
-												onCheckedChange={() => triggerToggleTodo(todo.id)}
+												onCheckedChange={() => triggerToggleTodo(todo)}
 												class="mt-0.5"
 											/>
 											<div class="min-w-0 flex-1 space-y-0.5">
 												<div class="flex flex-wrap items-center gap-1.5">
 													<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
-													<span
-														class="text-sm font-medium {todo.status === 'DONE'
+													<a
+														href="/activities/{todo.activityId}/todos/{todo.id}"
+														class="text-sm font-medium hover:underline {todo.status === 'DONE'
 															? 'text-muted-foreground line-through'
 															: ''}"
 													>
 														{todo.title}
-													</span>
+													</a>
 												</div>
 												<a
 													href="/activities/{todo.activityId}"
@@ -249,13 +275,15 @@
 							{#each day.routines as r (r.routineId + r.status)}
 								<div class="flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3">
 									<div class="min-w-0 flex-1 space-y-1">
-										<p
-											class="truncate text-sm font-medium {r.status === 'COMPLETED'
+										<a
+											href="/routines/{r.routineId}"
+											class="block truncate text-sm font-medium hover:underline {r.status ===
+											'COMPLETED'
 												? 'text-muted-foreground line-through'
 												: ''}"
 										>
 											{r.name}
-										</p>
+										</a>
 										<div class="flex items-center gap-2 text-xs text-muted-foreground">
 											<span>{r.sessionGroup}</span>
 											<span class="inline-flex items-center gap-1 font-mono">
@@ -290,8 +318,16 @@
 												method="POST"
 												action="?/completeRoutine"
 												use:enhance={() => {
+													const routineId = r.routineId;
+													const routineName = r.name;
 													return async ({ result, update }) => {
-														if (result.type === 'success') toast.success(`Completed: ${r.name}`);
+														if (result.type === 'success') {
+															toastWithUndo(
+																`Completed "${routineName}"`,
+																() => postJson(`/api/routines/${routineId}/undo`),
+																{ undoSuccessMessage: `Undid "${routineName}"` }
+															);
+														}
 														await update();
 													};
 												}}
@@ -328,7 +364,29 @@
 							{#each day.events as ev (ev.id)}
 								<div class="flex items-start justify-between gap-2 rounded-xl border px-3.5 py-3">
 									<div class="flex min-w-0 flex-1 items-start gap-3">
-										<form method="POST" action="?/togglePlanItem" use:enhance>
+										<form
+											method="POST"
+											action="?/togglePlanItem"
+											use:enhance={() => {
+												const planId = ev.id;
+												const planTitle = ev.title;
+												const wasDone = ev.completed;
+												return async ({ result, update }) => {
+													if (result.type === 'success') {
+														toastWithUndo(
+															wasDone ? `Reopened "${planTitle}"` : `Completed "${planTitle}"`,
+															() => postJson(`/api/plan-items/${planId}/toggle`),
+															{
+																undoSuccessMessage: wasDone
+																	? `Marked "${planTitle}" done again`
+																	: `Reopened "${planTitle}"`
+															}
+														);
+													}
+													await update();
+												};
+											}}
+										>
 											<input type="hidden" name="id" value={ev.id} />
 											<button
 												type="submit"

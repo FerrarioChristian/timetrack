@@ -5,11 +5,11 @@
 	import CheckSquare from '@lucide/svelte/icons/check-square';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import type { DailyPlanType } from '#lib/server/db/schema.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -43,11 +43,10 @@
 	let notes = $state('');
 	let submitting = $state(false);
 
-	let selectedActivityLabel = $derived(
-		activityId === '__none__'
-			? m.common_none()
-			: (activities.find((a) => a.id === activityId)?.name ?? m.common_none())
-	);
+	let activityOptions = $derived<ComboboxOption[]>([
+		{ value: '__none__', label: m.common_none() },
+		...activities.map((act) => ({ value: act.id, label: act.name }))
+	]);
 
 	$effect(() => {
 		if (open) {
@@ -193,17 +192,14 @@
 						name="activityId"
 						value={activityId === '__none__' ? '' : activityId}
 					/>
-					<Select.Root type="single" bind:value={activityId}>
-						<Select.Trigger id="plan-act" class="w-full">
-							<span data-slot="select-value">{selectedActivityLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="__none__" label={m.common_none()} />
-							{#each activities as act (act.id)}
-								<Select.Item value={act.id} label={act.name} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						id="plan-act"
+						bind:value={activityId}
+						options={activityOptions}
+						placeholder={m.common_none()}
+						searchPlaceholder="Search activities..."
+						class="w-full"
+					/>
 				</div>
 			{/if}
 

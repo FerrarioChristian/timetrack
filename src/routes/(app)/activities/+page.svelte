@@ -15,6 +15,8 @@
 		type ActivityCategoryGroup
 	} from '#lib/components/activities/ActivityGroupList.svelte';
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import type { ActivitySummaryItem } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -42,11 +44,15 @@
 		return () => clearInterval(id);
 	});
 
-	let selectedCategoryLabel = $derived.by(() => {
-		if (selectedCategory === 'all') return 'All categories';
-		if (selectedCategory === 'uncategorized') return m.common_uncategorized();
-		return data.categories.find((c) => c.id === selectedCategory)?.name ?? 'All categories';
-	});
+	let categoryOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All categories' },
+		...data.categories.map((cat) => ({
+			value: cat.id,
+			label: cat.name,
+			dotClass: getCategoryColor(cat.color).dotClass
+		})),
+		{ value: 'uncategorized', label: m.common_uncategorized() }
+	]);
 
 	let selectedFocusLabel = $derived(
 		selectedFocus === 'all' ? 'All focus levels' : FOCUS_LEVEL_META[selectedFocus].label
@@ -126,18 +132,14 @@
 				<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
 			</div>
 
-			<Select.Root type="single" bind:value={selectedCategory}>
-				<Select.Trigger class="min-w-40">
-					<span data-slot="select-value">{selectedCategoryLabel}</span>
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="all" label="All categories" />
-					{#each data.categories as cat (cat.id)}
-						<Select.Item value={cat.id} label={cat.name} />
-					{/each}
-					<Select.Item value="uncategorized" label={m.common_uncategorized()} />
-				</Select.Content>
-			</Select.Root>
+			<Combobox
+				bind:value={selectedCategory}
+				options={categoryOptions}
+				placeholder="All categories"
+				searchPlaceholder="Search categories..."
+				class="min-w-44"
+				ariaLabel="Filter by category"
+			/>
 
 			<Select.Root type="single" bind:value={selectedFocus}>
 				<Select.Trigger class="min-w-40">

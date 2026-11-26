@@ -9,13 +9,14 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
+		activityId?: string;
 		sessions: ActivitySessionRow[];
 		nowMs: number;
 		onEdit: (session: ActivitySessionRow) => void;
 		onDelete: (session: ActivitySessionRow) => void;
 	}
 
-	let { sessions, nowMs, onEdit, onDelete }: Props = $props();
+	let { activityId, sessions, nowMs, onEdit, onDelete }: Props = $props();
 	let visibleCount = $state(15);
 
 	let visibleSessions = $derived(sessions.slice(0, visibleCount));
@@ -74,9 +75,20 @@
 					<Table.Cell class="hidden max-w-80 md:table-cell">
 						<div class="flex flex-wrap items-center gap-1.5">
 							{#if session.todoTitle}
-								<Badge variant="secondary" class="max-w-44 truncate font-normal">
-									{session.todoTitle}
-								</Badge>
+								{#if activityId && session.todoId}
+									<a href="/activities/{activityId}/todos/{session.todoId}">
+										<Badge
+											variant="secondary"
+											class="max-w-44 truncate font-normal hover:bg-secondary/80"
+										>
+											{session.todoTitle}
+										</Badge>
+									</a>
+								{:else}
+									<Badge variant="secondary" class="max-w-44 truncate font-normal">
+										{session.todoTitle}
+									</Badge>
+								{/if}
 							{/if}
 							{#if session.notes}
 								<span class="truncate text-muted-foreground">{session.notes}</span>

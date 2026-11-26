@@ -11,6 +11,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
 	import {
 		FOCUS_LEVELS,
 		FOCUS_LEVEL_META,
@@ -59,20 +61,23 @@
 	let newStepText = $state('');
 	let submitting = $state(false);
 
-	let selectedGroupLabel = $derived(
-		groupId === '__new__'
-			? `+ ${m.routines_group_new()}`
-			: (groups.find((g) => g.id === groupId)?.name ?? `+ ${m.routines_group_new()}`)
-	);
+	let groupOptions = $derived<ComboboxOption[]>([
+		...groups.map((grp) => ({
+			value: grp.id,
+			label: grp.name,
+			dotClass: grp.categoryName ? getCategoryColor(grp.categoryColor).dotClass : undefined,
+			keywords: grp.categoryName ? [grp.categoryName] : undefined
+		})),
+		{ value: '__new__', label: `+ ${m.routines_group_new()}` }
+	]);
 
 	let selectedFocusLabel = $derived(FOCUS_LEVEL_META[focusLevel].label);
 	let selectedTimeSlotLabel = $derived(TIME_SLOT_META[timeSlot].label);
 
-	let selectedActivityLabel = $derived(
-		activityId === '__none__'
-			? m.common_none()
-			: (activities.find((a) => a.id === activityId)?.name ?? m.common_none())
-	);
+	let activityOptions = $derived<ComboboxOption[]>([
+		{ value: '__none__', label: m.common_none() },
+		...activities.map((act) => ({ value: act.id, label: act.name }))
+	]);
 
 	$effect(() => {
 		if (open) {
@@ -188,17 +193,14 @@
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="rt-group">{m.routines_session_group()}</Label>
-					<Select.Root type="single" bind:value={groupId}>
-						<Select.Trigger id="rt-group" class="w-full">
-							<span data-slot="select-value">{selectedGroupLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							{#each groups as grp (grp.id)}
-								<Select.Item value={grp.id} label={grp.name} />
-							{/each}
-							<Select.Item value="__new__" label={`+ ${m.routines_group_new()}`} />
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						id="rt-group"
+						bind:value={groupId}
+						options={groupOptions}
+						placeholder={m.routines_session_group()}
+						searchPlaceholder="Search groups..."
+						class="w-full"
+					/>
 				</div>
 
 				<div class="space-y-1.5">
@@ -410,17 +412,14 @@
 					name="activityId"
 					value={activityId === '__none__' ? '' : activityId}
 				/>
-				<Select.Root type="single" bind:value={activityId}>
-					<Select.Trigger id="rt-act" class="w-full">
-						<span data-slot="select-value">{selectedActivityLabel}</span>
-					</Select.Trigger>
-					<Select.Content>
-						<Select.Item value="__none__" label={m.common_none()} />
-						{#each activities as act (act.id)}
-							<Select.Item value={act.id} label={act.name} />
-						{/each}
-					</Select.Content>
-				</Select.Root>
+				<Combobox
+					id="rt-act"
+					bind:value={activityId}
+					options={activityOptions}
+					placeholder={m.common_none()}
+					searchPlaceholder="Search activities..."
+					class="w-full"
+				/>
 			</div>
 
 			<Dialog.Footer class="pt-2">

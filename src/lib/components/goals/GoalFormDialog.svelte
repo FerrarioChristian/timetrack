@@ -6,6 +6,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import type { GoalProgressView } from '#lib/server/services/goal.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -39,11 +40,11 @@
 				? m.goals_scope_activity()
 				: m.goals_scope_global()
 	);
-	let selectedCategoryLabel = $derived(
-		categories.find((c) => c.id === categoryId)?.name ?? m.goals_scope_category()
+	let categoryOptions = $derived<ComboboxOption[]>(
+		categories.map((c) => ({ value: c.id, label: c.name }))
 	);
-	let selectedActivityLabel = $derived(
-		activities.find((a) => a.id === activityId)?.name ?? m.goals_scope_activity()
+	let activityOptions = $derived<ComboboxOption[]>(
+		activities.map((a) => ({ value: a.id, label: a.name }))
 	);
 
 	$effect(() => {
@@ -154,31 +155,27 @@
 				<div class="space-y-1.5">
 					<Label for="goal-cat">{m.goals_scope_category()}</Label>
 					<input type="hidden" name="categoryId" value={categoryId} />
-					<Select.Root type="single" bind:value={categoryId}>
-						<Select.Trigger id="goal-cat" class="w-full">
-							<span data-slot="select-value">{selectedCategoryLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							{#each categories as c (c.id)}
-								<Select.Item value={c.id} label={c.name} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						id="goal-cat"
+						bind:value={categoryId}
+						options={categoryOptions}
+						placeholder={m.goals_scope_category()}
+						searchPlaceholder="Search categories..."
+						class="w-full"
+					/>
 				</div>
 			{:else if scope === 'activity'}
 				<div class="space-y-1.5">
 					<Label for="goal-act">{m.goals_scope_activity()}</Label>
 					<input type="hidden" name="activityId" value={activityId} />
-					<Select.Root type="single" bind:value={activityId}>
-						<Select.Trigger id="goal-act" class="w-full">
-							<span data-slot="select-value">{selectedActivityLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							{#each activities as a (a.id)}
-								<Select.Item value={a.id} label={a.name} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						id="goal-act"
+						bind:value={activityId}
+						options={activityOptions}
+						placeholder={m.goals_scope_activity()}
+						searchPlaceholder="Search activities..."
+						class="w-full"
+					/>
 				</div>
 			{/if}
 

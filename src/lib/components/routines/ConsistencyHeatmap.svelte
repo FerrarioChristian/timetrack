@@ -4,7 +4,7 @@
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import * as Card from '#lib/components/ui/card/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import { buildConsistencyHeatmap, type HeatmapCompletionInput } from '#lib/domain/heatmap.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -17,11 +17,14 @@
 	let { rawCompletions, routines, todayStr }: Props = $props();
 	let selectedRoutineId = $state<string>('all');
 
-	let selectedRoutineLabel = $derived.by(() => {
-		if (selectedRoutineId === 'all') return m.heatmap_filter_all();
-		const r = routines.find((item) => item.id === selectedRoutineId);
-		return r ? `${r.name} (${r.sessionGroup})` : m.heatmap_filter_all();
-	});
+	let routineOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: m.heatmap_filter_all() },
+		...routines.map((r) => ({
+			value: r.id,
+			label: `${r.name} (${r.sessionGroup})`,
+			keywords: [r.name, r.sessionGroup]
+		}))
+	]);
 
 	let heatmap = $derived(
 		buildConsistencyHeatmap({
@@ -74,17 +77,15 @@
 			<Card.Description>{m.heatmap_subtitle()}</Card.Description>
 		</div>
 
-		<Select.Root type="single" bind:value={selectedRoutineId}>
-			<Select.Trigger class="min-w-48" aria-label="Filter heatmap by routine">
-				<span data-slot="select-value">{selectedRoutineLabel}</span>
-			</Select.Trigger>
-			<Select.Content>
-				<Select.Item value="all" label={m.heatmap_filter_all()} />
-				{#each routines as r (r.id)}
-					<Select.Item value={r.id} label={`${r.name} (${r.sessionGroup})`} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
+		<Combobox
+			bind:value={selectedRoutineId}
+			options={routineOptions}
+			placeholder={m.heatmap_filter_all()}
+			searchPlaceholder="Search routines..."
+			class="min-w-52"
+			popoverClass="min-w-64"
+			ariaLabel="Filter heatmap by routine"
+		/>
 	</Card.Header>
 
 	<Card.Content class="space-y-5">

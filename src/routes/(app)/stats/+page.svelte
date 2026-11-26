@@ -229,7 +229,11 @@
 						<Table.Body>
 							{#each data.stats.topTodos as todo (todo.id)}
 								<Table.Row>
-									<Table.Cell class="font-medium">{todo.title}</Table.Cell>
+									<Table.Cell class="font-medium">
+										<a href="/activities/{todo.activityId}/todos/{todo.id}" class="hover:underline">
+											{todo.title}
+										</a>
+									</Table.Cell>
 									<Table.Cell class="text-muted-foreground">
 										<a href="/activities/{todo.activityId}" class="hover:underline">
 											{todo.activityName}

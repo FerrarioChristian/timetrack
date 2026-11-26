@@ -5,7 +5,6 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { toast } from 'svelte-sonner';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -13,6 +12,7 @@
 	import RoutineRow from './RoutineRow.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
+	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -110,7 +110,9 @@
 						>
 							<div class="flex min-w-0 items-center gap-2">
 								<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
-								<span class="truncate text-sm font-medium">{up.name}</span>
+								<a href="/routines/{up.id}" class="truncate text-sm font-medium hover:underline">
+									{up.name}
+								</a>
 								<Badge variant="outline" class="font-normal text-muted-foreground">
 									{up.daysUntilDue === 1
 										? 'Tomorrow'
@@ -125,9 +127,15 @@
 								method="POST"
 								action="{actionPrefix}?/pullToToday"
 								use:enhance={() => {
+									const upId = up.id;
+									const upName = up.name;
 									return async ({ result, update }) => {
 										if (result.type === 'success') {
-											toast.success(`Pulled "${up.name}" into today's session`);
+											toastWithUndo(
+												`Pulled "${upName}" into today's session`,
+												() => postJson(`/api/routines/${upId}/clear-schedule`),
+												{ undoSuccessMessage: `Restored "${upName}" schedule` }
+											);
 										}
 										await update();
 									};

@@ -11,6 +11,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { formatMinSec } from '#lib/utils/duration.js';
+	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -179,12 +180,18 @@
 					method="POST"
 					action="?/complete"
 					use:enhance={() => {
+						const routineId = routine.id;
+						const routineName = routine.name;
 						submitting = true;
 						running = false;
 						return async ({ result, update }) => {
 							submitting = false;
 							if (result.type === 'success') {
-								toast.success(`Completed: ${routine.name}`);
+								toastWithUndo(
+									`Completed "${routineName}"`,
+									() => postJson(`/api/routines/${routineId}/undo`),
+									{ undoSuccessMessage: `Undid "${routineName}"` }
+								);
 								onClose();
 							}
 							await update();

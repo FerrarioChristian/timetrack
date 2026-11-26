@@ -2,11 +2,11 @@
 	import { enhance } from '$app/forms';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -25,11 +25,10 @@
 	let notes = $state('');
 	let submitting = $state(false);
 
-	let selectedTodoLabel = $derived(
-		todoId === '__none__'
-			? m.common_none()
-			: (todos.find((t) => t.id === todoId)?.title ?? m.common_none())
-	);
+	let todoOptions = $derived<ComboboxOption[]>([
+		{ value: '__none__', label: m.common_none() },
+		...todos.map((t) => ({ value: t.id, label: t.title }))
+	]);
 
 	function toDateTimeLocal(date: Date): string {
 		const pad = (n: number) => String(n).padStart(2, '0');
@@ -106,17 +105,14 @@
 			{#if todos.length > 0}
 				<div class="space-y-1.5">
 					<Label for="sess-todo">Project todo ({m.common_optional()})</Label>
-					<Select.Root type="single" bind:value={todoId}>
-						<Select.Trigger id="sess-todo" class="w-full">
-							<span data-slot="select-value">{selectedTodoLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="__none__" label={m.common_none()} />
-							{#each todos as t (t.id)}
-								<Select.Item value={t.id} label={t.title} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						id="sess-todo"
+						bind:value={todoId}
+						options={todoOptions}
+						placeholder={m.common_none()}
+						searchPlaceholder="Search todos..."
+						class="w-full"
+					/>
 				</div>
 			{/if}
 

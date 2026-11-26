@@ -1,16 +1,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import { toast } from 'svelte-sonner';
-	import * as Card from '#lib/components/ui/card/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
 	import ActivityTrendChart from '#lib/components/activities/ActivityTrendChart.svelte';
 	import ActivityTodosPanel from '#lib/components/activities/ActivityTodosPanel.svelte';
@@ -69,16 +68,9 @@
 	<title>{data.activity.name} · {m.app_name()}</title>
 </svelte:head>
 
-<div class="space-y-6">
+<div class="space-y-8">
 	<div class="flex flex-wrap items-start justify-between gap-4">
 		<div class="space-y-2">
-			<a
-				href="/activities"
-				class="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-			>
-				<ArrowLeft class="size-3.5" />
-				{m.activities_title()}
-			</a>
 			<div class="flex flex-wrap items-center gap-2.5">
 				<h1 class="text-2xl font-semibold tracking-tight">{data.activity.name}</h1>
 				{#if data.activity.categoryName}
@@ -151,62 +143,58 @@
 		</div>
 	</div>
 
-	<div class="grid gap-4 md:grid-cols-2">
-		<Card.Root>
-			<Card.Header class="pb-2">
-				<Card.Title class="text-sm font-medium text-muted-foreground">
-					{m.activity_details_stats_week()}
-				</Card.Title>
-			</Card.Header>
-			<Card.Content class="grid grid-cols-3 gap-3">
+	<div class="grid gap-6 border-y py-5 md:grid-cols-2 md:divide-x">
+		<div class="space-y-3">
+			<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+				{m.activity_details_stats_week()}
+			</p>
+			<div class="grid grid-cols-3 gap-3">
 				<div>
-					<p class="text-sm text-muted-foreground">{m.activity_details_total()}</p>
-					<p class="font-mono text-lg font-semibold tabular-nums">
+					<p class="text-xs text-muted-foreground">{m.activity_details_total()}</p>
+					<p class="mt-0.5 font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last7Days.totalSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-sm text-muted-foreground">{m.activity_details_session_avg()}</p>
-					<p class="font-mono text-lg font-semibold tabular-nums">
+					<p class="text-xs text-muted-foreground">{m.activity_details_session_avg()}</p>
+					<p class="mt-0.5 font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last7Days.sessionAverageSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-sm text-muted-foreground">{m.activity_details_daily_avg()}</p>
-					<p class="font-mono text-lg font-semibold tabular-nums">
+					<p class="text-xs text-muted-foreground">{m.activity_details_daily_avg()}</p>
+					<p class="mt-0.5 font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last7Days.dailyAverageSeconds)}
 					</p>
 				</div>
-			</Card.Content>
-		</Card.Root>
+			</div>
+		</div>
 
-		<Card.Root>
-			<Card.Header class="pb-2">
-				<Card.Title class="text-sm font-medium text-muted-foreground">
-					{m.activity_details_stats_month()}
-				</Card.Title>
-			</Card.Header>
-			<Card.Content class="grid grid-cols-3 gap-3">
+		<div class="space-y-3 md:pl-6">
+			<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+				{m.activity_details_stats_month()}
+			</p>
+			<div class="grid grid-cols-3 gap-3">
 				<div>
-					<p class="text-sm text-muted-foreground">{m.activity_details_total()}</p>
-					<p class="font-mono text-lg font-semibold tabular-nums">
+					<p class="text-xs text-muted-foreground">{m.activity_details_total()}</p>
+					<p class="mt-0.5 font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last30Days.totalSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-sm text-muted-foreground">{m.activity_details_session_avg()}</p>
-					<p class="font-mono text-lg font-semibold tabular-nums">
+					<p class="text-xs text-muted-foreground">{m.activity_details_session_avg()}</p>
+					<p class="mt-0.5 font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last30Days.sessionAverageSeconds)}
 					</p>
 				</div>
 				<div>
-					<p class="text-sm text-muted-foreground">{m.activity_details_daily_avg()}</p>
-					<p class="font-mono text-lg font-semibold tabular-nums">
+					<p class="text-xs text-muted-foreground">{m.activity_details_daily_avg()}</p>
+					<p class="mt-0.5 font-mono text-lg font-semibold tabular-nums">
 						{formatDuration(data.activity.stats.last30Days.dailyAverageSeconds)}
 					</p>
 				</div>
-			</Card.Content>
-		</Card.Root>
+			</div>
+		</div>
 	</div>
 
 	<ActivityTodosPanel
@@ -217,21 +205,23 @@
 		todos={data.activity.todos}
 	/>
 
-	<Card.Root>
-		<Card.Header class="pb-2">
-			<Card.Title class="text-sm font-medium">{m.activity_details_trend_title()}</Card.Title>
-		</Card.Header>
-		<Card.Content>
+	<Separator />
+
+	<section class="space-y-3">
+		<h2 class="text-base font-semibold tracking-tight">{m.activity_details_trend_title()}</h2>
+		<div class="rounded-2xl border p-4">
 			<ActivityTrendChart
 				data={data.activity.stats.dailyTrend14Days}
 				categoryColor={data.activity.categoryColor}
 			/>
-		</Card.Content>
-	</Card.Root>
+		</div>
+	</section>
 
-	<Card.Root>
-		<Card.Header class="flex flex-row items-center justify-between gap-2">
-			<Card.Title class="text-base">{m.activity_details_sessions_title()}</Card.Title>
+	<Separator />
+
+	<section class="space-y-3">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h2 class="text-base font-semibold tracking-tight">{m.activity_details_sessions_title()}</h2>
 			<Button
 				size="sm"
 				variant="outline"
@@ -243,9 +233,10 @@
 				<Plus class="size-4" />
 				{m.activity_details_add_session()}
 			</Button>
-		</Card.Header>
-		<Card.Content>
+		</div>
+		<div class="overflow-hidden rounded-2xl border">
 			<SessionHistoryTable
+				activityId={data.activity.id}
 				sessions={data.activity.sessions}
 				{nowMs}
 				onEdit={(s) => {
@@ -254,8 +245,8 @@
 				}}
 				onDelete={(s) => (deletingSession = s)}
 			/>
-		</Card.Content>
-	</Card.Root>
+		</div>
+	</section>
 </div>
 
 <ActivityFormDialog

@@ -5,9 +5,9 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getTimeSlotMeta } from '#lib/utils/focus.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
@@ -27,11 +27,13 @@
 
 	let otherGroups = $derived(deletingGroup ? groups.filter((g) => g.id !== deletingGroup!.id) : []);
 
-	let reassignTargetLabel = $derived(
-		reassignTargetId === '__delete_all__'
-			? 'Delete routines in this group'
-			: (otherGroups.find((g) => g.id === reassignTargetId)?.name ?? 'Move to group')
-	);
+	let reassignOptions = $derived<ComboboxOption[]>([
+		...otherGroups.map((g) => ({
+			value: g.id,
+			label: `Move routines to "${g.name}"`
+		})),
+		{ value: '__delete_all__', label: 'Delete routines in this group' }
+	]);
 
 	function startDelete(group: RoutineGroupView) {
 		deletingGroup = group;
@@ -94,17 +96,13 @@
 				</div>
 
 				{#if deletingGroup.routineCount > 0 && otherGroups.length > 0}
-					<Select.Root type="single" bind:value={reassignTargetId}>
-						<Select.Trigger class="w-full">
-							<span data-slot="select-value">{reassignTargetLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							{#each otherGroups as g (g.id)}
-								<Select.Item value={g.id} label={`Move routines to "${g.name}"`} />
-							{/each}
-							<Select.Item value="__delete_all__" label="Delete routines in this group" />
-						</Select.Content>
-					</Select.Root>
+					<Combobox
+						bind:value={reassignTargetId}
+						options={reassignOptions}
+						placeholder="Choose destination..."
+						searchPlaceholder="Search groups..."
+						class="w-full"
+					/>
 				{/if}
 
 				<div class="flex justify-end gap-2">

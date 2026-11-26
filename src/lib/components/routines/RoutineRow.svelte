@@ -9,11 +9,11 @@
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { toast } from 'svelte-sonner';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
+	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -40,8 +40,16 @@
 			method="POST"
 			action="{actionPrefix}?/complete"
 			use:enhance={() => {
+				const routineId = routine.id;
+				const routineName = routine.name;
 				return async ({ result, update }) => {
-					if (result.type === 'success') toast.success(`Completed: ${routine.name}`);
+					if (result.type === 'success') {
+						toastWithUndo(
+							`Completed "${routineName}"`,
+							() => postJson(`/api/routines/${routineId}/undo`),
+							{ undoSuccessMessage: `Undid "${routineName}"` }
+						);
+					}
 					await update();
 				};
 			}}
@@ -61,7 +69,9 @@
 		<div class="min-w-0 flex-1 space-y-1.5">
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}></span>
-				<span class="text-sm font-medium">{routine.name}</span>
+				<a href="/routines/{routine.id}" class="text-sm font-medium hover:underline">
+					{routine.name}
+				</a>
 
 				{#if routine.isPulledEarly}
 					<Badge variant="secondary">{m.routines_pulled_early()}</Badge>
@@ -135,8 +145,16 @@
 			action="{actionPrefix}?/postpone"
 			class="hidden"
 			use:enhance={() => {
+				const routineId = routine.id;
+				const routineName = routine.name;
 				return async ({ result, update }) => {
-					if (result.type === 'success') toast.success(`Postponed "${routine.name}" to tomorrow`);
+					if (result.type === 'success') {
+						toastWithUndo(
+							`Postponed "${routineName}" to tomorrow`,
+							() => postJson(`/api/routines/${routineId}/clear-schedule`),
+							{ undoSuccessMessage: `Restored "${routineName}" to today` }
+						);
+					}
 					await update();
 				};
 			}}
@@ -150,8 +168,16 @@
 			action="{actionPrefix}?/skip"
 			class="hidden"
 			use:enhance={() => {
+				const routineId = routine.id;
+				const routineName = routine.name;
 				return async ({ result, update }) => {
-					if (result.type === 'success') toast.success(`Skipped occurrence of "${routine.name}"`);
+					if (result.type === 'success') {
+						toastWithUndo(
+							`Skipped occurrence of "${routineName}"`,
+							() => postJson(`/api/routines/${routineId}/clear-schedule`),
+							{ undoSuccessMessage: `Restored "${routineName}"` }
+						);
+					}
 					await update();
 				};
 			}}

@@ -20,8 +20,11 @@
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import ConsistencyHeatmap from '#lib/components/routines/ConsistencyHeatmap.svelte';
 	import RoutineSessionChart from '#lib/components/routines/RoutineSessionChart.svelte';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
+	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -60,6 +63,16 @@
 		editingGroup = found;
 		groupDialogOpen = true;
 	}
+
+	let groupFilterOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All groups' },
+		...data.groups.map((g) => ({
+			value: g.id,
+			label: g.name,
+			dotClass: g.categoryName ? getCategoryColor(g.categoryColor).dotClass : undefined,
+			keywords: g.categoryName ? [g.categoryName] : undefined
+		}))
+	]);
 
 	let dueSessionGroups = $derived.by(() => {
 		return data.sessionSummaries
@@ -118,91 +131,59 @@
 			<Tabs.Trigger value="stats">{m.routines_tab_stats()}</Tabs.Trigger>
 		</Tabs.List>
 
-		<Tabs.Content value="today" class="mt-5 space-y-5">
-			<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-				<Card.Root>
-					<Card.Header class="pb-2">
-						<Card.Title class="text-sm font-medium text-muted-foreground">
-							{m.routines_kpi_due()}
-						</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<p class="font-mono text-2xl font-semibold tabular-nums">
-							{data.stats.dueTodayCount}
+		<Tabs.Content value="today" class="mt-5 space-y-6">
+			<div class="grid grid-cols-2 gap-6 border-y py-4 lg:grid-cols-4">
+				<div>
+					<p class="text-xs font-medium text-muted-foreground">{m.routines_kpi_due()}</p>
+					<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+						{data.stats.dueTodayCount}
+					</p>
+					{#if data.stats.overdueCount > 0}
+						<p class="mt-0.5 text-xs text-amber-600 dark:text-amber-400">
+							{m.dashboard_kpi_routines_overdue({ count: String(data.stats.overdueCount) })}
 						</p>
-						{#if data.stats.overdueCount > 0}
-							<p class="mt-1 text-sm text-amber-600 dark:text-amber-400">
-								{m.dashboard_kpi_routines_overdue({ count: String(data.stats.overdueCount) })}
-							</p>
-						{/if}
-					</Card.Content>
-				</Card.Root>
+					{/if}
+				</div>
 
-				<Card.Root>
-					<Card.Header class="pb-2">
-						<Card.Title class="text-sm font-medium text-muted-foreground">
-							{m.routines_kpi_estimated()}
-						</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<p class="font-mono text-2xl font-semibold tabular-nums">
-							{data.stats.totalEstimatedMinutesDue}m
-						</p>
-					</Card.Content>
-				</Card.Root>
+				<div>
+					<p class="text-xs font-medium text-muted-foreground">{m.routines_kpi_estimated()}</p>
+					<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+						{data.stats.totalEstimatedMinutesDue}m
+					</p>
+				</div>
 
-				<Card.Root>
-					<Card.Header class="pb-2">
-						<Card.Title class="text-sm font-medium text-muted-foreground">
-							{m.routines_kpi_completed_today()}
-						</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<p class="font-mono text-2xl font-semibold tabular-nums">
-							{data.stats.completedTodayCount}
-						</p>
-						<p class="mt-1 text-sm text-muted-foreground">
-							{data.stats.completedThisWeekCount} this week
-						</p>
-					</Card.Content>
-				</Card.Root>
+				<div>
+					<p class="text-xs font-medium text-muted-foreground">
+						{m.routines_kpi_completed_today()}
+					</p>
+					<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
+						{data.stats.completedTodayCount}
+					</p>
+					<p class="mt-0.5 text-xs text-muted-foreground">
+						{data.stats.completedThisWeekCount} this week
+					</p>
+				</div>
 
-				<Card.Root>
-					<Card.Header class="pb-2">
-						<Card.Title class="text-sm font-medium text-muted-foreground">
-							{m.routines_kpi_on_time()}
-						</Card.Title>
-					</Card.Header>
-					<Card.Content>
-						<p
-							class="font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
-						>
-							{data.stats.onTimeRatePercent}%
-						</p>
-					</Card.Content>
-				</Card.Root>
+				<div>
+					<p class="text-xs font-medium text-muted-foreground">{m.routines_kpi_on_time()}</p>
+					<p
+						class="mt-1 font-mono text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+					>
+						{data.stats.onTimeRatePercent}%
+					</p>
+				</div>
 			</div>
 
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				{#if data.groups.length > 1}
-					<div class="flex flex-wrap items-center gap-1.5">
-						<Button
-							size="sm"
-							variant={selectedGroupId === 'all' ? 'default' : 'outline'}
-							onclick={() => (selectedGroupId = 'all')}
-						>
-							{m.common_all()}
-						</Button>
-						{#each data.groups as grp (grp.id)}
-							<Button
-								size="sm"
-								variant={selectedGroupId === grp.id ? 'default' : 'outline'}
-								onclick={() => (selectedGroupId = grp.id)}
-							>
-								{grp.name}
-							</Button>
-						{/each}
-					</div>
+					<Combobox
+						bind:value={selectedGroupId}
+						options={groupFilterOptions}
+						placeholder="All groups"
+						searchPlaceholder="Search groups..."
+						class="min-w-44"
+						ariaLabel="Filter by routine group"
+					/>
 				{/if}
 
 				<div class="flex flex-wrap items-center gap-1.5">
@@ -259,19 +240,17 @@
 			{/if}
 
 			{#if data.postponedRoutines.length > 0}
-				<Card.Root size="sm">
-					<Card.Header class="pb-2">
-						<Card.Title class="text-sm font-medium text-muted-foreground">
-							{m.routines_postponed()} ({data.postponedRoutines.length})
-						</Card.Title>
-					</Card.Header>
-					<Card.Content class="space-y-2">
+				<section class="space-y-3 border-t pt-5">
+					<h3 class="text-sm font-medium text-muted-foreground">
+						{m.routines_postponed()} ({data.postponedRoutines.length})
+					</h3>
+					<div class="divide-y rounded-2xl border px-4">
 						{#each data.postponedRoutines as pr (pr.id)}
-							<div
-								class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3 py-2"
-							>
+							<div class="flex flex-wrap items-center justify-between gap-2 py-2.5">
 								<div class="flex items-center gap-2">
-									<span class="text-sm font-medium">{pr.name}</span>
+									<a href="/routines/{pr.id}" class="text-sm font-medium hover:underline">
+										{pr.name}
+									</a>
 									<Badge variant="outline" class="font-normal text-muted-foreground">
 										{pr.sessionGroup}
 									</Badge>
@@ -283,9 +262,15 @@
 									method="POST"
 									action="?/pullToToday"
 									use:enhance={() => {
+										const prId = pr.id;
+										const prName = pr.name;
 										return async ({ result, update }) => {
 											if (result.type === 'success') {
-												toast.success(`Brought "${pr.name}" back to today`);
+												toastWithUndo(
+													`Brought "${prName}" back to today`,
+													() => postJson(`/api/routines/${prId}/clear-schedule`),
+													{ undoSuccessMessage: `Restored "${prName}" schedule` }
+												);
 											}
 											await update();
 										};
@@ -299,8 +284,8 @@
 								</form>
 							</div>
 						{/each}
-					</Card.Content>
-				</Card.Root>
+					</div>
+				</section>
 			{/if}
 		</Tabs.Content>
 
