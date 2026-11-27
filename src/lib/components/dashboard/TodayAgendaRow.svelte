@@ -103,20 +103,35 @@
 						{#if item.kind === 'ROUTINE'}
 							<Button
 								type="button"
-								variant="outline"
+								variant="default"
 								size="icon-sm"
-								onclick={() => onCompleteItem(item)}
-								class="mt-0.5 size-6 shrink-0 rounded-full border-emerald-500/40 text-emerald-600 hover:bg-emerald-500 hover:text-white dark:text-emerald-400"
-								aria-label={m.routines_quick_complete()}
+								onclick={() => onOpenRoutineTimer(item)}
+								class="mt-0.5 shrink-0"
+								title="Start timer"
+								aria-label="Start timer"
 							>
-								<Check class="size-3.5" />
+								<Play class="size-3.5 fill-current" />
+							</Button>
+						{:else if item.activityId}
+							<Button
+								type="button"
+								variant="default"
+								size="icon-sm"
+								disabled={timerFlow.busy}
+								onclick={startActivityTimer}
+								class="mt-0.5 shrink-0"
+								title="Start timer"
+								aria-label="Start timer"
+							>
+								<Play class="size-3.5 fill-current" />
 							</Button>
 						{:else}
-							<Checkbox
-								checked={item.completed}
-								onCheckedChange={() => onCompleteItem(item)}
-								class="mt-1 shrink-0"
-							/>
+							<span
+								class="mt-0.5 flex size-7 shrink-0 items-center justify-center text-muted-foreground/45"
+								aria-hidden="true"
+							>
+								<Clock class="size-3.5" />
+							</span>
 						{/if}
 
 						<div class="min-w-0 flex-1 space-y-1">
@@ -180,9 +195,8 @@
 								{:else if item.kind === 'TODO'}
 									<a
 										href="/activities/{item.activityId}"
-										class="inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+										class="inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-medium transition-colors hover:opacity-80 {catColor.badgeClass}"
 									>
-										<span class="size-1.5 rounded-full {catColor.dotClass}"></span>
 										{item.activityName}
 									</a>
 								{:else}
@@ -197,10 +211,12 @@
 
 							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
 								{#if item.categoryName}
-									<span class="inline-flex items-center gap-1">
-										<span class="size-1.5 rounded-full {catColor.dotClass}"></span>
+									<Badge
+										variant="outline"
+										class="h-4.5 px-1.5 text-[11px] font-normal {catColor.badgeClass}"
+									>
 										{item.categoryName}
-									</span>
+									</Badge>
 								{/if}
 								{#if item.estimatedMinutes}
 									<span class="font-mono tabular-nums">~{item.estimatedMinutes}m</span>
@@ -233,28 +249,6 @@
 					</div>
 
 					<div class="flex shrink-0 items-center gap-1">
-						{#if item.kind === 'ROUTINE'}
-							<Button
-								variant="outline"
-								size="xs"
-								onclick={() => onOpenRoutineTimer(item)}
-								title={m.routines_timer()}
-							>
-								<Timer class="size-3.5" />
-								Timer
-							</Button>
-						{:else if item.activityId}
-							<Button
-								variant="outline"
-								size="xs"
-								disabled={timerFlow.busy}
-								onclick={startActivityTimer}
-							>
-								<Play class="size-3" />
-								Start
-							</Button>
-						{/if}
-
 						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
 								{#snippet child({ props })}

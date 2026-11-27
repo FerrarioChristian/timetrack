@@ -28,54 +28,57 @@
 </script>
 
 {#if sessions.length > 0}
-	<section class="space-y-3">
-		<div class="flex items-center gap-2">
-			<span class="size-2 animate-pulse rounded-full bg-emerald-500"></span>
-			<h2 class="text-sm font-semibold tracking-tight">{m.dashboard_active_sessions()}</h2>
+	<section class="space-y-1.5">
+		<div class="flex items-center gap-1.5">
+			<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
+			<h2 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+				{m.dashboard_active_sessions()}
+			</h2>
 		</div>
 
-		<div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+		<div class="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
 			{#each sessions as s (s.id)}
 				{@const color = getCategoryColor(s.categoryColor)}
 				{@const focus = getFocusMeta(s.focusLevel)}
 				{@const elapsed = Math.max(0, Math.floor((nowMs - new Date(s.startAt).getTime()) / 1000))}
-				<Card.Root class="bg-emerald-500/5 ring-emerald-500/35">
-					<Card.Content class="flex items-center justify-between gap-3">
-						<div class="min-w-0 flex-1 space-y-1.5">
+				<Card.Root class="gap-0 bg-emerald-500/5 py-0 ring-emerald-500/35">
+					<Card.Content class="flex items-center justify-between gap-2.5 px-3.5 py-2">
+						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-1.5">
-								<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
+								<span class="size-1.5 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
 								></span>
 								<a
 									href="/activities/{s.activityId}"
-									class="block truncate text-sm font-semibold hover:underline"
+									class="truncate text-sm font-medium hover:underline"
 								>
 									{s.activityName}
 								</a>
-							</div>
-							{#if s.todoTitle}
-								<p class="truncate text-xs text-muted-foreground">{s.todoTitle}</p>
-							{/if}
-							<div class="flex flex-wrap items-center gap-2">
 								{#if s.categoryName}
-									<Badge variant="outline" class="font-normal {color.badgeClass}">
+									<Badge
+										variant="outline"
+										class="hidden h-4.5 px-1.5 text-[11px] font-normal sm:inline-flex {color.badgeClass}"
+									>
 										{s.categoryName}
 									</Badge>
 								{/if}
-								<span
-									class="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-300"
-								>
+							</div>
+							<div class="mt-0.5 flex items-center gap-2 text-xs">
+								<span class="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
 									{formatClock(elapsed)}
 								</span>
+								{#if s.todoTitle}
+									<span class="truncate text-muted-foreground">· {s.todoTitle}</span>
+								{/if}
 							</div>
 						</div>
 
 						<Button
 							variant="destructive"
-							size="sm"
+							size="xs"
 							disabled={timerFlow.busy}
 							onclick={() => timerFlow.requestStop(s)}
 						>
-							<Square class="size-3 fill-current" />
+							<Square class="size-2.5 fill-current" />
 							{m.activities_stop()}
 						</Button>
 					</Card.Content>

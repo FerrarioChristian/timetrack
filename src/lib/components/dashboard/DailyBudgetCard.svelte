@@ -5,8 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { formatDuration } from '#lib/utils/duration.js';
-	import { FOCUS_LEVELS, FOCUS_LEVEL_META } from '#lib/utils/focus.js';
-	import type { DailyBudgetResult } from '#lib/server/domain/budget.js';
+	import type { DailyBudgetResult, DayPaceStatus } from '#lib/server/domain/budget.js';
 
 	interface Props {
 		formattedDate: string;
@@ -30,26 +29,66 @@
 		onOpenSleep
 	}: Props = $props();
 
-	let barDenominator = $derived(
-		Math.max(1, budget.wakingBudgetMinutes, budget.plannedTotalMinutes)
+	let totalDayMinutes = $derived(
+		Math.max(1, budget.wakingElapsedMinutes + budget.wakingRemainingMinutes)
 	);
-	let highPct = $derived((budget.plannedByFocus.HIGH / barDenominator) * 100);
-	let medPct = $derived((budget.plannedByFocus.MEDIUM / barDenominator) * 100);
-	let lowPct = $derived((budget.plannedByFocus.LOW / barDenominator) * 100);
+	let elapsedPct = $derived(
+		Math.min(100, Math.max(0, (budget.wakingElapsedMinutes / totalDayMinutes) * 100))
+	);
+	let upcomingCappedMinutes = $derived(
+		Math.min(budget.plannedRemainingMinutes, budget.wakingRemainingMinutes)
+	);
+	let upcomingPct = $derived(
+		Math.min(100 - elapsedPct, Math.max(0, (upcomingCappedMinutes / totalDayMinutes) * 100))
+	);
+	let freePct = $derived(Math.max(0, 100 - elapsedPct - upcomingPct));
+
+	const PACE_META: Record<DayPaceStatus, { label: string; className: string }> = {
+		IDLE: {
+			label: 'Open day',
+			className: 'border-border text-muted-foreground'
+		},
+		ALL_DONE: {
+			label: 'All tasks done',
+			className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+		},
+		AHEAD: {
+			label: 'Ahead of pace',
+			className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+		},
+		ON_TRACK: {
+			label: 'On track',
+			className: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+		},
+		BEHIND: {
+			label: 'Behind pace',
+			className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+		},
+		OVERBOOKED: {
+			label: 'Tight schedule',
+			className: 'border-destructive/40 bg-destructive/10 text-destructive'
+		}
+	};
+
+	let pace = $derived(PACE_META[budget.paceStatus]);
+	let wakeLabel = $derived(budget.effectiveWakeTime || wakeTime);
 </script>
 
 <section class="space-y-3 border-b pb-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+		<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 			<h1 class="text-xl font-semibold tracking-tight">{formattedDate}</h1>
+			<Badge variant="outline" class="h-5 px-2 text-xs font-medium {pace.className}">
+				{pace.label}
+			</Badge>
 			{#if isAfterMidnightNow}
-				<Badge variant="outline" class="gap-1 font-normal text-muted-foreground">
+				<Badge variant="outline" class="h-5 gap-1 px-2 text-xs font-normal text-muted-foreground">
 					<Moon class="size-3 text-indigo-500" />
 					Late night · resets {rolloverHHMM}
 				</Badge>
 			{/if}
-			<span class="font-mono text-xs text-muted-foreground tabular-nums">
-				{wakeTime}–{bedTime} ({formatDuration(budget.wakingBudgetMinutes * 60)})
+			<span class="text-xs text-muted-foreground tabular-nums">
+				{wakeLabel}–{bedTime}
 			</span>
 		</div>
 
@@ -57,7 +96,7 @@
 			{#if budget.isSleepLogged}
 				<Button variant="ghost" size="xs" onclick={onOpenSleep}>
 					<Moon class="size-3.5 text-indigo-500" />
-					{formatDuration(budget.sleepMinutes * 60)} sleep
+					<span class="tabular-nums">{formatDuration(budget.sleepMinutes * 60)} sleep</span>
 				</Button>
 			{/if}
 			<Button variant="ghost" size="xs" onclick={onOpenSchedule}>
@@ -67,83 +106,130 @@
 		</div>
 	</div>
 
-	<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-		<div class="flex items-baseline gap-1.5">
-			<span class="text-muted-foreground">Planned</span>
-			<span class="font-mono text-sm font-semibold tabular-nums">
-				{formatDuration(budget.plannedTotalMinutes * 60)}
-			</span>
-			<span class="text-muted-foreground">
-				({formatDuration(budget.plannedRemainingMinutes * 60)} left)
-			</span>
-		</div>
-
-		<div class="flex items-baseline gap-1.5">
-			<span class="text-muted-foreground">Tracked</span>
-			<span class="font-mono text-sm font-semibold tabular-nums">
-				{formatDuration(budget.trackedWallClockMinutes * 60)}
-			</span>
-			{#if budget.multitaskedBonusMinutes > 0}
-				<span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
-					<Sparkles class="size-3" />+{formatDuration(budget.multitaskedBonusMinutes * 60)}
+	<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-4">
+		<div>
+			<p class="text-xs text-muted-foreground">Day elapsed</p>
+			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+				<span class="text-base font-semibold">
+					{formatDuration(budget.wakingElapsedMinutes * 60)}
 				</span>
-			{/if}
+				<span class="text-xs font-medium text-muted-foreground">
+					{budget.dayElapsedPercent}%
+				</span>
+			</div>
+			<p class="text-xs text-muted-foreground tabular-nums">
+				{formatDuration(budget.wakingRemainingMinutes * 60)} awake left
+			</p>
 		</div>
 
-		<div class="flex items-baseline gap-1.5">
-			<span class="text-muted-foreground">
-				{budget.overbookedMinutes > 0 ? 'Overbooked' : 'Free'}
-			</span>
-			<span
-				class="font-mono text-sm font-semibold tabular-nums {budget.overbookedMinutes > 0
-					? 'text-destructive'
-					: 'text-emerald-600 dark:text-emerald-400'}"
-			>
-				{budget.overbookedMinutes > 0
-					? `-${formatDuration(budget.overbookedMinutes * 60)}`
-					: formatDuration(budget.remainingFreeMinutes * 60)}
-			</span>
-			<span class="text-muted-foreground">({budget.utilizationPercent}%)</span>
-		</div>
-
-		<div class="ml-auto hidden flex-wrap items-center gap-3 sm:flex">
-			{#each FOCUS_LEVELS as lvl (lvl)}
-				{#if budget.plannedByFocus[lvl] > 0}
-					<span class="inline-flex items-center gap-1 text-muted-foreground">
-						<span class="size-1.5 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-						<span class="font-mono font-medium text-foreground tabular-nums">
-							{formatDuration(budget.plannedByFocus[lvl] * 60)}
-						</span>
+		<div>
+			<p class="text-xs text-muted-foreground">Scheduled done</p>
+			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+				<span class="text-base font-semibold">{budget.taskCompletionPercent}%</span>
+				<span class="text-xs text-muted-foreground">
+					{budget.completedItemCount}/{budget.totalItemCount} tasks
+				</span>
+			</div>
+			<p class="text-xs text-muted-foreground tabular-nums">
+				{formatDuration(budget.trackedWallClockMinutes * 60)} tracked
+				{#if budget.multitaskedBonusMinutes > 0}
+					<span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+						· <Sparkles class="size-3" />+{formatDuration(budget.multitaskedBonusMinutes * 60)}
 					</span>
 				{/if}
-			{/each}
-			{#if budget.overbookedMinutes > 0}
-				<Badge variant="destructive" class="h-5 px-1.5 text-[11px]">Overbooked</Badge>
-			{/if}
+			</p>
+		</div>
+
+		<div>
+			<p class="text-xs text-muted-foreground">Upcoming load</p>
+			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+				<span class="text-base font-semibold">
+					{formatDuration(budget.plannedRemainingMinutes * 60)}
+				</span>
+				<span class="text-xs text-muted-foreground">
+					{budget.remainingLoadPercent}% of left
+				</span>
+			</div>
+			<p class="text-xs text-muted-foreground tabular-nums">
+				of {formatDuration(budget.plannedTotalMinutes * 60)} planned today
+			</p>
+		</div>
+
+		<div>
+			<p class="text-xs text-muted-foreground">
+				{budget.remainingOverbookedMinutes > 0 ? 'Over bedtime' : 'Free time left'}
+			</p>
+			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+				<span
+					class="text-base font-semibold {budget.remainingOverbookedMinutes > 0
+						? 'text-destructive'
+						: 'text-emerald-600 dark:text-emerald-400'}"
+				>
+					{budget.remainingOverbookedMinutes > 0
+						? `-${formatDuration(budget.remainingOverbookedMinutes * 60)}`
+						: formatDuration(budget.remainingTrulyFreeMinutes * 60)}
+				</span>
+			</div>
+			<p class="text-xs text-muted-foreground tabular-nums">
+				{budget.remainingOverbookedMinutes > 0
+					? 'Trim or postpone tasks'
+					: `unscheduled until ${bedTime}`}
+			</p>
 		</div>
 	</div>
 
-	<div class="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
-		{#if highPct > 0}
-			<div
-				class="h-full bg-rose-500 transition-all"
-				style="width: {highPct}%"
-				title="Deep Focus: {formatDuration(budget.plannedByFocus.HIGH * 60)}"
-			></div>
-		{/if}
-		{#if medPct > 0}
-			<div
-				class="h-full bg-amber-500 transition-all"
-				style="width: {medPct}%"
-				title="Medium Focus: {formatDuration(budget.plannedByFocus.MEDIUM * 60)}"
-			></div>
-		{/if}
-		{#if lowPct > 0}
-			<div
-				class="h-full bg-emerald-500 transition-all"
-				style="width: {lowPct}%"
-				title="No Brain: {formatDuration(budget.plannedByFocus.LOW * 60)}"
-			></div>
-		{/if}
+	<!-- Visual Waking Day Timeline Bar: Elapsed | Upcoming Tasks | Free Remaining -->
+	<div class="space-y-1.5">
+		<div class="relative flex h-2 w-full overflow-hidden rounded-full bg-muted">
+			{#if elapsedPct > 0}
+				<div
+					class="h-full bg-foreground/25 transition-all"
+					style="width: {elapsedPct}%"
+					title="Elapsed: {formatDuration(
+						budget.wakingElapsedMinutes * 60
+					)} ({budget.dayElapsedPercent}%)"
+				></div>
+			{/if}
+			{#if upcomingPct > 0}
+				<div
+					class="h-full transition-all {budget.remainingOverbookedMinutes > 0
+						? 'bg-destructive/80'
+						: 'bg-blue-500/80'}"
+					style="width: {upcomingPct}%"
+					title="Upcoming tasks: {formatDuration(budget.plannedRemainingMinutes * 60)}"
+				></div>
+			{/if}
+			{#if freePct > 0}
+				<div
+					class="h-full bg-emerald-500/25 transition-all"
+					style="width: {freePct}%"
+					title="Free time left: {formatDuration(budget.remainingTrulyFreeMinutes * 60)}"
+				></div>
+			{/if}
+		</div>
+
+		<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+			<div class="flex flex-wrap items-center gap-3.5 tabular-nums">
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-2 rounded-full bg-foreground/30"></span>
+					Elapsed {budget.dayElapsedPercent}%
+				</span>
+				<span class="inline-flex items-center gap-1.5">
+					<span
+						class="size-2 rounded-full {budget.remainingOverbookedMinutes > 0
+							? 'bg-destructive'
+							: 'bg-blue-500'}"
+					></span>
+					Next tasks {formatDuration(budget.plannedRemainingMinutes * 60)}
+				</span>
+				<span class="inline-flex items-center gap-1.5">
+					<span class="size-2 rounded-full bg-emerald-500/60"></span>
+					Free {formatDuration(budget.remainingTrulyFreeMinutes * 60)}
+				</span>
+			</div>
+			<span class="tabular-nums">
+				{wakeLabel} → {bedTime}
+			</span>
+		</div>
 	</div>
 </section>

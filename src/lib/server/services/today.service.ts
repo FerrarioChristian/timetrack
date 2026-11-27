@@ -341,9 +341,24 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		}
 	}
 
+	const loggedRolloverMinutes =
+		sleep.todayLog?.wakeTimeLabel && sleep.todayLog?.bedTimeLabel
+			? computeDayRolloverMinutes(sleep.todayLog.wakeTimeLabel, sleep.todayLog.bedTimeLabel)
+			: 0;
+	const timelineRolloverMinutes =
+		dayCycle.rolloverMinutes > 0 ? dayCycle.rolloverMinutes : loggedRolloverMinutes;
+	const timelineRolloverHHMM = formatMinutesToHHMM(timelineRolloverMinutes);
+	const currentDayOffsetMinutes = getDayCycleOffsetMinutes(
+		currentTimeHHMM,
+		timelineRolloverMinutes
+	);
+
 	const budget = computeDailyBudget({
 		wakeTime: user.wakeTime,
 		bedTime: user.bedTime,
+		effectiveWakeTime: sleep.todayLog?.wakeTimeLabel ?? user.wakeTime,
+		currentTimeHHMM,
+		rolloverMinutes: timelineRolloverMinutes,
 		sleepTargetMinutes: user.sleepTargetMinutes,
 		loggedSleepMinutes: sleep.todayLog?.durationMinutes ?? null,
 		trackedWallClockSeconds,
@@ -363,18 +378,6 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	for (const [aid, list] of actTagsMap.entries()) {
 		activityTagsById[aid] = list;
 	}
-
-	const loggedRolloverMinutes =
-		sleep.todayLog?.wakeTimeLabel && sleep.todayLog?.bedTimeLabel
-			? computeDayRolloverMinutes(sleep.todayLog.wakeTimeLabel, sleep.todayLog.bedTimeLabel)
-			: 0;
-	const timelineRolloverMinutes =
-		dayCycle.rolloverMinutes > 0 ? dayCycle.rolloverMinutes : loggedRolloverMinutes;
-	const timelineRolloverHHMM = formatMinutesToHHMM(timelineRolloverMinutes);
-	const currentDayOffsetMinutes = getDayCycleOffsetMinutes(
-		currentTimeHHMM,
-		timelineRolloverMinutes
-	);
 
 	// Build unified, deduplicated Today Agenda (every open item appears ONCE, either Scheduled or Flexible)
 	const agendaScheduled: TodayAgendaItem[] = [];

@@ -855,10 +855,12 @@
 													class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
 												>
 													{#if act.categoryName}
-														<span class="inline-flex items-center gap-1">
-															<span class="size-1.5 rounded-full {color.dotClass}"></span>
+														<Badge
+															variant="outline"
+															class="h-4.5 px-1.5 text-[11px] font-normal {color.badgeClass}"
+														>
 															{act.categoryName}
-														</span>
+														</Badge>
 													{/if}
 													{#each act.tags as tag (tag.id)}
 														<span class="inline-flex items-center gap-0.5">
@@ -1012,8 +1014,15 @@
 										title="Click to filter agenda by this group"
 									>
 										<div class="flex flex-wrap items-center gap-1.5">
-											<span class="size-2 shrink-0 rounded-full {color.dotClass}"></span>
 											<span class="truncate text-sm font-medium">{grp.sessionGroup}</span>
+											{#if grp.categoryName}
+												<Badge
+													variant="outline"
+													class="h-4.5 px-1.5 text-[11px] font-normal {color.badgeClass}"
+												>
+													{grp.categoryName}
+												</Badge>
+											{/if}
 											{#if grp.preferredTime}
 												<Badge
 													variant="outline"

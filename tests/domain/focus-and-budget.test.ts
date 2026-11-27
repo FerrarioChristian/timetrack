@@ -116,4 +116,33 @@ describe('Daily waking & sleep budget engine', () => {
 		expect(res.remainingFreeMinutes).toBe(990 - 210);
 		expect(res.overbookedMinutes).toBe(0);
 	});
+
+	test('computes real-time day pacing, remaining awake time and free space across overnight schedules', () => {
+		// Overnight schedule: wake 13:00 -> bed 04:00 (15h = 900m awake), rollover 06:00 (360m)
+		// Current time: 01:00 (12h elapsed = 720m, 3h = 180m awake remaining -> 80% elapsed)
+		const res = computeDailyBudget({
+			wakeTime: '13:00',
+			bedTime: '04:00',
+			currentTimeHHMM: '01:00',
+			rolloverMinutes: 360,
+			sleepTargetMinutes: 540,
+			loggedSleepMinutes: null,
+			trackedWallClockSeconds: 3600,
+			trackedRawSeconds: 3600,
+			committedItems: [
+				{ minutes: 60, focusLevel: 'HIGH', completed: true },
+				{ minutes: 60, focusLevel: 'LOW', completed: false }
+			]
+		});
+
+		expect(res.wakingElapsedMinutes).toBe(720);
+		expect(res.wakingRemainingMinutes).toBe(180);
+		expect(res.dayElapsedPercent).toBe(80);
+		expect(res.completedItemCount).toBe(1);
+		expect(res.totalItemCount).toBe(2);
+		expect(res.taskCompletionPercent).toBe(50);
+		expect(res.remainingTrulyFreeMinutes).toBe(120);
+		expect(res.remainingOverbookedMinutes).toBe(0);
+		expect(res.paceStatus).toBe('BEHIND');
+	});
 });
