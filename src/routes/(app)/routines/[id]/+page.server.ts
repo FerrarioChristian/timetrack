@@ -4,6 +4,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { activities } from '#lib/server/db/schema.js';
 import { routineSchema } from '#lib/schemas/routine.js';
+import { listCategoriesWithCounts } from '#lib/server/services/category.service.js';
 import { listRoutineGroups } from '#lib/server/services/routine-group.service.js';
 import {
 	completeRoutine,
@@ -30,14 +31,15 @@ function parseJsonArray<T>(raw: FormDataEntryValue | null, fallback: T[]): T[] {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = locals.user!;
-	const [detail, groups, userActivities] = await Promise.all([
+	const [detail, groups, userActivities, userCategories] = await Promise.all([
 		getRoutineDetails(user.id, params.id, user.timezone),
 		listRoutineGroups(user.id),
 		db
 			.select({ id: activities.id, name: activities.name })
 			.from(activities)
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
-			.orderBy(asc(activities.name))
+			.orderBy(asc(activities.name)),
+		listCategoriesWithCounts(user.id)
 	]);
 
 	if (!detail) {
@@ -47,7 +49,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	return {
 		detail,
 		groups,
-		activities: userActivities
+		activities: userActivities,
+		categories: userCategories
 	};
 };
 
@@ -106,8 +109,9 @@ export const actions: Actions = {
 		const parsed = routineSchema.safeParse({
 			name: fd.get('name'),
 			description: fd.get('description') || null,
-			groupId: fd.get('groupId') || null,
+			groupIds: parseJsonArray<string>(fd.get('groupIds'), []),
 			newGroupName: fd.get('newGroupName') || null,
+			categoryId: fd.get('categoryId') || null,
 			focusLevel: fd.get('focusLevel') || 'LOW',
 			timeSlot: fd.get('timeSlot') || 'FLEXIBLE',
 			preferredTime: fd.get('preferredTime') || null,

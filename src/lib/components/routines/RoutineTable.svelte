@@ -45,6 +45,7 @@
 
 	let groupOptions = $derived<ComboboxOption[]>([
 		{ value: 'all', label: 'All groups' },
+		{ value: '__standalone__', label: 'Standalone (no group)' },
 		...groups.map((g) => ({
 			value: g.id,
 			label: g.name,
@@ -60,7 +61,11 @@
 	let filtered = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		return routines.filter((r) => {
-			if (selectedGroupId !== 'all' && r.groupId !== selectedGroupId) return false;
+			if (selectedGroupId === '__standalone__') {
+				if (r.groupIds.length > 0) return false;
+			} else if (selectedGroupId !== 'all') {
+				if (!r.groupIds.includes(selectedGroupId)) return false;
+			}
 			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
 			if (q) {
 				const haystack =
@@ -202,7 +207,15 @@
 								</div>
 							</Table.Cell>
 							<Table.Cell class="hidden text-muted-foreground lg:table-cell">
-								{r.sessionGroup}
+								{#if r.groups.length > 0}
+									<div class="flex flex-wrap gap-1">
+										{#each r.groups as g (g.id)}
+											<Badge variant="secondary" class="font-normal">{g.name}</Badge>
+										{/each}
+									</div>
+								{:else}
+									<span class="text-xs text-muted-foreground">Standalone</span>
+								{/if}
 							</Table.Cell>
 							<Table.Cell class="hidden text-muted-foreground md:table-cell">
 								<span>{r.recurrenceLabel}</span>

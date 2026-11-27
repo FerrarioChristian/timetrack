@@ -71,7 +71,13 @@
 		<div class="space-y-2">
 			<div class="flex flex-wrap items-center gap-2">
 				<h1 class="text-2xl font-semibold tracking-tight">{routine.name}</h1>
-				<Badge variant="secondary">{routine.sessionGroup}</Badge>
+				{#if routine.groups.length > 0}
+					{#each routine.groups as grp (grp.id)}
+						<Badge variant="secondary">{grp.name}</Badge>
+					{/each}
+				{:else}
+					<Badge variant="outline" class="font-normal text-muted-foreground">Standalone</Badge>
+				{/if}
 				{#if routine.categoryName}
 					<Badge variant="outline" class="gap-1.5 font-normal {color.badgeClass}">
 						<span class="size-1.5 rounded-full {color.dotClass}"></span>
@@ -424,6 +430,7 @@
 <RoutineFormDialog
 	bind:open={editOpen}
 	groups={data.groups}
+	categories={data.categories}
 	activities={data.activities}
 	editing={routine}
 	onClose={() => (editOpen = false)}

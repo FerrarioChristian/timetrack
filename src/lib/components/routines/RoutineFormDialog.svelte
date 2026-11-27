@@ -4,10 +4,12 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import X from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
@@ -28,6 +30,7 @@
 	interface Props {
 		open: boolean;
 		groups: RoutineGroupView[];
+		categories: Array<{ id: string; name: string; color: string }>;
 		activities: Array<{ id: string; name: string }>;
 		editing?: RoutineView | null;
 		onClose: () => void;
@@ -43,12 +46,22 @@
 		{ id: 7, label: 'Sun' }
 	];
 
-	let { open = $bindable(), groups, activities, editing = null, onClose }: Props = $props();
+	let {
+		open = $bindable(),
+		groups,
+		categories,
+		activities,
+		editing = null,
+		onClose
+	}: Props = $props();
 
 	let name = $state('');
 	let description = $state('');
-	let groupId = $state('__new__');
+	let selectedGroupIds = $state<string[]>([]);
+	let groupPickerValue = $state('');
+	let showNewGroupInput = $state(false);
 	let newGroupName = $state('');
+	let categoryId = $state('__auto__');
 	let focusLevel = $state<FocusLevel>('LOW');
 	let timeSlot = $state<TimeSlot>('FLEXIBLE');
 	let preferredTime = $state('');
@@ -61,13 +74,38 @@
 	let newStepText = $state('');
 	let submitting = $state(false);
 
-	let groupOptions = $derived<ComboboxOption[]>([
-		...groups.map((grp) => ({
-			value: grp.id,
-			label: grp.name,
-			dotClass: grp.categoryName ? getCategoryColor(grp.categoryColor).dotClass : undefined,
-			keywords: grp.categoryName ? [grp.categoryName] : undefined
-		})),
+	let selectedGroups = $derived(groups.filter((g) => selectedGroupIds.includes(g.id)));
+
+	let inheritedGroupCategory = $derived(
+		selectedGroups.find((g) => g.categoryName !== null) ?? null
+	);
+
+	let categoryOptions = $derived<ComboboxOption[]>([
+		{
+			value: '__auto__',
+			label: inheritedGroupCategory?.categoryName
+				? `Auto (from group: ${inheritedGroupCategory.categoryName})`
+				: m.common_uncategorized(),
+			dotClass: inheritedGroupCategory?.categoryName
+				? getCategoryColor(inheritedGroupCategory.categoryColor).dotClass
+				: undefined
+		},
+		...categories.map((cat) => ({
+			value: cat.id,
+			label: cat.name,
+			dotClass: getCategoryColor(cat.color).dotClass
+		}))
+	]);
+
+	let addGroupOptions = $derived<ComboboxOption[]>([
+		...groups
+			.filter((grp) => !selectedGroupIds.includes(grp.id))
+			.map((grp) => ({
+				value: grp.id,
+				label: grp.name,
+				dotClass: grp.categoryName ? getCategoryColor(grp.categoryColor).dotClass : undefined,
+				keywords: grp.categoryName ? [grp.categoryName] : undefined
+			})),
 		{ value: '__new__', label: `+ ${m.routines_group_new()}` }
 	]);
 
@@ -84,8 +122,11 @@
 			if (editing) {
 				name = editing.name;
 				description = editing.description ?? '';
-				groupId = editing.groupId;
+				selectedGroupIds = [...editing.groupIds];
+				groupPickerValue = '';
+				showNewGroupInput = false;
 				newGroupName = '';
+				categoryId = editing.explicitCategoryId || '__auto__';
 				focusLevel = editing.focusLevel;
 				timeSlot = editing.timeSlot;
 				preferredTime = editing.preferredTime ?? '';
@@ -98,8 +139,11 @@
 			} else {
 				name = '';
 				description = '';
-				groupId = groups[0]?.id ?? '__new__';
+				selectedGroupIds = [];
+				groupPickerValue = '';
+				showNewGroupInput = false;
 				newGroupName = '';
+				categoryId = '__auto__';
 				focusLevel = 'LOW';
 				timeSlot = 'FLEXIBLE';
 				preferredTime = '';
@@ -113,6 +157,19 @@
 			newStepText = '';
 		}
 	});
+
+	function handlePickGroup(val: string) {
+		if (val === '__new__') {
+			showNewGroupInput = true;
+		} else if (val && !selectedGroupIds.includes(val)) {
+			selectedGroupIds = [...selectedGroupIds, val];
+		}
+		groupPickerValue = '';
+	}
+
+	function removeGroup(id: string) {
+		selectedGroupIds = selectedGroupIds.filter((gid) => gid !== id);
+	}
 
 	function toggleWeekday(day: number) {
 		if (selectedWeekdays.includes(day)) {
@@ -158,7 +215,7 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing ? 'Routine updated' : 'Routine created');
+						toast(editing ? 'Routine updated' : 'Routine created');
 						onClose();
 					} else if (result.type === 'failure') {
 						toast.error(String(result.data?.error ?? 'Could not save routine'));
@@ -171,7 +228,8 @@
 			{#if editing}
 				<input type="hidden" name="id" value={editing.id} />
 			{/if}
-			<input type="hidden" name="groupId" value={groupId === '__new__' ? '' : groupId} />
+			<input type="hidden" name="groupIds" value={JSON.stringify(selectedGroupIds)} />
+			<input type="hidden" name="categoryId" value={categoryId === '__auto__' ? '' : categoryId} />
 			<input type="hidden" name="focusLevel" value={focusLevel} />
 			<input type="hidden" name="timeSlot" value={timeSlot} />
 			<input type="hidden" name="recurrenceType" value={recurrenceType} />
@@ -192,13 +250,13 @@
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="rt-group">{m.routines_session_group()}</Label>
+					<Label for="rt-cat">{m.activities_category()}</Label>
 					<Combobox
-						id="rt-group"
-						bind:value={groupId}
-						options={groupOptions}
-						placeholder={m.routines_session_group()}
-						searchPlaceholder="Search groups..."
+						id="rt-cat"
+						bind:value={categoryId}
+						options={categoryOptions}
+						placeholder={m.common_uncategorized()}
+						searchPlaceholder="Search categories..."
 						class="w-full"
 					/>
 				</div>
@@ -217,19 +275,74 @@
 				</div>
 			</div>
 
-			{#if groupId === '__new__'}
-				<div class="space-y-1.5">
-					<Label for="rt-new-group">New group name</Label>
-					<Input
-						id="rt-new-group"
-						name="newGroupName"
-						required
-						maxlength={80}
-						bind:value={newGroupName}
-						placeholder="e.g. House — Bathroom"
-					/>
+			<div class="space-y-2">
+				<div class="flex items-center justify-between gap-2">
+					<Label for="rt-group">
+						{m.routines_session_group()} ({m.common_optional()})
+					</Label>
+					<span class="text-xs text-muted-foreground">0, 1 or multiple</span>
 				</div>
-			{/if}
+
+				{#if selectedGroups.length > 0}
+					<div class="flex flex-wrap gap-1.5">
+						{#each selectedGroups as grp (grp.id)}
+							<Badge variant="secondary" class="gap-1 pr-1.5 font-normal">
+								{#if grp.categoryName}
+									<span class="size-1.5 rounded-full {getCategoryColor(grp.categoryColor).dotClass}"
+									></span>
+								{/if}
+								<span>{grp.name}</span>
+								<button
+									type="button"
+									onclick={() => removeGroup(grp.id)}
+									class="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+									aria-label={`Remove from ${grp.name}`}
+								>
+									<X class="size-3" />
+								</button>
+							</Badge>
+						{/each}
+					</div>
+				{:else}
+					<p class="text-xs text-muted-foreground">
+						Standalone routine — appears on its own without a session group.
+					</p>
+				{/if}
+
+				<Combobox
+					id="rt-group"
+					bind:value={groupPickerValue}
+					options={addGroupOptions}
+					placeholder={selectedGroups.length > 0 ? 'Add another group...' : 'Add to a group...'}
+					searchPlaceholder="Search groups..."
+					class="w-full"
+					onValueChange={handlePickGroup}
+				/>
+
+				{#if showNewGroupInput}
+					<div class="flex items-center gap-2 pt-1">
+						<Input
+							id="rt-new-group"
+							name="newGroupName"
+							maxlength={80}
+							bind:value={newGroupName}
+							placeholder="New group name (e.g. House — Bathroom)"
+						/>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							onclick={() => {
+								showNewGroupInput = false;
+								newGroupName = '';
+							}}
+							aria-label="Cancel new group"
+						>
+							<X class="size-4" />
+						</Button>
+					</div>
+				{/if}
+			</div>
 
 			<div class="grid grid-cols-3 gap-3">
 				<div class="space-y-1.5">
@@ -420,6 +533,10 @@
 					searchPlaceholder="Search activities..."
 					class="w-full"
 				/>
+				<p class="text-xs text-muted-foreground">
+					Routines count in Statistics and Goals automatically; link an activity only if you also
+					want timed runs listed inside that project.
+				</p>
 			</div>
 
 			<Dialog.Footer class="pt-2">

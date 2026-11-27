@@ -12,6 +12,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import RoutineSessionGroup from '#lib/components/routines/RoutineSessionGroup.svelte';
+	import RoutineRow from '#lib/components/routines/RoutineRow.svelte';
 	import RoutineTable from '#lib/components/routines/RoutineTable.svelte';
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
 	import RoutineGroupDialog from '#lib/components/routines/RoutineGroupDialog.svelte';
@@ -66,6 +67,7 @@
 
 	let groupFilterOptions = $derived<ComboboxOption[]>([
 		{ value: 'all', label: 'All groups' },
+		{ value: '__standalone__', label: 'Standalone (no group)' },
 		...data.groups.map((g) => ({
 			value: g.id,
 			label: g.name,
@@ -75,6 +77,7 @@
 	]);
 
 	let dueSessionGroups = $derived.by(() => {
+		if (selectedGroupId === '__standalone__') return [];
 		return data.sessionSummaries
 			.filter((s) => selectedGroupId === 'all' || s.groupId === selectedGroupId)
 			.map((s) => {
@@ -92,6 +95,20 @@
 				};
 			})
 			.filter((s) => s.dueTasks > 0);
+	});
+
+	let filteredStandaloneDue = $derived.by(() => {
+		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
+		return selectedFocus === 'all'
+			? data.standaloneDueRoutines
+			: data.standaloneDueRoutines.filter((r) => r.focusLevel === selectedFocus);
+	});
+
+	let filteredStandaloneUpcoming = $derived.by(() => {
+		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
+		return selectedFocus === 'all'
+			? data.standaloneUpcomingSoonRoutines
+			: data.standaloneUpcomingSoonRoutines.filter((r) => r.focusLevel === selectedFocus);
 	});
 </script>
 
@@ -175,7 +192,7 @@
 			</div>
 
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				{#if data.groups.length > 1}
+				{#if data.groups.length > 0}
 					<Combobox
 						bind:value={selectedGroupId}
 						options={groupFilterOptions}
@@ -208,15 +225,15 @@
 				</div>
 			</div>
 
-			{#if dueSessionGroups.length === 0}
-				<Card.Root class="border-dashed">
-					<Card.Content class="flex flex-col items-center justify-center gap-2 py-14 text-center">
-						<CheckCircle2 class="size-8 text-emerald-500" />
-						<p class="text-sm font-medium">{m.routines_empty_today()}</p>
-					</Card.Content>
-				</Card.Root>
+			{#if dueSessionGroups.length === 0 && filteredStandaloneDue.length === 0}
+				<div
+					class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-14 text-center"
+				>
+					<CheckCircle2 class="size-8 text-emerald-500" />
+					<p class="text-sm font-medium">{m.routines_empty_today()}</p>
+				</div>
 			{:else}
-				<div class="space-y-4">
+				<div class="space-y-6">
 					{#each dueSessionGroups as summary (summary.groupId)}
 						<RoutineSessionGroup
 							{summary}
@@ -236,7 +253,91 @@
 							onEditGroup={openEditGroupById}
 						/>
 					{/each}
+
+					{#if filteredStandaloneDue.length > 0}
+						<section class="space-y-3">
+							<div class="flex items-center gap-2">
+								<h3 class="text-sm font-semibold tracking-tight">Standalone Routines</h3>
+								<Badge variant="secondary" class="font-mono tabular-nums">
+									{filteredStandaloneDue.length} due
+								</Badge>
+							</div>
+							<div class="divide-y border-t">
+								{#each filteredStandaloneDue as routine (routine.id)}
+									<RoutineRow
+										{routine}
+										showCategoryBadge={true}
+										onOpenTimer={(r) => {
+											timerRoutine = r;
+											timerOpen = true;
+										}}
+										onEdit={(r) => {
+											editingRoutine = r;
+											formOpen = true;
+										}}
+										onDelete={(r) => (deletingRoutine = r)}
+									/>
+								{/each}
+							</div>
+						</section>
+					{/if}
 				</div>
+			{/if}
+
+			{#if filteredStandaloneUpcoming.length > 0}
+				<section class="space-y-2.5 border-t pt-5">
+					<h3 class="text-xs font-medium text-muted-foreground">
+						Standalone — {m.routines_upcoming_soon()} ({filteredStandaloneUpcoming.length})
+					</h3>
+					<div class="space-y-2">
+						{#each filteredStandaloneUpcoming as up (up.id)}
+							<div
+								class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3 py-2"
+							>
+								<div class="flex min-w-0 items-center gap-2">
+									<span
+										class="size-2 shrink-0 rounded-full {FOCUS_LEVEL_META[up.focusLevel].dotClass}"
+									></span>
+									<a href="/routines/{up.id}" class="truncate text-sm font-medium hover:underline">
+										{up.name}
+									</a>
+									<Badge variant="outline" class="font-normal text-muted-foreground">
+										{up.daysUntilDue === 1
+											? 'Tomorrow'
+											: m.routines_status_upcoming({ days: String(up.daysUntilDue) })}
+									</Badge>
+									<span class="font-mono text-xs text-muted-foreground tabular-nums">
+										~{up.estimatedMinutes}m
+									</span>
+								</div>
+								<form
+									method="POST"
+									action="?/pullToToday"
+									use:enhance={() => {
+										const upId = up.id;
+										const upName = up.name;
+										return async ({ result, update }) => {
+											if (result.type === 'success') {
+												toastWithUndo(
+													`Pulled "${upName}" to today`,
+													() => postJson(`/api/routines/${upId}/clear-schedule`),
+													{ undoSuccessMessage: `Restored "${upName}" schedule` }
+												);
+											}
+											await update();
+										};
+									}}
+								>
+									<input type="hidden" name="id" value={up.id} />
+									<Button type="submit" variant="outline" size="xs">
+										<CalendarPlus class="size-3.5" />
+										{m.routines_pull_today()}
+									</Button>
+								</form>
+							</div>
+						{/each}
+					</div>
+				</section>
 			{/if}
 
 			{#if data.postponedRoutines.length > 0}
@@ -391,6 +492,7 @@
 <RoutineFormDialog
 	bind:open={formOpen}
 	groups={data.groups}
+	categories={data.categories}
 	activities={data.activities}
 	editing={editingRoutine}
 	onClose={() => {

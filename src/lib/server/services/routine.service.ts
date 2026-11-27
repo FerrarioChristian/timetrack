@@ -6,6 +6,7 @@ import {
 	categories,
 	routineChecklistItems,
 	routineCompletions,
+	routineGroupMemberships,
 	routineGroups,
 	routines,
 	type FocusLevel,
@@ -23,7 +24,7 @@ import {
 	buildConsistencyHeatmap,
 	type HeatmapCompletionInput,
 	type HeatmapResult
-} from '#lib/server/domain/heatmap.js';
+} from '#lib/domain/heatmap.js';
 import {
 	addDays,
 	diffDays,
@@ -38,12 +39,21 @@ import {
 	type RoutineGroupView
 } from './routine-group.service.js';
 
+export interface RoutineGroupRef {
+	id: string;
+	name: string;
+	categoryId: string | null;
+	defaultTimeSlot: TimeSlot;
+}
+
 export interface RoutineView {
 	id: string;
 	name: string;
 	description: string | null;
-	groupId: string;
+	groups: RoutineGroupRef[];
+	groupIds: string[];
 	sessionGroup: string;
+	explicitCategoryId: string | null;
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
@@ -102,6 +112,8 @@ export interface RoutineStatsView {
 export interface RoutinesPageData {
 	routines: RoutineView[];
 	dueRoutines: RoutineView[];
+	standaloneDueRoutines: RoutineView[];
+	standaloneUpcomingSoonRoutines: RoutineView[];
 	postponedRoutines: RoutineView[];
 	groups: RoutineGroupView[];
 	sessionSummaries: RoutineSessionSummary[];
@@ -110,6 +122,17 @@ export interface RoutinesPageData {
 	heatmapRawCompletions: HeatmapCompletionInput[];
 	initialHeatmap: HeatmapResult;
 	todayStr: string;
+}
+
+export function resolveRoutineCategoryId(params: {
+	routineCategoryId: string | null;
+	groups: Array<{ categoryId: string | null }>;
+	activityCategoryId: string | null;
+}): string | null {
+	if (params.routineCategoryId) return params.routineCategoryId;
+	const groupCat = params.groups.find((g) => g.categoryId !== null)?.categoryId;
+	if (groupCat) return groupCat;
+	return params.activityCategoryId ?? null;
 }
 
 export async function getRoutinesPageData(
@@ -130,10 +153,6 @@ export async function getRoutinesPageData(
 				id: routines.id,
 				name: routines.name,
 				description: routines.description,
-				groupId: routines.groupId,
-				groupName: routineGroups.name,
-				groupCategoryId: routineGroups.categoryId,
-				groupDefaultTimeSlot: routineGroups.defaultTimeSlot,
 				routineCategoryId: routines.categoryId,
 				focusLevel: routines.focusLevel,
 				timeSlot: routines.timeSlot,
@@ -144,6 +163,7 @@ export async function getRoutinesPageData(
 				targetDaysOfWeek: routines.targetDaysOfWeek,
 				activityId: routines.activityId,
 				activityName: activities.name,
+				activityCategoryId: activities.categoryId,
 				lastCompletedAt: routines.lastCompletedAt,
 				lastCompletedDate: routines.lastCompletedDate,
 				postponedUntil: routines.postponedUntil,
@@ -151,10 +171,9 @@ export async function getRoutinesPageData(
 				pulledToDate: routines.pulledToDate
 			})
 			.from(routines)
-			.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
 			.leftJoin(activities, eq(routines.activityId, activities.id))
 			.where(and(eq(routines.userId, userId), isNull(routines.archivedAt)))
-			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name), asc(routines.name)),
+			.orderBy(asc(routines.name)),
 		db
 			.select({
 				routineId: routineCompletions.routineId,
@@ -171,16 +190,29 @@ export async function getRoutinesPageData(
 	]);
 
 	const categoryMap = new Map(categoryRows.map((c) => [c.id, c]));
+	const groupById = new Map(groups.map((g) => [g.id, g]));
+	const groupOrderIndex = new Map(groups.map((g, idx) => [g.id, idx]));
 
 	const routineIds = routineRows.map((r) => r.id);
-	const checklistRows =
+	const [checklistRows, membershipRows] =
 		routineIds.length > 0
-			? await db
-					.select()
-					.from(routineChecklistItems)
-					.where(inArray(routineChecklistItems.routineId, routineIds))
-					.orderBy(asc(routineChecklistItems.sortOrder))
-			: [];
+			? await Promise.all([
+					db
+						.select()
+						.from(routineChecklistItems)
+						.where(inArray(routineChecklistItems.routineId, routineIds))
+						.orderBy(asc(routineChecklistItems.sortOrder)),
+					db
+						.select({
+							routineId: routineGroupMemberships.routineId,
+							groupId: routineGroupMemberships.groupId,
+							sortOrder: routineGroupMemberships.sortOrder
+						})
+						.from(routineGroupMemberships)
+						.where(inArray(routineGroupMemberships.routineId, routineIds))
+						.orderBy(asc(routineGroupMemberships.sortOrder))
+				])
+			: [[], []];
 
 	const checklistByRoutine = new Map<
 		string,
@@ -192,20 +224,49 @@ export async function getRoutinesPageData(
 		checklistByRoutine.set(item.routineId, list);
 	}
 
-	const routineGroupNameById = new Map<string, string>();
+	const groupsByRoutine = new Map<string, RoutineGroupRef[]>();
+	for (const mem of membershipRows) {
+		const g = groupById.get(mem.groupId);
+		if (!g) continue;
+		const list = groupsByRoutine.get(mem.routineId) ?? [];
+		list.push({
+			id: g.id,
+			name: g.name,
+			categoryId: g.categoryId,
+			defaultTimeSlot: g.defaultTimeSlot
+		});
+		groupsByRoutine.set(mem.routineId, list);
+	}
+	for (const list of groupsByRoutine.values()) {
+		list.sort((a, b) => (groupOrderIndex.get(a.id) ?? 999) - (groupOrderIndex.get(b.id) ?? 999));
+	}
+
+	const routineGroupNamesById = new Map<string, string[]>();
 	const views: RoutineView[] = routineRows.map((r) => {
-		routineGroupNameById.set(r.id, r.groupName);
+		const rGroups = groupsByRoutine.get(r.id) ?? [];
+		routineGroupNamesById.set(
+			r.id,
+			rGroups.length > 0 ? rGroups.map((g) => g.name) : ['Standalone']
+		);
 		const ev = evaluateRoutine(r, todayStr);
-		const resolvedCategoryId = r.routineCategoryId ?? r.groupCategoryId ?? null;
+		const resolvedCategoryId = resolveRoutineCategoryId({
+			routineCategoryId: r.routineCategoryId,
+			groups: rGroups,
+			activityCategoryId: r.activityCategoryId
+		});
 		const cat = resolvedCategoryId ? categoryMap.get(resolvedCategoryId) : null;
-		const effectiveTimeSlot = r.timeSlot !== 'FLEXIBLE' ? r.timeSlot : r.groupDefaultTimeSlot;
+		const inheritedSlot =
+			rGroups.find((g) => g.defaultTimeSlot !== 'FLEXIBLE')?.defaultTimeSlot ?? 'FLEXIBLE';
+		const effectiveTimeSlot = r.timeSlot !== 'FLEXIBLE' ? r.timeSlot : inheritedSlot;
 
 		return {
 			id: r.id,
 			name: r.name,
 			description: r.description,
-			groupId: r.groupId,
-			sessionGroup: r.groupName,
+			groups: rGroups,
+			groupIds: rGroups.map((g) => g.id),
+			sessionGroup: rGroups.length > 0 ? rGroups.map((g) => g.name).join(', ') : 'Standalone',
+			explicitCategoryId: r.routineCategoryId,
 			categoryId: resolvedCategoryId,
 			categoryName: cat?.name ?? null,
 			categoryColor: cat?.color ?? 'slate',
@@ -237,12 +298,27 @@ export async function getRoutinesPageData(
 	const dueRoutines = views.filter((r) => r.isDueOrOverdue);
 	const postponedRoutines = views.filter((r) => r.status === 'POSTPONED');
 
-	// Group views by real groupId preserving group sortOrder
+	// Standalone (0 groups) routines
+	const standaloneViews = views.filter((r) => r.groups.length === 0);
+	const standaloneDueRoutines = standaloneViews.filter((r) => r.isDueOrOverdue);
+	const standaloneUpcomingSoonRoutines = standaloneViews
+		.filter(
+			(r) =>
+				!r.isDueOrOverdue &&
+				r.status !== 'COMPLETED_TODAY' &&
+				r.daysUntilDue >= 1 &&
+				r.daysUntilDue <= 3
+		)
+		.sort((a, b) => a.daysUntilDue - b.daysUntilDue || a.name.localeCompare(b.name));
+
+	// Group views by each membership groupId (a routine can appear in multiple session groups!)
 	const routinesByGroupId = new Map<string, RoutineView[]>();
 	for (const r of views) {
-		const list = routinesByGroupId.get(r.groupId) ?? [];
-		list.push(r);
-		routinesByGroupId.set(r.groupId, list);
+		for (const gid of r.groupIds) {
+			const list = routinesByGroupId.get(gid) ?? [];
+			list.push(r);
+			routinesByGroupId.set(gid, list);
+		}
 	}
 
 	const sessionSummaries: RoutineSessionSummary[] = groups.map((g) => {
@@ -273,7 +349,7 @@ export async function getRoutinesPageData(
 		};
 	});
 
-	// Stats
+	// Stats (counted per unique routine so multi-group routines are never double-counted)
 	let dueTodayCount = 0;
 	let overdueCount = 0;
 	let completedTodayCount = 0;
@@ -288,6 +364,7 @@ export async function getRoutinesPageData(
 		}
 	}
 
+	const routineEstMap = new Map(views.map((v) => [v.id, v.estimatedMinutes]));
 	let completedThisWeekCount = 0;
 	let completedThisMonthCount = 0;
 	let totalActualSecondsThisWeek = 0;
@@ -305,9 +382,14 @@ export async function getRoutinesPageData(
 		}
 		if (c.completedDate >= weekStartStr && c.completedDate <= todayStr) {
 			completedThisWeekCount++;
-			if (c.actualDurationSeconds) totalActualSecondsThisWeek += c.actualDurationSeconds;
-			const grp = routineGroupNameById.get(c.routineId) ?? 'Other';
-			groupWeekCounts.set(grp, (groupWeekCounts.get(grp) ?? 0) + 1);
+			const effSec =
+				c.actualDurationSeconds && c.actualDurationSeconds > 0
+					? c.actualDurationSeconds
+					: (routineEstMap.get(c.routineId) ?? 0) * 60;
+			totalActualSecondsThisWeek += effSec;
+			const grpNames = routineGroupNamesById.get(c.routineId) ?? ['Standalone'];
+			const primaryGrp = grpNames[0] ?? 'Standalone';
+			groupWeekCounts.set(primaryGrp, (groupWeekCounts.get(primaryGrp) ?? 0) + 1);
 		}
 		if (c.completedDate >= monthStartStr && c.completedDate <= todayStr) {
 			completedThisMonthCount++;
@@ -336,6 +418,8 @@ export async function getRoutinesPageData(
 	return {
 		routines: views,
 		dueRoutines,
+		standaloneDueRoutines,
+		standaloneUpcomingSoonRoutines,
 		postponedRoutines,
 		groups,
 		sessionSummaries,
@@ -387,29 +471,44 @@ async function verifyOwnedCategoryId(
 	return owned ? owned.id : null;
 }
 
-async function resolveGroupIdForUser(
+async function resolveGroupIdsForUser(
 	userId: string,
-	input: { groupId?: string | null; sessionGroup?: string | null; newGroupName?: string | null }
-): Promise<string> {
-	if (input.newGroupName && input.newGroupName.trim().length > 0) {
-		return getOrCreateRoutineGroup(userId, input.newGroupName);
+	input: {
+		groupIds?: string[] | null;
+		newGroupName?: string | null;
+		categoryId?: string | null;
 	}
-	if (input.groupId) {
-		const [owned] = await db
+): Promise<string[]> {
+	const rawIds = [...new Set((input.groupIds ?? []).filter(Boolean))];
+	const verifiedIds: string[] = [];
+
+	if (rawIds.length > 0) {
+		const owned = await db
 			.select({ id: routineGroups.id })
 			.from(routineGroups)
-			.where(and(eq(routineGroups.id, input.groupId), eq(routineGroups.userId, userId)))
-			.limit(1);
-		if (owned) return owned.id;
+			.where(and(eq(routineGroups.userId, userId), inArray(routineGroups.id, rawIds)));
+		const ownedSet = new Set(owned.map((g) => g.id));
+		for (const id of rawIds) {
+			if (ownedSet.has(id)) verifiedIds.push(id);
+		}
 	}
-	return getOrCreateRoutineGroup(userId, input.sessionGroup?.trim() || 'General');
+
+	if (input.newGroupName && input.newGroupName.trim().length > 0) {
+		const createdId = await getOrCreateRoutineGroup(userId, input.newGroupName, {
+			categoryId: input.categoryId ?? null
+		});
+		if (!verifiedIds.includes(createdId)) {
+			verifiedIds.push(createdId);
+		}
+	}
+
+	return verifiedIds;
 }
 
 export interface RoutineUpsertInput {
 	name: string;
 	description?: string | null;
-	groupId?: string | null;
-	sessionGroup?: string | null;
+	groupIds?: string[] | null;
 	newGroupName?: string | null;
 	categoryId?: string | null;
 	focusLevel?: FocusLevel;
@@ -427,18 +526,21 @@ export async function createRoutine(
 	userId: string,
 	input: RoutineUpsertInput
 ): Promise<{ id: string }> {
-	const [resolvedGroupId, safeActivityId, safeCategoryId] = await Promise.all([
-		resolveGroupIdForUser(userId, input),
-		verifyOwnedActivityId(userId, input.activityId),
-		verifyOwnedCategoryId(userId, input.categoryId)
+	const [safeCategoryId, safeActivityId] = await Promise.all([
+		verifyOwnedCategoryId(userId, input.categoryId),
+		verifyOwnedActivityId(userId, input.activityId)
 	]);
+	const resolvedGroupIds = await resolveGroupIdsForUser(userId, {
+		groupIds: input.groupIds,
+		newGroupName: input.newGroupName,
+		categoryId: safeCategoryId
+	});
 
 	return db.transaction(async (tx) => {
 		const [created] = await tx
 			.insert(routines)
 			.values({
 				userId,
-				groupId: resolvedGroupId,
 				categoryId: safeCategoryId,
 				activityId: safeActivityId,
 				name: input.name.trim(),
@@ -455,6 +557,16 @@ export async function createRoutine(
 						: null
 			})
 			.returning({ id: routines.id });
+
+		if (resolvedGroupIds.length > 0) {
+			await tx.insert(routineGroupMemberships).values(
+				resolvedGroupIds.map((gid, idx) => ({
+					routineId: created.id,
+					groupId: gid,
+					sortOrder: idx
+				}))
+			);
+		}
 
 		const cleanItems = input.checklistItems.map((s) => s.trim()).filter(Boolean);
 		if (cleanItems.length > 0) {
@@ -476,17 +588,20 @@ export async function updateRoutine(
 	routineId: string,
 	input: RoutineUpsertInput
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const [resolvedGroupId, safeActivityId, safeCategoryId] = await Promise.all([
-		resolveGroupIdForUser(userId, input),
-		verifyOwnedActivityId(userId, input.activityId),
-		verifyOwnedCategoryId(userId, input.categoryId)
+	const [safeCategoryId, safeActivityId] = await Promise.all([
+		verifyOwnedCategoryId(userId, input.categoryId),
+		verifyOwnedActivityId(userId, input.activityId)
 	]);
+	const resolvedGroupIds = await resolveGroupIdsForUser(userId, {
+		groupIds: input.groupIds,
+		newGroupName: input.newGroupName,
+		categoryId: safeCategoryId
+	});
 
 	return db.transaction(async (tx) => {
 		const updated = await tx
 			.update(routines)
 			.set({
-				groupId: resolvedGroupId,
 				categoryId: safeCategoryId,
 				activityId: safeActivityId,
 				name: input.name.trim(),
@@ -506,6 +621,20 @@ export async function updateRoutine(
 			.returning({ id: routines.id });
 
 		if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+
+		await tx
+			.delete(routineGroupMemberships)
+			.where(eq(routineGroupMemberships.routineId, routineId));
+
+		if (resolvedGroupIds.length > 0) {
+			await tx.insert(routineGroupMemberships).values(
+				resolvedGroupIds.map((gid, idx) => ({
+					routineId,
+					groupId: gid,
+					sortOrder: idx
+				}))
+			);
+		}
 
 		await tx.delete(routineChecklistItems).where(eq(routineChecklistItems.routineId, routineId));
 
@@ -664,10 +793,6 @@ export async function getRoutineDetails(
 			id: routines.id,
 			name: routines.name,
 			description: routines.description,
-			groupId: routines.groupId,
-			groupName: routineGroups.name,
-			groupCategoryId: routineGroups.categoryId,
-			groupDefaultTimeSlot: routineGroups.defaultTimeSlot,
 			routineCategoryId: routines.categoryId,
 			focusLevel: routines.focusLevel,
 			timeSlot: routines.timeSlot,
@@ -678,6 +803,7 @@ export async function getRoutineDetails(
 			targetDaysOfWeek: routines.targetDaysOfWeek,
 			activityId: routines.activityId,
 			activityName: activities.name,
+			activityCategoryId: activities.categoryId,
 			lastCompletedAt: routines.lastCompletedAt,
 			lastCompletedDate: routines.lastCompletedDate,
 			postponedUntil: routines.postponedUntil,
@@ -685,24 +811,26 @@ export async function getRoutineDetails(
 			pulledToDate: routines.pulledToDate
 		})
 		.from(routines)
-		.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
 		.leftJoin(activities, eq(routines.activityId, activities.id))
 		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
 		.limit(1);
 
 	if (!row) return null;
 
-	const resolvedCategoryId = row.routineCategoryId ?? row.groupCategoryId ?? null;
-
-	const [catRow, checklistRows, completionRows] = await Promise.all([
-		resolvedCategoryId
-			? db
-					.select({ id: categories.id, name: categories.name, color: categories.color })
-					.from(categories)
-					.where(and(eq(categories.id, resolvedCategoryId), eq(categories.userId, userId)))
-					.limit(1)
-					.then((r) => r[0] ?? null)
-			: Promise.resolve(null),
+	const [groupRows, checklistRows, completionRows] = await Promise.all([
+		db
+			.select({
+				id: routineGroups.id,
+				name: routineGroups.name,
+				categoryId: routineGroups.categoryId,
+				defaultTimeSlot: routineGroups.defaultTimeSlot
+			})
+			.from(routineGroupMemberships)
+			.innerJoin(routineGroups, eq(routineGroupMemberships.groupId, routineGroups.id))
+			.where(
+				and(eq(routineGroupMemberships.routineId, routineId), eq(routineGroups.userId, userId))
+			)
+			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name)),
 		db
 			.select()
 			.from(routineChecklistItems)
@@ -718,15 +846,34 @@ export async function getRoutineDetails(
 			.limit(60)
 	]);
 
+	const resolvedCategoryId = resolveRoutineCategoryId({
+		routineCategoryId: row.routineCategoryId,
+		groups: groupRows,
+		activityCategoryId: row.activityCategoryId
+	});
+
+	const catRow = resolvedCategoryId
+		? await db
+				.select({ id: categories.id, name: categories.name, color: categories.color })
+				.from(categories)
+				.where(and(eq(categories.id, resolvedCategoryId), eq(categories.userId, userId)))
+				.limit(1)
+				.then((r) => r[0] ?? null)
+		: null;
+
 	const ev = evaluateRoutine(row, todayStr);
-	const effectiveTimeSlot = row.timeSlot !== 'FLEXIBLE' ? row.timeSlot : row.groupDefaultTimeSlot;
+	const inheritedSlot =
+		groupRows.find((g) => g.defaultTimeSlot !== 'FLEXIBLE')?.defaultTimeSlot ?? 'FLEXIBLE';
+	const effectiveTimeSlot = row.timeSlot !== 'FLEXIBLE' ? row.timeSlot : inheritedSlot;
 
 	const routineView: RoutineView = {
 		id: row.id,
 		name: row.name,
 		description: row.description,
-		groupId: row.groupId,
-		sessionGroup: row.groupName,
+		groups: groupRows,
+		groupIds: groupRows.map((g) => g.id),
+		sessionGroup: groupRows.length > 0 ? groupRows.map((g) => g.name).join(', ') : 'Standalone',
+		explicitCategoryId: row.routineCategoryId,
 		categoryId: resolvedCategoryId,
 		categoryName: catRow?.name ?? null,
 		categoryColor: catRow?.color ?? 'slate',
@@ -978,12 +1125,11 @@ export async function getRoutinesAndCompletionsForCalendar(
 	rangeStart: string,
 	rangeEnd: string
 ) {
-	const [userRoutines, completions] = await Promise.all([
+	const [userRoutines, memberships, completions] = await Promise.all([
 		db
 			.select({
 				id: routines.id,
 				name: routines.name,
-				sessionGroup: routineGroups.name,
 				estimatedMinutes: routines.estimatedMinutes,
 				recurrenceType: routines.recurrenceType,
 				frequencyDays: routines.frequencyDays,
@@ -994,9 +1140,17 @@ export async function getRoutinesAndCompletionsForCalendar(
 				pulledToDate: routines.pulledToDate
 			})
 			.from(routines)
-			.innerJoin(routineGroups, eq(routines.groupId, routineGroups.id))
 			.where(and(eq(routines.userId, userId), isNull(routines.archivedAt)))
-			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name), asc(routines.name)),
+			.orderBy(asc(routines.name)),
+		db
+			.select({
+				routineId: routineGroupMemberships.routineId,
+				groupName: routineGroups.name
+			})
+			.from(routineGroupMemberships)
+			.innerJoin(routineGroups, eq(routineGroupMemberships.groupId, routineGroups.id))
+			.where(eq(routineGroups.userId, userId))
+			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name)),
 		db
 			.select({
 				routineId: routineCompletions.routineId,
@@ -1013,8 +1167,21 @@ export async function getRoutinesAndCompletionsForCalendar(
 			)
 	]);
 
+	const groupNamesByRoutine = new Map<string, string[]>();
+	for (const m of memberships) {
+		const list = groupNamesByRoutine.get(m.routineId) ?? [];
+		list.push(m.groupName);
+		groupNamesByRoutine.set(m.routineId, list);
+	}
+
 	return {
-		routines: userRoutines,
+		routines: userRoutines.map((r) => {
+			const gNames = groupNamesByRoutine.get(r.id) ?? [];
+			return {
+				...r,
+				sessionGroup: gNames.length > 0 ? gNames.join(', ') : 'Standalone'
+			};
+		}),
 		completions: completions.filter((c) => c.completedDate <= rangeEnd)
 	};
 }

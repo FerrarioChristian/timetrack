@@ -1,6 +1,12 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
-import { categories, routineGroups, routines, type TimeSlot } from '#lib/server/db/schema.js';
+import {
+	categories,
+	routineGroupMemberships,
+	routineGroups,
+	routines,
+	type TimeSlot
+} from '#lib/server/db/schema.js';
 
 export interface RoutineGroupView {
 	id: string;
@@ -46,12 +52,13 @@ export async function listRoutineGroups(userId: string): Promise<RoutineGroupVie
 			.orderBy(asc(routineGroups.sortOrder), asc(routineGroups.name)),
 		db
 			.select({
-				groupId: routines.groupId,
-				count: sql<number>`count(*)::int`
+				groupId: routineGroupMemberships.groupId,
+				count: sql<number>`count(distinct ${routineGroupMemberships.routineId})::int`
 			})
-			.from(routines)
-			.where(and(eq(routines.userId, userId), sql`${routines.archivedAt} IS NULL`))
-			.groupBy(routines.groupId)
+			.from(routineGroupMemberships)
+			.innerJoin(routines, eq(routineGroupMemberships.routineId, routines.id))
+			.where(and(eq(routines.userId, userId), isNull(routines.archivedAt)))
+			.groupBy(routineGroupMemberships.groupId)
 	]);
 
 	const counts = new Map(countRows.map((c) => [c.groupId, c.count]));
@@ -182,6 +189,11 @@ export async function updateRoutineGroup(
 	return { ok: true };
 }
 
+/**
+ * Deletes a routine group. Routines themselves are NEVER deleted:
+ * - If `reassignToGroupId` is provided, memberships move to the target group.
+ * - Otherwise memberships are removed via cascade, leaving routines intact (in other groups or standalone).
+ */
 export async function deleteRoutineGroup(
 	userId: string,
 	groupId: string,
@@ -204,10 +216,27 @@ export async function deleteRoutineGroup(
 				.limit(1);
 			if (!target) return { ok: false, error: 'INVALID_TARGET' };
 
-			await tx
-				.update(routines)
-				.set({ groupId: target.id })
-				.where(and(eq(routines.groupId, groupId), eq(routines.userId, userId)));
+			const memberRows = await tx
+				.select({
+					routineId: routineGroupMemberships.routineId,
+					sortOrder: routineGroupMemberships.sortOrder
+				})
+				.from(routineGroupMemberships)
+				.innerJoin(routines, eq(routineGroupMemberships.routineId, routines.id))
+				.where(and(eq(routineGroupMemberships.groupId, groupId), eq(routines.userId, userId)));
+
+			if (memberRows.length > 0) {
+				await tx
+					.insert(routineGroupMemberships)
+					.values(
+						memberRows.map((m) => ({
+							routineId: m.routineId,
+							groupId: target.id,
+							sortOrder: m.sortOrder
+						}))
+					)
+					.onConflictDoNothing();
+			}
 		}
 
 		await tx

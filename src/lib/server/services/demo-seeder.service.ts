@@ -9,6 +9,7 @@ import {
 	goals,
 	routineChecklistItems,
 	routineCompletions,
+	routineGroupMemberships,
 	routineGroups,
 	routines,
 	sleepLogs,
@@ -823,7 +824,6 @@ async function seedDemoRoutines(
 			.insert(routines)
 			.values({
 				userId: demoUser.id,
-				groupId: groupIdByKey.get(def.groupKey)!,
 				activityId: def.activityId ?? null,
 				name: def.name,
 				description: def.description,
@@ -839,6 +839,15 @@ async function seedDemoRoutines(
 				lastCompletedDate: lastDateStr
 			})
 			.returning();
+
+		const targetGroupId = groupIdByKey.get(def.groupKey);
+		if (targetGroupId) {
+			await db.insert(routineGroupMemberships).values({
+				routineId: inserted.id,
+				groupId: targetGroupId,
+				sortOrder: 0
+			});
+		}
 
 		if (def.checklist.length > 0) {
 			await db.insert(routineChecklistItems).values(

@@ -7,6 +7,7 @@ import {
 	integer,
 	pgEnum,
 	pgTable,
+	primaryKey,
 	smallint,
 	text,
 	timestamp,
@@ -214,9 +215,6 @@ export const routines = pgTable(
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
-		groupId: uuid('group_id')
-			.notNull()
-			.references(() => routineGroups.id, { onDelete: 'cascade' }),
 		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
 		activityId: uuid('activity_id').references(() => activities.id, { onDelete: 'set null' }),
 		name: text('name').notNull(),
@@ -242,7 +240,24 @@ export const routines = pgTable(
 			'routines_frequency_positive_chk',
 			sql`${t.frequencyDays} IS NULL OR ${t.frequencyDays} > 0`
 		),
-		index('routines_user_group_idx').on(t.userId, t.groupId)
+		index('routines_user_archived_idx').on(t.userId, t.archivedAt)
+	]
+);
+
+export const routineGroupMemberships = pgTable(
+	'routine_group_memberships',
+	{
+		routineId: uuid('routine_id')
+			.notNull()
+			.references(() => routines.id, { onDelete: 'cascade' }),
+		groupId: uuid('group_id')
+			.notNull()
+			.references(() => routineGroups.id, { onDelete: 'cascade' }),
+		sortOrder: integer('sort_order').notNull().default(0)
+	},
+	(t) => [
+		primaryKey({ columns: [t.routineId, t.groupId] }),
+		index('routine_group_memberships_group_idx').on(t.groupId, t.sortOrder)
 	]
 );
 
@@ -400,16 +415,27 @@ export const goalsRelations = relations(goals, ({ one }) => ({
 export const routineGroupsRelations = relations(routineGroups, ({ one, many }) => ({
 	user: one(users, { fields: [routineGroups.userId], references: [users.id] }),
 	category: one(categories, { fields: [routineGroups.categoryId], references: [categories.id] }),
-	routines: many(routines)
+	memberships: many(routineGroupMemberships)
 }));
 
 export const routinesRelations = relations(routines, ({ one, many }) => ({
 	user: one(users, { fields: [routines.userId], references: [users.id] }),
-	group: one(routineGroups, { fields: [routines.groupId], references: [routineGroups.id] }),
 	category: one(categories, { fields: [routines.categoryId], references: [categories.id] }),
 	activity: one(activities, { fields: [routines.activityId], references: [activities.id] }),
+	memberships: many(routineGroupMemberships),
 	checklistItems: many(routineChecklistItems),
 	completions: many(routineCompletions)
+}));
+
+export const routineGroupMembershipsRelations = relations(routineGroupMemberships, ({ one }) => ({
+	routine: one(routines, {
+		fields: [routineGroupMemberships.routineId],
+		references: [routines.id]
+	}),
+	group: one(routineGroups, {
+		fields: [routineGroupMemberships.groupId],
+		references: [routineGroups.id]
+	})
 }));
 
 export const routineChecklistItemsRelations = relations(routineChecklistItems, ({ one }) => ({

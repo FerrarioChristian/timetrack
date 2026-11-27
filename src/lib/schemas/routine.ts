@@ -13,9 +13,8 @@ export const routineSchema = z
 	.object({
 		name: z.string().trim().min(1, 'Routine name is required').max(120),
 		description: z.string().trim().max(500).optional().nullable(),
-		groupId: z.string().uuid().optional().nullable(),
+		groupIds: z.array(z.string().uuid()).max(20).default([]),
 		newGroupName: z.string().trim().max(80).optional().nullable(),
-		sessionGroup: z.string().trim().max(80).optional().nullable(),
 		categoryId: z.string().uuid().optional().nullable(),
 		focusLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('LOW'),
 		timeSlot: z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE']).default('FLEXIBLE'),
@@ -32,16 +31,6 @@ export const routineSchema = z
 		activityId: z.string().uuid().optional().nullable(),
 		checklistItems: z.array(z.string().trim().min(1).max(160)).max(30).default([])
 	})
-	.refine(
-		(d) =>
-			Boolean(d.groupId) ||
-			Boolean(d.newGroupName && d.newGroupName.trim().length > 0) ||
-			Boolean(d.sessionGroup && d.sessionGroup.trim().length > 0),
-		{
-			message: 'Select a routine group or enter a new group name',
-			path: ['groupId']
-		}
-	)
 	.refine(
 		(d) =>
 			d.recurrenceType !== 'WEEKLY_DAYS' ||

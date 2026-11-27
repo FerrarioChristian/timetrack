@@ -23,22 +23,21 @@
 	let { open = $bindable(), groups, onCreateGroup, onEditGroup }: Props = $props();
 
 	let deletingGroup = $state<RoutineGroupView | null>(null);
-	let reassignTargetId = $state<string>('__delete_all__');
+	let reassignTargetId = $state<string>('__keep__');
 
 	let otherGroups = $derived(deletingGroup ? groups.filter((g) => g.id !== deletingGroup!.id) : []);
 
 	let reassignOptions = $derived<ComboboxOption[]>([
+		{ value: '__keep__', label: 'Keep routines (remove from this group)' },
 		...otherGroups.map((g) => ({
 			value: g.id,
-			label: `Move routines to "${g.name}"`
-		})),
-		{ value: '__delete_all__', label: 'Delete routines in this group' }
+			label: `Also move routines into "${g.name}"`
+		}))
 	]);
 
 	function startDelete(group: RoutineGroupView) {
 		deletingGroup = group;
-		const firstOther = groups.find((g) => g.id !== group.id);
-		reassignTargetId = group.routineCount > 0 && firstOther ? firstOther.id : '__delete_all__';
+		reassignTargetId = '__keep__';
 	}
 </script>
 
@@ -78,17 +77,18 @@
 				<input
 					type="hidden"
 					name="reassignToGroupId"
-					value={reassignTargetId === '__delete_all__' ? '' : reassignTargetId}
+					value={reassignTargetId === '__keep__' ? '' : reassignTargetId}
 				/>
 
 				<div class="space-y-1">
-					<p class="text-sm font-medium">Delete "{deletingGroup.name}"?</p>
+					<p class="text-sm font-medium">Delete group "{deletingGroup.name}"?</p>
 					{#if deletingGroup.routineCount > 0}
 						<p class="text-sm text-muted-foreground">
-							This group contains {deletingGroup.routineCount} routine{deletingGroup.routineCount ===
+							This group includes {deletingGroup.routineCount} routine{deletingGroup.routineCount ===
 							1
 								? ''
-								: 's'}. Choose whether to move them to another group or delete them.
+								: 's'}. Routines are never deleted — they will remain standalone or in their other
+							groups unless you move them below.
 						</p>
 					{:else}
 						<p class="text-sm text-muted-foreground">This group has no routines.</p>

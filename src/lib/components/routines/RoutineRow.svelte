@@ -12,6 +12,7 @@
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
@@ -20,15 +21,24 @@
 	interface Props {
 		routine: RoutineView;
 		actionPrefix?: string;
+		showCategoryBadge?: boolean;
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
 		onDelete?: (routine: RoutineView) => void;
 	}
 
-	let { routine, actionPrefix = '', onOpenTimer, onEdit, onDelete }: Props = $props();
+	let {
+		routine,
+		actionPrefix = '',
+		showCategoryBadge = false,
+		onOpenTimer,
+		onEdit,
+		onDelete
+	}: Props = $props();
 
 	let focus = $derived(getFocusMeta(routine.focusLevel));
 	let slotMeta = $derived(getTimeSlotMeta(routine.timeSlot));
+	let categoryColor = $derived(getCategoryColor(routine.categoryColor));
 
 	let postponeForm: HTMLFormElement | undefined = $state();
 	let skipForm: HTMLFormElement | undefined = $state();
@@ -72,6 +82,13 @@
 				<a href="/routines/{routine.id}" class="text-sm font-medium hover:underline">
 					{routine.name}
 				</a>
+
+				{#if showCategoryBadge && routine.categoryName}
+					<Badge variant="outline" class="gap-1.5 font-normal {categoryColor.badgeClass}">
+						<span class="size-1.5 rounded-full {categoryColor.dotClass}"></span>
+						{routine.categoryName}
+					</Badge>
+				{/if}
 
 				{#if routine.isPulledEarly}
 					<Badge variant="secondary">{m.routines_pulled_early()}</Badge>

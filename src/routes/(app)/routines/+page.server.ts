@@ -63,9 +63,8 @@ export const actions: Actions = {
 		const parsed = routineSchema.safeParse({
 			name: fd.get('name'),
 			description: fd.get('description') || null,
-			groupId: fd.get('groupId') || null,
+			groupIds: parseJsonArray<string>(fd.get('groupIds'), []),
 			newGroupName: fd.get('newGroupName') || null,
-			sessionGroup: fd.get('sessionGroup') || null,
 			categoryId: fd.get('categoryId') || null,
 			focusLevel: fd.get('focusLevel') || 'LOW',
 			timeSlot: fd.get('timeSlot') || 'FLEXIBLE',
@@ -92,9 +91,8 @@ export const actions: Actions = {
 		const parsed = routineSchema.safeParse({
 			name: fd.get('name'),
 			description: fd.get('description') || null,
-			groupId: fd.get('groupId') || null,
+			groupIds: parseJsonArray<string>(fd.get('groupIds'), []),
 			newGroupName: fd.get('newGroupName') || null,
-			sessionGroup: fd.get('sessionGroup') || null,
 			categoryId: fd.get('categoryId') || null,
 			focusLevel: fd.get('focusLevel') || 'LOW',
 			timeSlot: fd.get('timeSlot') || 'FLEXIBLE',
