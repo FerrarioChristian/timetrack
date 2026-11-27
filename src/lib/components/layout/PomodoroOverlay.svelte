@@ -117,15 +117,32 @@
 			</div>
 		</div>
 
-		<Dialog.Footer class="flex-col gap-2 sm:flex-row">
-			<Button variant="ghost" size="sm" onclick={() => pomodoro.cancel()}>
-				{m.common_cancel()}
-			</Button>
-			{#if pomodoro.status === 'completed' || pomodoro.elapsedSeconds >= 10}
-				<Button size="sm" disabled={pomodoro.saving} onclick={() => pomodoro.saveSession()}>
-					<Check class="size-4" />
-					{pomodoro.status === 'completed' ? m.pomodoro_complete_save() : m.pomodoro_finish_early()}
+		<Dialog.Footer class="flex-wrap gap-2 sm:justify-between">
+			{#if pomodoro.status === 'idle'}
+				<Button variant="ghost" size="sm" onclick={() => pomodoro.discard()}>
+					{m.common_cancel()}
 				</Button>
+			{:else}
+				<Button
+					variant="ghost"
+					size="sm"
+					class="text-muted-foreground hover:text-destructive"
+					onclick={() => pomodoro.discard()}
+				>
+					Discard
+				</Button>
+
+				<div class="flex items-center gap-2">
+					<Button variant="outline" size="sm" onclick={() => (pomodoro.open = false)}>
+						Minimize
+					</Button>
+					{#if pomodoro.elapsedSeconds >= 1}
+						<Button size="sm" disabled={pomodoro.saving} onclick={() => pomodoro.saveSession()}>
+							<Check class="size-4" />
+							{pomodoro.status === 'completed' ? m.pomodoro_complete_save() : 'Stop & Save'}
+						</Button>
+					{/if}
+				</div>
 			{/if}
 		</Dialog.Footer>
 	</Dialog.Content>

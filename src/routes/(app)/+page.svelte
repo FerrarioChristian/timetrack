@@ -778,7 +778,7 @@
 			{/if}
 
 			{#if totalCompletedCount > 0}
-				<section class="border-t pt-3">
+				<section class="pt-2">
 					<Collapsible.Root bind:open={completedOpen}>
 						<Collapsible.Trigger
 							class="flex w-full items-center justify-between py-1 text-left text-xs font-medium text-muted-foreground hover:text-foreground"

@@ -1,7 +1,22 @@
 import { invalidateAll } from '$app/navigation';
 import { toast } from 'svelte-sonner';
 
+const isBrowser = typeof window !== 'undefined';
+
 export type PomodoroStatus = 'idle' | 'running' | 'paused' | 'completed';
+
+const STORAGE_KEY = 'timetrack:pomodoro:v1';
+
+interface PersistedPomodoro {
+	activityId: string;
+	activityName: string;
+	durationMinutes: number;
+	status: Exclude<PomodoroStatus, 'idle'>;
+	startedAtMs: number;
+	targetEndAtMs: number | null;
+	elapsedSeconds: number;
+	remainingSeconds: number;
+}
 
 class PomodoroStore {
 	open = $state(false);
@@ -11,10 +26,12 @@ class PomodoroStore {
 	remainingSeconds = $state(25 * 60);
 	elapsedSeconds = $state(0);
 	status = $state<PomodoroStatus>('idle');
-	startedAtIso = $state<string | null>(null);
+	startedAtMs = $state<number | null>(null);
+	targetEndAtMs = $state<number | null>(null);
 	saving = $state(false);
 
 	private timerId: ReturnType<typeof setInterval> | null = null;
+	private hydrated = false;
 
 	get isActive(): boolean {
 		return this.status === 'running' || this.status === 'paused' || this.status === 'completed';
@@ -28,6 +45,78 @@ class PomodoroStore {
 		const total = this.totalSeconds;
 		if (total <= 0) return 0;
 		return Math.min(100, Math.round(((total - this.remainingSeconds) / total) * 100));
+	}
+
+	hydrate() {
+		if (!isBrowser || this.hydrated) return;
+		this.hydrated = true;
+
+		try {
+			const raw = localStorage.getItem(STORAGE_KEY);
+			if (!raw) return;
+			const saved = JSON.parse(raw) as Partial<PersistedPomodoro>;
+			if (!saved.activityId || !saved.activityName || !saved.status || !saved.durationMinutes) {
+				localStorage.removeItem(STORAGE_KEY);
+				return;
+			}
+
+			this.activityId = saved.activityId;
+			this.activityName = saved.activityName;
+			this.durationMinutes = saved.durationMinutes;
+			this.startedAtMs = saved.startedAtMs ?? Date.now();
+			this.targetEndAtMs = saved.targetEndAtMs ?? null;
+			this.status = saved.status;
+
+			if (saved.status === 'running' && this.targetEndAtMs !== null) {
+				this.syncRunningFromClock();
+				if (this.status === 'running') {
+					this.startTick();
+				} else if (this.status === 'completed') {
+					this.open = true;
+				}
+			} else {
+				this.remainingSeconds = saved.remainingSeconds ?? 0;
+				this.elapsedSeconds = saved.elapsedSeconds ?? 0;
+			}
+		} catch {
+			localStorage.removeItem(STORAGE_KEY);
+		}
+	}
+
+	private persist() {
+		if (!isBrowser) return;
+		if (this.status === 'idle' || !this.activityId) {
+			localStorage.removeItem(STORAGE_KEY);
+			return;
+		}
+
+		const payload: PersistedPomodoro = {
+			activityId: this.activityId,
+			activityName: this.activityName,
+			durationMinutes: this.durationMinutes,
+			status: this.status,
+			startedAtMs: this.startedAtMs ?? Date.now(),
+			targetEndAtMs: this.targetEndAtMs,
+			elapsedSeconds: this.elapsedSeconds,
+			remainingSeconds: this.remainingSeconds
+		};
+		localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+	}
+
+	private syncRunningFromClock() {
+		if (this.targetEndAtMs === null) return;
+		const total = this.totalSeconds;
+		const rem = Math.max(0, Math.ceil((this.targetEndAtMs - Date.now()) / 1000));
+		this.remainingSeconds = rem;
+		this.elapsedSeconds = Math.max(0, Math.min(total, total - rem));
+
+		if (rem <= 0) {
+			this.stopTick();
+			this.status = 'completed';
+			this.targetEndAtMs = null;
+			this.persist();
+			toast.success(`Pomodoro finished: ${this.activityName}`);
+		}
 	}
 
 	openForActivity(activityId: string, activityName: string, defaultMinutes = 25) {
@@ -54,24 +143,33 @@ class PomodoroStore {
 
 	start() {
 		if (!this.activityId) return;
+		const now = Date.now();
 		if (this.status === 'idle') {
-			this.startedAtIso = new Date().toISOString();
+			this.startedAtMs = now;
 			this.remainingSeconds = this.durationMinutes * 60;
 			this.elapsedSeconds = 0;
 		}
+		this.targetEndAtMs = now + this.remainingSeconds * 1000;
 		this.status = 'running';
+		this.persist();
 		this.startTick();
 	}
 
 	pause() {
 		if (this.status !== 'running') return;
+		this.syncRunningFromClock();
+		if (this.status !== 'running') return;
 		this.status = 'paused';
+		this.targetEndAtMs = null;
 		this.stopTick();
+		this.persist();
 	}
 
 	resume() {
 		if (this.status !== 'paused') return;
+		this.targetEndAtMs = Date.now() + this.remainingSeconds * 1000;
 		this.status = 'running';
+		this.persist();
 		this.startTick();
 	}
 
@@ -80,10 +178,12 @@ class PomodoroStore {
 		this.status = 'idle';
 		this.remainingSeconds = this.durationMinutes * 60;
 		this.elapsedSeconds = 0;
-		this.startedAtIso = null;
+		this.startedAtMs = null;
+		this.targetEndAtMs = null;
+		this.persist();
 	}
 
-	cancel() {
+	discard() {
 		this.reset();
 		this.activityId = null;
 		this.activityName = '';
@@ -91,14 +191,18 @@ class PomodoroStore {
 	}
 
 	async saveSession() {
-		if (!this.activityId || this.elapsedSeconds < 5 || this.saving) {
+		if (!this.activityId || this.elapsedSeconds < 1 || this.saving) {
 			return;
+		}
+		if (this.status === 'running') {
+			this.syncRunningFromClock();
 		}
 		this.stopTick();
 		this.saving = true;
 
 		const endAt = new Date();
-		const startAt = new Date(endAt.getTime() - this.elapsedSeconds * 1000);
+		const safeElapsed = Math.max(1, this.elapsedSeconds);
+		const startAt = new Date(endAt.getTime() - safeElapsed * 1000);
 
 		try {
 			const res = await fetch('/api/sessions/manual', {
@@ -118,7 +222,7 @@ class PomodoroStore {
 			}
 
 			toast.success(`Saved Pomodoro session for ${this.activityName}`);
-			this.cancel();
+			this.discard();
 			await invalidateAll();
 		} finally {
 			this.saving = false;
@@ -128,14 +232,8 @@ class PomodoroStore {
 	private startTick() {
 		this.stopTick();
 		this.timerId = setInterval(() => {
-			if (this.remainingSeconds > 0) {
-				this.remainingSeconds -= 1;
-				this.elapsedSeconds += 1;
-			}
-			if (this.remainingSeconds <= 0) {
-				this.stopTick();
-				this.status = 'completed';
-				toast.success(`Pomodoro finished: ${this.activityName}`);
+			if (this.status === 'running') {
+				this.syncRunningFromClock();
 			}
 		}, 1000);
 	}
