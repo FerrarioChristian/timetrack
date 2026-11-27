@@ -27,10 +27,26 @@
 	}: Props = $props();
 
 	let wakeTime = $state('08:00');
-	let bedTime = $state('23:30');
+	let bedTime = $state('23:00');
 	let targetHours = $state(8);
 	let targetMinutes = $state(0);
 	let saving = $state(false);
+
+	function parseHm(hhmm: string, fallback: number): number {
+		const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim());
+		return m ? Number(m[1]) * 60 + Number(m[2]) : fallback;
+	}
+
+	let overnightRolloverLabel = $derived.by(() => {
+		const w = parseHm(wakeTime, 8 * 60);
+		const b = parseHm(bedTime, 23 * 60);
+		if (b >= w) return null;
+		const span = w - b;
+		const r = (b + Math.min(120, Math.floor(span / 2))) % 1440;
+		const hh = String(Math.floor(r / 60)).padStart(2, '0');
+		const mm = String(r % 60).padStart(2, '0');
+		return `${hh}:${mm}`;
+	});
 
 	$effect(() => {
 		if (open) {
@@ -115,11 +131,20 @@
 				</div>
 			</div>
 
-			<div class="flex items-center justify-between rounded-xl border bg-muted/25 px-3.5 py-2.5">
-				<span class="text-sm text-muted-foreground">Waking day budget</span>
-				<span class="font-mono text-sm font-semibold tabular-nums">
-					{formatDuration(defaultWakingMins * 60)} awake · {formatDuration(totalTargetMins * 60)} sleep
-				</span>
+			<div class="space-y-1.5 rounded-xl border bg-muted/25 px-3.5 py-2.5">
+				<div class="flex items-center justify-between">
+					<span class="text-sm text-muted-foreground">Waking day budget</span>
+					<span class="font-mono text-sm font-semibold tabular-nums">
+						{formatDuration(defaultWakingMins * 60)} awake · {formatDuration(totalTargetMins * 60)} sleep
+					</span>
+				</div>
+				{#if overnightRolloverLabel}
+					<p class="text-xs text-muted-foreground">
+						Overnight schedule detected: Today's view stays active past midnight until
+						<span class="font-mono font-medium text-foreground">{overnightRolloverLabel}</span>
+						and orders late-night tasks at the end of your day. Statistics always use real calendar dates.
+					</p>
+				{/if}
 			</div>
 
 			<Dialog.Footer>

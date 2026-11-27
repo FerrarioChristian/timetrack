@@ -22,7 +22,7 @@
 		value = $bindable(''),
 		name,
 		id,
-		placeholder = 'Set time',
+		placeholder = 'HH:MM',
 		clearable = true,
 		disabled = false,
 		class: className = '',
@@ -34,7 +34,8 @@
 	const MINUTES = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
 
 	let open = $state(false);
-	let draft = $state('');
+	let text = $state('');
+	let focused = $state(false);
 
 	let parsed = $derived.by(() => {
 		const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value.trim());
@@ -42,14 +43,14 @@
 	});
 
 	$effect(() => {
-		if (open) {
-			draft = value;
+		if (!focused) {
+			text = value;
 		}
 	});
 
 	function commit(next: string) {
 		value = next;
-		draft = next;
+		text = next;
 		onValueChange?.(next);
 	}
 
@@ -63,12 +64,18 @@
 		commit(`${h}:${min}`);
 	}
 
+	/**
+	 * Parses flexible human time input:
+	 * - "18:30" or "9:5" -> "18:30" / "09:05"
+	 * - "18" -> "18:00" (default round hour :00)
+	 * - "1830" -> "18:30"
+	 * - "930" -> "09:30"
+	 */
 	function parseFlexibleTime(raw: string): string | null {
 		const trimmed = raw.trim();
 		if (!trimmed) return clearable ? '' : null;
 
-		// Full HH:MM or H:M
-		const colonMatch = /^(\d{1,2}):(\d{1,2})$/.exec(trimmed);
+		const colonMatch = /^(\d{1,2})[:.](\d{1,2})$/.exec(trimmed);
 		if (colonMatch) {
 			const h = Number(colonMatch[1]);
 			const m = Number(colonMatch[2]);
@@ -78,18 +85,28 @@
 			return null;
 		}
 
-		// Hour-only input (e.g. "18") -> preserve existing minutes or default to :00!
+		// Hour-only input (e.g. "18") -> defaults to round :00 minutes
 		const hourOnly = /^(\d{1,2})$/.exec(trimmed);
 		if (hourOnly) {
 			const h = Number(hourOnly[1]);
 			if (h >= 0 && h <= 23) {
-				const min = parsed?.minute ?? '00';
-				return `${String(h).padStart(2, '0')}:${min}`;
+				return `${String(h).padStart(2, '0')}:00`;
 			}
 			return null;
 		}
 
-		// 4 digits (e.g. "1830")
+		// 3 digits (e.g. "930" -> "09:30")
+		const threeDigits = /^(\d)(\d{2})$/.exec(trimmed);
+		if (threeDigits) {
+			const h = Number(threeDigits[1]);
+			const m = Number(threeDigits[2]);
+			if (h >= 0 && h <= 9 && m >= 0 && m <= 59) {
+				return `0${h}:${String(m).padStart(2, '0')}`;
+			}
+			return null;
+		}
+
+		// 4 digits (e.g. "1830" -> "18:30")
 		const fourDigits = /^(\d{2})(\d{2})$/.exec(trimmed);
 		if (fourDigits) {
 			const h = Number(fourDigits[1]);
@@ -103,13 +120,12 @@
 		return null;
 	}
 
-	function applyDraft(closeAfter = false) {
-		const normalized = parseFlexibleTime(draft);
+	function applyText() {
+		const normalized = parseFlexibleTime(text);
 		if (normalized !== null) {
 			commit(normalized);
-			if (closeAfter) open = false;
 		} else {
-			draft = value;
+			text = value;
 		}
 	}
 
@@ -125,123 +141,162 @@
 	<input type="hidden" {name} {value} />
 {/if}
 
-<Popover.Root bind:open>
-	<Popover.Trigger>
-		{#snippet child({ props })}
-			<Button
-				{...props}
-				{id}
-				{disabled}
-				variant="outline"
-				aria-label={ariaLabel}
-				class={cn(
-					'justify-between border-transparent bg-input/50 font-normal hover:bg-input/70 dark:bg-input/50 dark:hover:bg-input/70',
-					!value && 'text-muted-foreground',
-					className
-				)}
+<div class={cn('relative flex items-center', className)}>
+	<Input
+		{id}
+		type="text"
+		inputmode="numeric"
+		autocomplete="off"
+		{disabled}
+		{placeholder}
+		aria-label={ariaLabel}
+		bind:value={text}
+		oninput={() => {
+			const trimmed = text.trim();
+			if (/^([01]\d|2[0-3]):([0-5]\d)$/.test(trimmed)) {
+				value = trimmed;
+				onValueChange?.(trimmed);
+			} else if (trimmed === '' && clearable) {
+				value = '';
+				onValueChange?.('');
+			}
+		}}
+		onfocus={() => {
+			focused = true;
+		}}
+		onblur={() => {
+			focused = false;
+			applyText();
+		}}
+		onkeydown={(e) => {
+			if (e.key === 'Enter') {
+				e.preventDefault();
+				applyText();
+			} else if (e.key === 'Escape') {
+				text = value;
+			}
+		}}
+		class={cn('w-full font-mono tabular-nums', clearable && value ? 'pr-16' : 'pr-9')}
+	/>
+
+	<div class="absolute right-1.5 flex items-center gap-0.5">
+		{#if clearable && value && !disabled}
+			<button
+				type="button"
+				onclick={() => commit('')}
+				class="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+				aria-label="Clear time"
 			>
-				<span class="flex min-w-0 items-center gap-2 truncate">
-					<Clock class="size-4 shrink-0 text-muted-foreground" />
-					<span class={cn('truncate', value && 'font-mono tabular-nums')}>
-						{value || placeholder}
-					</span>
-				</span>
-				{#if clearable && value}
-					<span
-						role="button"
-						tabindex={-1}
-						onclick={(e) => {
-							e.stopPropagation();
-							commit('');
-						}}
-						onkeydown={(e) => {
-							if (e.key === 'Enter' || e.key === ' ') {
-								e.stopPropagation();
-								commit('');
-							}
-						}}
-						class="ml-1 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-						aria-label="Clear time"
-					>
-						<X class="size-3.5" />
-					</span>
-				{/if}
-			</Button>
-		{/snippet}
-	</Popover.Trigger>
+				<X class="size-3.5" />
+			</button>
+		{/if}
 
-	<Popover.Content align="start" class="w-64 space-y-3 p-3">
-		<div class="flex items-center gap-1.5">
-			<Input
-				bind:value={draft}
-				placeholder="HH:MM (e.g. 18:30)"
-				class="font-mono tabular-nums"
-				onblur={() => applyDraft(false)}
-				onkeydown={(e) => {
-					if (e.key === 'Enter') {
-						e.preventDefault();
-						applyDraft(true);
-					}
-				}}
-			/>
-		</div>
-
-		<div class="grid grid-cols-2 gap-2">
-			<div class="space-y-1">
-				<p class="px-1 text-xs font-medium text-muted-foreground">Hour</p>
-				<div class="max-h-44 space-y-0.5 overflow-y-auto pr-1">
-					{#each HOURS as h (h)}
-						<button
-							type="button"
-							onclick={() => pickHour(h)}
-							class="flex w-full items-center justify-center rounded-xl py-1 font-mono text-sm tabular-nums transition-colors {parsed?.hour ===
-							h
-								? 'bg-primary font-medium text-primary-foreground'
-								: 'hover:bg-muted'}"
-						>
-							{h}
-						</button>
-					{/each}
-				</div>
-			</div>
-
-			<div class="space-y-1">
-				<p class="px-1 text-xs font-medium text-muted-foreground">Min</p>
-				<div class="max-h-44 space-y-0.5 overflow-y-auto pr-1">
-					{#each MINUTES as m (m)}
-						<button
-							type="button"
-							onclick={() => pickMinute(m)}
-							class="flex w-full items-center justify-center rounded-xl py-1 font-mono text-sm tabular-nums transition-colors {parsed?.minute ===
-							m
-								? 'bg-primary font-medium text-primary-foreground'
-								: 'hover:bg-muted'}"
-						>
-							:{m}
-						</button>
-					{/each}
-				</div>
-			</div>
-		</div>
-
-		<div class="flex items-center justify-between border-t pt-2">
-			<div class="flex items-center gap-1">
-				<Button type="button" variant="ghost" size="xs" onclick={setNow}>Now</Button>
-				{#if clearable && value}
-					<Button
+		<Popover.Root bind:open>
+			<Popover.Trigger>
+				{#snippet child({ props })}
+					<button
+						{...props}
 						type="button"
-						variant="ghost"
-						size="xs"
-						onclick={() => {
-							commit('');
-							open = false;
-						}}
+						{disabled}
+						class="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+						aria-label="Open time selector"
 					>
-						Clear
-					</Button>
-				{/if}
-			</div>
-			<Button type="button" size="xs" onclick={() => (open = false)}>Done</Button>
-		</div>
-	</Popover.Content>
-</Popover.Root>
+						<Clock class="size-3.5" />
+					</button>
+				{/snippet}
+			</Popover.Trigger>
+
+			<Popover.Content class="w-60 p-3" align="end">
+				<div class="space-y-3">
+					<div class="grid grid-cols-2 gap-2">
+						<div class="space-y-1">
+							<div
+								class="px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
+							>
+								Hour
+							</div>
+							<div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">
+								{#each HOURS as h (h)}
+									<button
+										type="button"
+										onclick={() => pickHour(h)}
+										class={cn(
+											'rounded-md px-1.5 py-1 text-center font-mono text-xs tabular-nums transition-colors',
+											parsed?.hour === h
+												? 'bg-primary font-semibold text-primary-foreground'
+												: 'hover:bg-accent hover:text-accent-foreground'
+										)}
+									>
+										{h}
+									</button>
+								{/each}
+							</div>
+						</div>
+
+						<div class="space-y-1">
+							<div
+								class="px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
+							>
+								Min
+							</div>
+							<div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">
+								{#each MINUTES as min (min)}
+									<button
+										type="button"
+										onclick={() => pickMinute(min)}
+										class={cn(
+											'rounded-md px-1.5 py-1 text-center font-mono text-xs tabular-nums transition-colors',
+											parsed?.minute === min
+												? 'bg-primary font-semibold text-primary-foreground'
+												: 'hover:bg-accent hover:text-accent-foreground'
+										)}
+									>
+										:{min}
+									</button>
+								{/each}
+							</div>
+						</div>
+					</div>
+
+					<div class="flex items-center justify-between gap-2 border-t pt-2">
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							class="h-7 px-2 text-xs"
+							onclick={setNow}
+						>
+							Now
+						</Button>
+						<div class="flex items-center gap-1">
+							{#if clearable && value}
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									class="h-7 px-2 text-xs text-muted-foreground"
+									onclick={() => {
+										commit('');
+										open = false;
+									}}
+								>
+									Clear
+								</Button>
+							{/if}
+							<Button
+								type="button"
+								size="sm"
+								class="h-7 px-2.5 text-xs"
+								onclick={() => {
+									open = false;
+								}}
+							>
+								Done
+							</Button>
+						</div>
+					</div>
+				</div>
+			</Popover.Content>
+		</Popover.Root>
+	</div>
+</div>

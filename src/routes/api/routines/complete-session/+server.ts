@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { batchSessionCompletionSchema } from '#lib/schemas/routine.js';
+import { resolveActiveDay } from '#lib/server/domain/day-cycle.js';
 import { completeBatchRoutineSession } from '#lib/server/services/routine.service.js';
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -14,10 +15,18 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		return json({ error: 'Invalid session batch payload' }, { status: 400 });
 	}
 
+	const { activeDateStr } = resolveActiveDay(
+		new Date(),
+		locals.user.timezone,
+		locals.user.wakeTime,
+		locals.user.bedTime
+	);
+
 	const { completedCount } = await completeBatchRoutineSession(
 		locals.user.id,
 		locals.user.timezone,
-		parsed.data.items
+		parsed.data.items,
+		activeDateStr
 	);
 
 	return json({ ok: true, count: completedCount });

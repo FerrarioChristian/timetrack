@@ -10,7 +10,8 @@ import {
 } from '#lib/server/services/routine.service.js';
 import { postponeTodo, toggleTodoStatus } from '#lib/server/services/todo.service.js';
 import { togglePlanItem } from '#lib/server/services/calendar.service.js';
-import { addDays, toLocalDateString } from '#lib/utils/date.js';
+import { resolveActiveDay } from '#lib/server/domain/day-cycle.js';
+import { addDays } from '#lib/utils/date.js';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const today = await getTodayCommandCenter(locals.user!);
@@ -35,12 +36,20 @@ export const actions: Actions = {
 	},
 
 	complete: async ({ locals, request }) => {
+		const user = locals.user!;
 		const fd = await request.formData();
 		const id = String(fd.get('id') ?? '');
 		const rawDur = fd.get('actualDurationSeconds');
 		const actualDurationSeconds = rawDur ? Number(rawDur) : null;
-		const res = await completeRoutine(locals.user!.id, locals.user!.timezone, {
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await completeRoutine(user.id, user.timezone, {
 			routineId: id,
+			activeDateStr,
 			actualDurationSeconds:
 				actualDurationSeconds && Number.isFinite(actualDurationSeconds)
 					? actualDurationSeconds
@@ -51,27 +60,47 @@ export const actions: Actions = {
 	},
 
 	postpone: async ({ locals, request }) => {
+		const user = locals.user!;
 		const fd = await request.formData();
 		const id = String(fd.get('id') ?? '');
-		const todayStr = toLocalDateString(new Date(), locals.user!.timezone);
-		const untilDate = addDays(todayStr, 1);
-		const res = await postponeRoutine(locals.user!.id, id, untilDate);
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const untilDate = addDays(activeDateStr, 1);
+		const res = await postponeRoutine(user.id, id, untilDate);
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},
 
 	skip: async ({ locals, request }) => {
+		const user = locals.user!;
 		const fd = await request.formData();
 		const id = String(fd.get('id') ?? '');
-		const res = await skipRoutineOccurrence(locals.user!.id, id, locals.user!.timezone);
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await skipRoutineOccurrence(user.id, id, user.timezone, activeDateStr);
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},
 
 	pullToToday: async ({ locals, request }) => {
+		const user = locals.user!;
 		const fd = await request.formData();
 		const id = String(fd.get('id') ?? '');
-		const res = await pullRoutineToToday(locals.user!.id, id, locals.user!.timezone);
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await pullRoutineToToday(user.id, id, user.timezone, activeDateStr);
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},
@@ -85,10 +114,16 @@ export const actions: Actions = {
 	},
 
 	postponeTodo: async ({ locals, request }) => {
+		const user = locals.user!;
 		const fd = await request.formData();
 		const todoId = String(fd.get('todoId') ?? '');
-		const todayStr = toLocalDateString(new Date(), locals.user!.timezone);
-		const res = await postponeTodo(locals.user!.id, todoId, addDays(todayStr, 1));
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await postponeTodo(user.id, todoId, addDays(activeDateStr, 1));
 		if (!res.ok) return fail(404, { error: 'Todo not found' });
 		return { ok: true };
 	},

@@ -29,8 +29,8 @@
 		onClose
 	}: Props = $props();
 
-	let bedTime = $state('23:30');
-	let wakeTime = $state('07:30');
+	let bedTime = $state('23:00');
+	let wakeTime = $state('08:00');
 	let quality = $state<number | null>(4);
 	let notes = $state('');
 	let saving = $state(false);

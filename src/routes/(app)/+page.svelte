@@ -130,7 +130,9 @@
 	);
 
 	let nextTimelineId = $derived(
-		filteredTimeline.find((i) => !i.completed && i.time >= data.today.currentTimeHHMM)?.id ??
+		filteredTimeline.find(
+			(i) => !i.completed && i.dayOffsetMinutes >= data.today.dayCycle.currentDayOffsetMinutes
+		)?.id ??
 			filteredTimeline.find((i) => !i.completed)?.id ??
 			null
 	);
@@ -269,7 +271,15 @@
 <div class="space-y-7">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-semibold tracking-tight">{m.today_title()}</h1>
+			<div class="flex flex-wrap items-center gap-2">
+				<h1 class="text-2xl font-semibold tracking-tight">{m.today_title()}</h1>
+				{#if data.today.dayCycle.isAfterMidnightNow}
+					<Badge variant="outline" class="gap-1 font-normal text-muted-foreground">
+						<Moon class="size-3 text-indigo-500" />
+						Late night · resets {data.today.dayCycle.rolloverHHMM}
+					</Badge>
+				{/if}
+			</div>
 			<p class="text-sm text-muted-foreground">{formattedToday}</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
@@ -400,6 +410,14 @@
 												>
 													{item.title}
 												</span>
+											{/if}
+											{#if item.isAfterMidnight}
+												<Badge
+													variant="outline"
+													class="px-1.5 py-0 text-[11px] font-normal text-muted-foreground"
+												>
+													After midnight
+												</Badge>
 											{/if}
 											{#if isNext}
 												<Badge variant="default">Up next</Badge>

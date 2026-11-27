@@ -18,7 +18,8 @@ import {
 	updateRoutine,
 	updateRoutineEstimate
 } from '#lib/server/services/routine.service.js';
-import { addDays, toLocalDateString } from '#lib/utils/date.js';
+import { resolveActiveDay } from '#lib/server/domain/day-cycle.js';
+import { addDays } from '#lib/utils/date.js';
 
 function parseJsonArray<T>(raw: FormDataEntryValue | null, fallback: T[]): T[] {
 	if (!raw || typeof raw !== 'string') return fallback;
@@ -32,8 +33,14 @@ function parseJsonArray<T>(raw: FormDataEntryValue | null, fallback: T[]): T[] {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = locals.user!;
+	const { activeDateStr } = resolveActiveDay(
+		new Date(),
+		user.timezone,
+		user.wakeTime,
+		user.bedTime
+	);
 	const [detail, groups, userActivities, userCategories, tags] = await Promise.all([
-		getRoutineDetails(user.id, params.id, user.timezone),
+		getRoutineDetails(user.id, params.id, user.timezone, activeDateStr),
 		listRoutineGroups(user.id),
 		db
 			.select({ id: activities.id, name: activities.name })
@@ -59,11 +66,19 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 export const actions: Actions = {
 	complete: async ({ locals, params, request }) => {
+		const user = locals.user!;
 		const fd = await request.formData();
 		const rawDur = fd.get('actualDurationSeconds');
 		const actualDurationSeconds = rawDur ? Number(rawDur) : null;
-		const res = await completeRoutine(locals.user!.id, locals.user!.timezone, {
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await completeRoutine(user.id, user.timezone, {
 			routineId: params.id,
+			activeDateStr,
 			actualDurationSeconds:
 				actualDurationSeconds && Number.isFinite(actualDurationSeconds)
 					? actualDurationSeconds
@@ -80,20 +95,40 @@ export const actions: Actions = {
 	},
 
 	postpone: async ({ locals, params }) => {
-		const todayStr = toLocalDateString(new Date(), locals.user!.timezone);
-		const res = await postponeRoutine(locals.user!.id, params.id, addDays(todayStr, 1));
+		const user = locals.user!;
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await postponeRoutine(user.id, params.id, addDays(activeDateStr, 1));
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},
 
 	skip: async ({ locals, params }) => {
-		const res = await skipRoutineOccurrence(locals.user!.id, params.id, locals.user!.timezone);
+		const user = locals.user!;
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await skipRoutineOccurrence(user.id, params.id, user.timezone, activeDateStr);
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},
 
 	pullToToday: async ({ locals, params }) => {
-		const res = await pullRoutineToToday(locals.user!.id, params.id, locals.user!.timezone);
+		const user = locals.user!;
+		const { activeDateStr } = resolveActiveDay(
+			new Date(),
+			user.timezone,
+			user.wakeTime,
+			user.bedTime
+		);
+		const res = await pullRoutineToToday(user.id, params.id, user.timezone, activeDateStr);
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},

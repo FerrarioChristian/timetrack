@@ -21,6 +21,7 @@ import {
 	normalizeTargetWeekdays,
 	type RoutineStatus
 } from '#lib/server/domain/recurrence.js';
+import { getDayCycleOffsetMinutes } from '#lib/server/domain/day-cycle.js';
 import {
 	buildConsistencyHeatmap,
 	type HeatmapCompletionInput,
@@ -146,10 +147,12 @@ export function resolveRoutineCategoryId(params: {
 
 export async function getRoutinesPageData(
 	userId: string,
-	timeZone: string
+	timeZone: string,
+	options?: { activeDateStr?: string; rolloverMinutes?: number }
 ): Promise<RoutinesPageData> {
 	const now = new Date();
-	const todayStr = toLocalDateString(now, timeZone);
+	const todayStr = options?.activeDateStr ?? toLocalDateString(now, timeZone);
+	const rolloverMinutes = options?.rolloverMinutes ?? 0;
 	const weekStartStr = startOfIsoWeek(todayStr);
 	const { year, month } = getMonthYear(todayStr);
 	const monthStartStr = startOfMonth(year, month);
@@ -307,12 +310,28 @@ export async function getRoutinesPageData(
 		};
 	});
 
-	const dueRoutines = views.filter((r) => r.isDueOrOverdue);
+	const compareRoutineByDayCycle = (a: RoutineView, b: RoutineView): number => {
+		if (a.preferredTime && b.preferredTime) {
+			const diff =
+				getDayCycleOffsetMinutes(a.preferredTime, rolloverMinutes) -
+				getDayCycleOffsetMinutes(b.preferredTime, rolloverMinutes);
+			if (diff !== 0) return diff;
+		} else if (a.preferredTime) {
+			return -1;
+		} else if (b.preferredTime) {
+			return 1;
+		}
+		return a.name.localeCompare(b.name);
+	};
+
+	const dueRoutines = views.filter((r) => r.isDueOrOverdue).sort(compareRoutineByDayCycle);
 	const postponedRoutines = views.filter((r) => r.status === 'POSTPONED');
 
 	// Standalone (0 groups) routines
 	const standaloneViews = views.filter((r) => r.groups.length === 0);
-	const standaloneDueRoutines = standaloneViews.filter((r) => r.isDueOrOverdue);
+	const standaloneDueRoutines = standaloneViews
+		.filter((r) => r.isDueOrOverdue)
+		.sort(compareRoutineByDayCycle);
 	const standaloneUpcomingSoonRoutines = standaloneViews
 		.filter(
 			(r) =>
@@ -335,7 +354,7 @@ export async function getRoutinesPageData(
 
 	const sessionSummaries: RoutineSessionSummary[] = groups.map((g) => {
 		const list = routinesByGroupId.get(g.id) ?? [];
-		const due = list.filter((r) => r.isDueOrOverdue);
+		const due = list.filter((r) => r.isDueOrOverdue).sort(compareRoutineByDayCycle);
 		const upcomingSoon = list
 			.filter(
 				(r) =>
@@ -722,7 +741,8 @@ export async function postponeRoutine(
 export async function skipRoutineOccurrence(
 	userId: string,
 	routineId: string,
-	timeZone: string
+	timeZone: string,
+	activeDateStr?: string
 ): Promise<{ ok: true; skippedUntil: string } | { ok: false; error: 'NOT_FOUND' }> {
 	const [routine] = await db
 		.select({
@@ -737,7 +757,7 @@ export async function skipRoutineOccurrence(
 
 	if (!routine) return { ok: false, error: 'NOT_FOUND' };
 
-	const todayStr = toLocalDateString(new Date(), timeZone);
+	const todayStr = activeDateStr ?? toLocalDateString(new Date(), timeZone);
 	const skippedUntil = computeSkipUntilDate(routine, todayStr);
 
 	await db
@@ -755,9 +775,10 @@ export async function skipRoutineOccurrence(
 export async function pullRoutineToToday(
 	userId: string,
 	routineId: string,
-	timeZone: string
+	timeZone: string,
+	activeDateStr?: string
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const todayStr = toLocalDateString(new Date(), timeZone);
+	const todayStr = activeDateStr ?? toLocalDateString(new Date(), timeZone);
 	const updated = await db
 		.update(routines)
 		.set({
@@ -817,9 +838,10 @@ export interface RoutineDetailView {
 export async function getRoutineDetails(
 	userId: string,
 	routineId: string,
-	timeZone: string
+	timeZone: string,
+	activeDateStr?: string
 ): Promise<RoutineDetailView | null> {
-	const todayStr = toLocalDateString(new Date(), timeZone);
+	const todayStr = activeDateStr ?? toLocalDateString(new Date(), timeZone);
 
 	const [row] = await db
 		.select({
@@ -1015,10 +1037,11 @@ export async function completeRoutine(
 		routineId: string;
 		actualDurationSeconds?: number | null;
 		notes?: string | null;
+		activeDateStr?: string;
 	}
 ): Promise<{ ok: true; completionId: string } | { ok: false; error: 'NOT_FOUND' }> {
 	const now = new Date();
-	const todayStr = toLocalDateString(now, timeZone);
+	const todayStr = input.activeDateStr ?? toLocalDateString(now, timeZone);
 
 	return db.transaction(async (tx) => {
 		const [routine] = await tx
@@ -1141,14 +1164,16 @@ export async function undoLastRoutineCompletion(
 export async function completeBatchRoutineSession(
 	userId: string,
 	timeZone: string,
-	items: Array<{ routineId: string; actualDurationSeconds: number; notes?: string | null }>
+	items: Array<{ routineId: string; actualDurationSeconds: number; notes?: string | null }>,
+	activeDateStr?: string
 ): Promise<{ completedCount: number }> {
 	let completedCount = 0;
 	for (const item of items) {
 		const res = await completeRoutine(userId, timeZone, {
 			routineId: item.routineId,
 			actualDurationSeconds: item.actualDurationSeconds,
-			notes: item.notes ?? 'Completed via Session Runner'
+			notes: item.notes ?? 'Completed via Session Runner',
+			activeDateStr
 		});
 		if (res.ok) completedCount++;
 	}

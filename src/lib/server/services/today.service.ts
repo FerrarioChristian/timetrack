@@ -16,10 +16,16 @@ import {
 	type DailyBudgetResult
 } from '#lib/server/domain/budget.js';
 import {
+	computeDayRolloverMinutes,
+	formatMinutesToHHMM,
+	getDayCycleOffsetMinutes,
+	isAfterMidnightInDayCycle,
+	resolveActiveDay
+} from '#lib/server/domain/day-cycle.js';
+import {
 	computeRawSecondsInRange,
 	computeWallClockSecondsInRange
 } from '#lib/server/domain/duration.js';
-import { addDays, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 import { DEMO_USERNAME, ensureFreshDemoSessions } from './demo-seeder.service.js';
 import { findUserByUsername } from './auth.service.js';
 import { listActiveSessions, type ActiveSessionView } from './session.service.js';
@@ -43,6 +49,8 @@ export interface TodayTimelineItem {
 	id: string;
 	kind: 'ROUTINE' | 'TODO' | 'PLAN';
 	time: string; // 'HH:MM'
+	dayOffsetMinutes: number;
+	isAfterMidnight: boolean;
 	title: string;
 	subtitle: string | null;
 	estimatedMinutes: number | null;
@@ -82,6 +90,14 @@ export interface QuickStartActivityView {
 export interface TodayCommandCenterData {
 	todayStr: string;
 	currentTimeHHMM: string;
+	dayCycle: {
+		activeDateStr: string;
+		calendarDateStr: string;
+		rolloverMinutes: number;
+		rolloverHHMM: string;
+		isAfterMidnightNow: boolean;
+		currentDayOffsetMinutes: number;
+	};
 	tags: TagRef[];
 	activityTagsById: Record<string, TagRef[]>;
 	schedule: {
@@ -105,15 +121,6 @@ export interface TodayCommandCenterData {
 	quickActivities: QuickStartActivityView[];
 }
 
-function getCurrentTimeHHMM(date: Date, timeZone: string): string {
-	return new Intl.DateTimeFormat('en-GB', {
-		timeZone,
-		hour: '2-digit',
-		minute: '2-digit',
-		hour12: false
-	}).format(date);
-}
-
 export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCommandCenterData> {
 	if (user.username === DEMO_USERNAME) {
 		const fullDemo = await findUserByUsername(DEMO_USERNAME);
@@ -123,10 +130,11 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	}
 
 	const now = new Date();
-	const todayStr = toLocalDateString(now, user.timezone);
-	const currentTimeHHMM = getCurrentTimeHHMM(now, user.timezone);
-	const dayStartUtc = zonedDateTimeToUtc(todayStr, 0, 0, 0, user.timezone);
-	const dayEndUtc = zonedDateTimeToUtc(addDays(todayStr, 1), 0, 0, 0, user.timezone);
+	const dayCycle = resolveActiveDay(now, user.timezone, user.wakeTime, user.bedTime);
+	const todayStr = dayCycle.activeDateStr;
+	const currentTimeHHMM = dayCycle.currentTimeHHMM;
+	const dayStartUtc = dayCycle.activeWindowStartUtc;
+	const dayEndUtc = dayCycle.activeWindowEndUtc;
 
 	const [
 		todaySessions,
@@ -154,7 +162,10 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			),
 		listRoutineTimeEntriesInRange(user.id, dayStartUtc, dayEndUtc),
 		listActiveSessions(user.id),
-		getRoutinesPageData(user.id, user.timezone),
+		getRoutinesPageData(user.id, user.timezone, {
+			activeDateStr: todayStr,
+			rolloverMinutes: dayCycle.rolloverMinutes
+		}),
 		listPlannedTodosForRange({
 			userId: user.id,
 			rangeStart: todayStr,
@@ -297,7 +308,21 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		activityTagsById[aid] = list;
 	}
 
-	// Build chronological time-anchored timeline
+	// If user's default schedule is pre-midnight, still adapt timeline ordering
+	// when today's logged sleep shows an overnight schedule (e.g. woke at 13:00 after bed at 04:00).
+	const loggedRolloverMinutes =
+		sleep.todayLog?.wakeTimeLabel && sleep.todayLog?.bedTimeLabel
+			? computeDayRolloverMinutes(sleep.todayLog.wakeTimeLabel, sleep.todayLog.bedTimeLabel)
+			: 0;
+	const timelineRolloverMinutes =
+		dayCycle.rolloverMinutes > 0 ? dayCycle.rolloverMinutes : loggedRolloverMinutes;
+	const timelineRolloverHHMM = formatMinutesToHHMM(timelineRolloverMinutes);
+	const currentDayOffsetMinutes = getDayCycleOffsetMinutes(
+		currentTimeHHMM,
+		timelineRolloverMinutes
+	);
+
+	// Build chronological time-anchored timeline ordered by the user's waking day cycle
 	const scheduledTimeline: TodayTimelineItem[] = [];
 	for (const r of [...routinesData.dueRoutines, ...completedRoutinesToday]) {
 		if (r.preferredTime) {
@@ -305,6 +330,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				id: `routine:${r.id}`,
 				kind: 'ROUTINE',
 				time: r.preferredTime,
+				dayOffsetMinutes: getDayCycleOffsetMinutes(r.preferredTime, timelineRolloverMinutes),
+				isAfterMidnight: isAfterMidnightInDayCycle(r.preferredTime, timelineRolloverMinutes),
 				title: r.name,
 				subtitle: r.sessionGroup,
 				estimatedMinutes: r.estimatedMinutes,
@@ -321,6 +348,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				id: `todo:${t.id}`,
 				kind: 'TODO',
 				time: t.preferredTime,
+				dayOffsetMinutes: getDayCycleOffsetMinutes(t.preferredTime, timelineRolloverMinutes),
+				isAfterMidnight: isAfterMidnightInDayCycle(t.preferredTime, timelineRolloverMinutes),
 				title: t.title,
 				subtitle: t.activityName,
 				estimatedMinutes: t.estimatedMinutes,
@@ -338,6 +367,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				id: `plan:${p.id}`,
 				kind: 'PLAN',
 				time: p.startTime,
+				dayOffsetMinutes: getDayCycleOffsetMinutes(p.startTime, timelineRolloverMinutes),
+				isAfterMidnight: isAfterMidnightInDayCycle(p.startTime, timelineRolloverMinutes),
 				title: p.title,
 				subtitle: p.activityName ?? p.itemType,
 				estimatedMinutes: p.plannedMinutes,
@@ -349,7 +380,9 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			});
 		}
 	}
-	scheduledTimeline.sort((a, b) => a.time.localeCompare(b.time));
+	scheduledTimeline.sort(
+		(a, b) => a.dayOffsetMinutes - b.dayOffsetMinutes || a.title.localeCompare(b.title)
+	);
 
 	const activeIds = new Set(activeSessions.map((s) => s.activityId));
 	const dueSessionGroups = routinesData.sessionSummaries.filter((s) => s.dueTasks > 0);
@@ -366,6 +399,14 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	return {
 		todayStr,
 		currentTimeHHMM,
+		dayCycle: {
+			activeDateStr: dayCycle.activeDateStr,
+			calendarDateStr: dayCycle.calendarDateStr,
+			rolloverMinutes: timelineRolloverMinutes,
+			rolloverHHMM: timelineRolloverHHMM,
+			isAfterMidnightNow: dayCycle.isAfterMidnightNow,
+			currentDayOffsetMinutes
+		},
 		tags: routinesData.tags,
 		activityTagsById,
 		schedule: {
