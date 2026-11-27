@@ -15,6 +15,7 @@ import {
 import { getRoutinesAndCompletionsForCalendar } from './routine.service.js';
 import { listPlannedTodosForRange, type ActivityTodoView } from './todo.service.js';
 import { getSleepLogsForRange } from './sleep.service.js';
+import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 import {
 	addDays,
 	endOfIsoWeek,
@@ -188,60 +189,62 @@ export async function getCalendarRangeView(params: {
 	const fetchFromUtc = zonedDateTimeToUtc(addDays(gridStart, -1), 0, 0, 0, timeZone);
 	const fetchToUtc = zonedDateTimeToUtc(addDays(gridEnd, 1), 23, 59, 59, timeZone);
 
-	const [planRows, sessionRows, routineBundle, plannedTodoRows, sleepMap] = await Promise.all([
-		db
-			.select({
-				id: dailyPlanItems.id,
-				date: dailyPlanItems.date,
-				title: dailyPlanItems.title,
-				itemType: dailyPlanItems.itemType,
-				plannedMinutes: dailyPlanItems.plannedMinutes,
-				activityId: dailyPlanItems.activityId,
-				activityName: activities.name,
-				startTime: dailyPlanItems.startTime,
-				completed: dailyPlanItems.completed,
-				sortOrder: dailyPlanItems.sortOrder,
-				notes: dailyPlanItems.notes
-			})
-			.from(dailyPlanItems)
-			.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
-			.where(
-				and(
-					eq(dailyPlanItems.userId, userId),
-					gte(dailyPlanItems.date, gridStart),
-					lte(dailyPlanItems.date, gridEnd)
+	const [planRows, sessionRows, routineEntries, routineBundle, plannedTodoRows, sleepMap] =
+		await Promise.all([
+			db
+				.select({
+					id: dailyPlanItems.id,
+					date: dailyPlanItems.date,
+					title: dailyPlanItems.title,
+					itemType: dailyPlanItems.itemType,
+					plannedMinutes: dailyPlanItems.plannedMinutes,
+					activityId: dailyPlanItems.activityId,
+					activityName: activities.name,
+					startTime: dailyPlanItems.startTime,
+					completed: dailyPlanItems.completed,
+					sortOrder: dailyPlanItems.sortOrder,
+					notes: dailyPlanItems.notes
+				})
+				.from(dailyPlanItems)
+				.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
+				.where(
+					and(
+						eq(dailyPlanItems.userId, userId),
+						gte(dailyPlanItems.date, gridStart),
+						lte(dailyPlanItems.date, gridEnd)
+					)
 				)
-			)
-			.orderBy(
-				asc(dailyPlanItems.date),
-				asc(dailyPlanItems.sortOrder),
-				asc(dailyPlanItems.createdAt)
-			),
-		db
-			.select({
-				id: activitySessions.id,
-				activityId: activitySessions.activityId,
-				activityName: activities.name,
-				categoryName: categories.name,
-				categoryColor: categories.color,
-				startAt: activitySessions.startAt,
-				endAt: activitySessions.endAt
-			})
-			.from(activitySessions)
-			.innerJoin(activities, eq(activitySessions.activityId, activities.id))
-			.leftJoin(categories, eq(activities.categoryId, categories.id))
-			.where(
-				and(
-					eq(activitySessions.userId, userId),
-					lte(activitySessions.startAt, fetchToUtc),
-					or(isNull(activitySessions.endAt), gte(activitySessions.endAt, fetchFromUtc))
+				.orderBy(
+					asc(dailyPlanItems.date),
+					asc(dailyPlanItems.sortOrder),
+					asc(dailyPlanItems.createdAt)
+				),
+			db
+				.select({
+					id: activitySessions.id,
+					activityId: activitySessions.activityId,
+					activityName: activities.name,
+					categoryName: categories.name,
+					categoryColor: categories.color,
+					startAt: activitySessions.startAt,
+					endAt: activitySessions.endAt
+				})
+				.from(activitySessions)
+				.innerJoin(activities, eq(activitySessions.activityId, activities.id))
+				.leftJoin(categories, eq(activities.categoryId, categories.id))
+				.where(
+					and(
+						eq(activitySessions.userId, userId),
+						lte(activitySessions.startAt, fetchToUtc),
+						or(isNull(activitySessions.endAt), gte(activitySessions.endAt, fetchFromUtc))
+					)
 				)
-			)
-			.orderBy(asc(activitySessions.startAt)),
-		getRoutinesAndCompletionsForCalendar(userId, gridStart, gridEnd),
-		listPlannedTodosForRange({ userId, rangeStart: gridStart, rangeEnd: gridEnd }),
-		getSleepLogsForRange(userId, gridStart, gridEnd)
-	]);
+				.orderBy(asc(activitySessions.startAt)),
+			listRoutineTimeEntriesInRange(userId, fetchFromUtc, fetchToUtc),
+			getRoutinesAndCompletionsForCalendar(userId, gridStart, gridEnd),
+			listPlannedTodosForRange({ userId, rangeStart: gridStart, rangeEnd: gridEnd }),
+			getSleepLogsForRange(userId, gridStart, gridEnd)
+		]);
 
 	const todosByDate = new Map<string, ActivityTodoView[]>();
 	for (const t of plannedTodoRows) {
@@ -324,6 +327,7 @@ export async function getCalendarRangeView(params: {
 	let eventsCompleted = 0;
 	let eventsTotal = 0;
 
+	const combinedTrackedSpans = [...sessionRows, ...routineEntries];
 	let cursor = gridStart;
 	while (cursor <= gridEnd) {
 		const isCurrentPeriod = cursor >= periodStart && cursor <= periodEnd;
@@ -336,7 +340,12 @@ export async function getCalendarRangeView(params: {
 
 		const dayStartUtc = zonedDateTimeToUtc(cursor, 0, 0, 0, timeZone);
 		const dayEndUtc = zonedDateTimeToUtc(addDays(cursor, 1), 0, 0, 0, timeZone);
-		const trackedSeconds = computeWallClockSecondsInRange(sessionRows, dayStartUtc, dayEndUtc, now);
+		const trackedSeconds = computeWallClockSecondsInRange(
+			combinedTrackedSpans,
+			dayStartUtc,
+			dayEndUtc,
+			now
+		);
 		const targetMinutes =
 			workTargets.reduce((acc, wt) => acc + wt.plannedMinutes, 0) +
 			plannedTodos.reduce((acc, t) => acc + (t.estimatedMinutes ?? 0), 0);

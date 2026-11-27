@@ -36,6 +36,7 @@ import {
 	type CompactTodoRef
 } from './todo.service.js';
 import { getSleepSummary, type SleepSummary } from './sleep.service.js';
+import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 
 export interface TodayTimelineItem {
 	id: string;
@@ -88,6 +89,8 @@ export interface TodayCommandCenterData {
 	activeSessions: ActiveSessionView[];
 	scheduledTimeline: TodayTimelineItem[];
 	dueSessionGroups: RoutineSessionSummary[];
+	standaloneDueRoutines: RoutineView[];
+	standaloneUpcomingSoonRoutines: RoutineView[];
 	dueRoutines: RoutineView[];
 	postponedRoutines: RoutineView[];
 	completedRoutinesToday: RoutineView[];
@@ -122,6 +125,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 
 	const [
 		todaySessions,
+		todayRoutineEntries,
 		activeSessions,
 		routinesData,
 		plannedTodos,
@@ -143,6 +147,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 					or(isNull(activitySessions.endAt), gte(activitySessions.endAt, dayStartUtc))
 				)
 			),
+		listRoutineTimeEntriesInRange(user.id, dayStartUtc, dayEndUtc),
 		listActiveSessions(user.id),
 		getRoutinesPageData(user.id, user.timezone),
 		listPlannedTodosForRange({
@@ -186,13 +191,19 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		listOpenTodosByActivity(user.id)
 	]);
 
+	const combinedTodaySpans = [...todaySessions, ...todayRoutineEntries];
 	const trackedWallClockSeconds = computeWallClockSecondsInRange(
-		todaySessions,
+		combinedTodaySpans,
 		dayStartUtc,
 		dayEndUtc,
 		now
 	);
-	const trackedRawSeconds = computeRawSecondsInRange(todaySessions, dayStartUtc, dayEndUtc, now);
+	const trackedRawSeconds = computeRawSecondsInRange(
+		combinedTodaySpans,
+		dayStartUtc,
+		dayEndUtc,
+		now
+	);
 
 	const completedRoutinesToday = routinesData.routines.filter(
 		(r) => r.status === 'COMPLETED_TODAY'
@@ -344,6 +355,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		activeSessions,
 		scheduledTimeline,
 		dueSessionGroups,
+		standaloneDueRoutines: routinesData.standaloneDueRoutines,
+		standaloneUpcomingSoonRoutines: routinesData.standaloneUpcomingSoonRoutines,
 		dueRoutines: routinesData.dueRoutines,
 		postponedRoutines: routinesData.postponedRoutines,
 		completedRoutinesToday,

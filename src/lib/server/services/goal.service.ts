@@ -17,6 +17,7 @@ import {
 	toLocalDateString,
 	zonedDateTimeToUtc
 } from '#lib/utils/date.js';
+import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 
 export interface GoalProgressView {
 	id: string;
@@ -48,7 +49,7 @@ export async function listGoalsWithProgress(
 	// Fetch 1 day earlier so sessions crossing midnight into the period start are captured
 	const fetchFromUtc = zonedDateTimeToUtc(addDays(earliestStr, -1), 0, 0, 0, timeZone);
 
-	const [goalRows, sessionRows] = await Promise.all([
+	const [goalRows, sessionRows, routineEntries] = await Promise.all([
 		db
 			.select({
 				id: goals.id,
@@ -81,8 +82,19 @@ export async function listGoalsWithProgress(
 					eq(activitySessions.userId, userId),
 					or(isNull(activitySessions.endAt), gte(activitySessions.endAt, fetchFromUtc))
 				)
-			)
+			),
+		listRoutineTimeEntriesInRange(userId, fetchFromUtc, new Date(now.getTime() + 60_000))
 	]);
+
+	const unifiedSessions = [
+		...sessionRows,
+		...routineEntries.map((r) => ({
+			activityId: '',
+			categoryId: r.categoryId,
+			startAt: r.startAt,
+			endAt: r.endAt
+		}))
+	];
 
 	return goalRows.map((g) => {
 		const progress = computeGoalProgress({
@@ -93,7 +105,7 @@ export async function listGoalsWithProgress(
 				categoryId: g.categoryId,
 				activityId: g.activityId
 			},
-			sessions: sessionRows,
+			sessions: unifiedSessions,
 			timeZone,
 			now
 		});

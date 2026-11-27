@@ -159,33 +159,43 @@
 	<div class="grid gap-6 lg:grid-cols-2">
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Top Activities ({periodLabel})</Card.Title>
+				<Card.Title>Top Activities & Routines ({periodLabel})</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				{#if data.stats.topActivities.length === 0}
-					<p class="py-8 text-center text-sm text-muted-foreground">No tracked activities yet.</p>
+					<p class="py-8 text-center text-sm text-muted-foreground">
+						No tracked activities or completed routines yet.
+					</p>
 				{:else}
 					<Table.Root>
 						<Table.Header>
 							<Table.Row>
-								<Table.Head>Activity</Table.Head>
+								<Table.Head>Item</Table.Head>
 								<Table.Head>Category</Table.Head>
 								<Table.Head class="text-right">Time</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
-							{#each data.stats.topActivities as act (act.id)}
+							{#each data.stats.topActivities as act (`${act.kind}:${act.id}`)}
 								{@const focus = getFocusMeta(act.focusLevel)}
 								{@const color = getCategoryColor(act.categoryColor)}
 								<Table.Row>
 									<Table.Cell>
-										<a
-											href="/activities/{act.id}"
-											class="inline-flex items-center gap-2 font-medium hover:underline"
-										>
-											<span class="size-2 rounded-full {focus.dotClass}" title={focus.label}></span>
-											{act.name}
-										</a>
+										<div class="flex items-center gap-2">
+											<a
+												href={act.kind === 'ROUTINE'
+													? `/routines/${act.id}`
+													: `/activities/${act.id}`}
+												class="inline-flex items-center gap-2 font-medium hover:underline"
+											>
+												<span class="size-2 rounded-full {focus.dotClass}" title={focus.label}
+												></span>
+												{act.name}
+											</a>
+											{#if act.kind === 'ROUTINE'}
+												<Badge variant="secondary" class="font-normal">Routine</Badge>
+											{/if}
+										</div>
 									</Table.Cell>
 									<Table.Cell>
 										{#if act.categoryName}

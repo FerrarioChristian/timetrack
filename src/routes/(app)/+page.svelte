@@ -22,6 +22,7 @@
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
 	import ActiveSessionsStrip from '#lib/components/dashboard/ActiveSessionsStrip.svelte';
 	import RoutineSessionGroup from '#lib/components/routines/RoutineSessionGroup.svelte';
+	import RoutineRow from '#lib/components/routines/RoutineRow.svelte';
 	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import SleepLogDialog from '#lib/components/sleep/SleepLogDialog.svelte';
@@ -142,6 +143,12 @@
 			})
 			.filter((s) => s.dueTasks > 0);
 	});
+
+	let filteredStandaloneDue = $derived(
+		selectedFocus === 'all'
+			? data.today.standaloneDueRoutines
+			: data.today.standaloneDueRoutines.filter((r) => r.focusLevel === selectedFocus)
+	);
 
 	let totalCompletedCount = $derived(
 		data.today.completedTodosToday.length + data.today.completedRoutinesToday.length
@@ -535,7 +542,7 @@
 					<Button href="/routines" variant="ghost" size="sm">Manage all</Button>
 				</div>
 
-				{#if filteredRoutineGroups.length === 0}
+				{#if filteredRoutineGroups.length === 0 && filteredStandaloneDue.length === 0}
 					<div
 						class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-10 text-center"
 					>
@@ -557,6 +564,27 @@
 							onEdit={() => goto('/routines?tab=all')}
 						/>
 					{/each}
+
+					{#if filteredStandaloneDue.length > 0}
+						<div class="space-y-2 pt-1">
+							{#if filteredRoutineGroups.length > 0}
+								<p class="text-xs font-medium text-muted-foreground">Standalone Routines</p>
+							{/if}
+							<div class="divide-y border-t">
+								{#each filteredStandaloneDue as routine (routine.id)}
+									<RoutineRow
+										{routine}
+										showCategoryBadge={true}
+										onOpenTimer={(r) => {
+											timerRoutine = r;
+											timerOpen = true;
+										}}
+										onEdit={() => goto('/routines?tab=all')}
+									/>
+								{/each}
+							</div>
+						</div>
+					{/if}
 				{/if}
 			</section>
 

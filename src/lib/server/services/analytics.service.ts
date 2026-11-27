@@ -17,6 +17,7 @@ import type { CategoryBreakdownItem } from '#lib/server/domain/stats.js';
 import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 import { getRoutinesPageData, type RoutineStatsView } from './routine.service.js';
 import { getSleepSummary, type SleepSummary } from './sleep.service.js';
+import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 import type { HeatmapCompletionInput } from '#lib/domain/heatmap.js';
 
 export type StatsPeriod = 'today' | 'week' | 'month';
@@ -30,6 +31,7 @@ export interface FocusBreakdownItem {
 
 export interface TopActivityStat {
 	id: string;
+	kind: 'ACTIVITY' | 'ROUTINE';
 	name: string;
 	categoryName: string | null;
 	categoryColor: string;
@@ -84,7 +86,7 @@ export async function getStatisticsPageData(
 	const rangeStartUtc = zonedDateTimeToUtc(rangeStartStr, 0, 0, 0, user.timezone);
 	const rangeEndUtc = zonedDateTimeToUtc(tomorrowStr, 0, 0, 0, user.timezone);
 
-	const [sessionRows, routinesData, sleep] = await Promise.all([
+	const [sessionRows, routineEntries, routinesData, sleep] = await Promise.all([
 		db
 			.select({
 				id: activitySessions.id,
@@ -111,12 +113,13 @@ export async function getStatisticsPageData(
 					or(isNull(activitySessions.endAt), gte(activitySessions.endAt, rangeStartUtc))
 				)
 			),
+		listRoutineTimeEntriesInRange(user.id, rangeStartUtc, rangeEndUtc),
 		getRoutinesPageData(user.id, user.timezone),
 		getSleepSummary(user.id, user.timezone, todayStr)
 	]);
 
 	const wallClockSeconds = computeWallClockSecondsInRange(
-		sessionRows,
+		[...sessionRows, ...routineEntries],
 		rangeStartUtc,
 		rangeEndUtc,
 		now
@@ -128,7 +131,7 @@ export async function getStatisticsPageData(
 		{ categoryId: string | null; categoryName: string; color: string; seconds: number }
 	>();
 	const byFocus: Record<FocusLevel, number> = { HIGH: 0, MEDIUM: 0, LOW: 0 };
-	const byActivity = new Map<string, TopActivityStat>();
+	const byItem = new Map<string, TopActivityStat>();
 	const byTodo = new Map<string, TopTodoStat>();
 
 	for (const s of sessionRows) {
@@ -152,13 +155,15 @@ export async function getStatisticsPageData(
 			});
 		}
 
-		const actEntry = byActivity.get(s.activityId);
+		const itemKey = `act:${s.activityId}`;
+		const actEntry = byItem.get(itemKey);
 		if (actEntry) {
 			actEntry.seconds += sec;
 			actEntry.sessionCount += 1;
 		} else {
-			byActivity.set(s.activityId, {
+			byItem.set(itemKey, {
 				id: s.activityId,
+				kind: 'ACTIVITY',
 				name: s.activityName,
 				categoryName: s.categoryName,
 				categoryColor: s.categoryColor ?? 'slate',
@@ -182,6 +187,46 @@ export async function getStatisticsPageData(
 					seconds: sec
 				});
 			}
+		}
+	}
+
+	// Include all routine completions (with resolved category & focus) as first-class tracked time
+	for (const r of routineEntries) {
+		const sec = clipSessionSecondsToRange(r, rangeStartUtc, rangeEndUtc, now);
+		if (sec <= 0) continue;
+
+		rawAttributedSeconds += sec;
+		byFocus[r.focusLevel] += sec;
+
+		const catKey = r.categoryId ?? '__uncategorized__';
+		const catEntry = byCategory.get(catKey);
+		if (catEntry) {
+			catEntry.seconds += sec;
+		} else {
+			byCategory.set(catKey, {
+				categoryId: r.categoryId,
+				categoryName: r.categoryName ?? 'Uncategorized',
+				color: r.categoryColor,
+				seconds: sec
+			});
+		}
+
+		const itemKey = `rt:${r.routineId}`;
+		const rtEntry = byItem.get(itemKey);
+		if (rtEntry) {
+			rtEntry.seconds += sec;
+			rtEntry.sessionCount += 1;
+		} else {
+			byItem.set(itemKey, {
+				id: r.routineId,
+				kind: 'ROUTINE',
+				name: r.routineName,
+				categoryName: r.categoryName,
+				categoryColor: r.categoryColor,
+				focusLevel: r.focusLevel,
+				seconds: sec,
+				sessionCount: 1
+			});
 		}
 	}
 
@@ -211,9 +256,9 @@ export async function getStatisticsPageData(
 		multitaskedBonusSeconds: Math.max(0, rawAttributedSeconds - wallClockSeconds),
 		categoryBreakdown,
 		focusBreakdown,
-		topActivities: Array.from(byActivity.values())
+		topActivities: Array.from(byItem.values())
 			.sort((a, b) => b.seconds - a.seconds)
-			.slice(0, 10),
+			.slice(0, 12),
 		topTodos: Array.from(byTodo.values())
 			.sort((a, b) => b.seconds - a.seconds)
 			.slice(0, 10),
