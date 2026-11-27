@@ -76,4 +76,51 @@ describe('Calendar routine projection', () => {
 		expect(projected['2026-11-27']?.some((e) => e.routineId === 'r-weekly')).toBe(true);
 		expect(projected['2026-12-04']?.some((e) => e.routineId === 'r-weekly')).toBe(true);
 	});
+
+	test('projects a routine pulled into tomorrow onto tomorrow without duplicating the original cycle day', () => {
+		const pulledRoutines: ProjectableRoutine[] = [
+			{
+				id: 'r-pulled-interval',
+				name: 'Clean Mirror',
+				sessionGroup: 'Bathroom',
+				estimatedMinutes: 10,
+				recurrenceType: 'DAYS_INTERVAL',
+				frequencyDays: 4,
+				targetDaysOfWeek: null,
+				lastCompletedDate: '2026-11-24', // normally due Nov 28
+				pulledToDate: '2026-11-26' // pulled into tomorrow (Nov 26)
+			},
+			{
+				id: 'r-pulled-weekly',
+				name: 'Weekly Retro',
+				sessionGroup: 'Growth',
+				estimatedMinutes: 15,
+				recurrenceType: 'WEEKLY_DAYS',
+				frequencyDays: null,
+				targetDaysOfWeek: [5], // Friday Nov 27
+				lastCompletedDate: '2026-11-20',
+				pulledToDate: '2026-11-26' // pulled into tomorrow Thursday Nov 26
+			}
+		];
+
+		const projected = projectRoutinesForRange({
+			routines: pulledRoutines,
+			completions: [],
+			rangeStart: '2026-11-25',
+			rangeEnd: '2026-12-04',
+			todayStr: today
+		});
+
+		const tomorrowEvents = projected['2026-11-26'] ?? [];
+		expect(tomorrowEvents.find((e) => e.routineId === 'r-pulled-interval')?.isPulledEarly).toBe(
+			true
+		);
+		expect(tomorrowEvents.find((e) => e.routineId === 'r-pulled-weekly')?.isPulledEarly).toBe(true);
+		// Original Nov 28 / Nov 27 occurrences are not duplicated
+		expect(projected['2026-11-28']?.some((e) => e.routineId === 'r-pulled-interval')).toBeFalsy();
+		expect(projected['2026-11-27']?.some((e) => e.routineId === 'r-pulled-weekly')).toBeFalsy();
+		// Subsequent cycles continue normally (Nov 26 + 4 = Nov 30, next Friday Dec 4)
+		expect(projected['2026-11-30']?.some((e) => e.routineId === 'r-pulled-interval')).toBe(true);
+		expect(projected['2026-12-04']?.some((e) => e.routineId === 'r-pulled-weekly')).toBe(true);
+	});
 });

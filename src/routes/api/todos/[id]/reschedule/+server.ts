@@ -13,7 +13,9 @@ const schema = z.object({
 		.string()
 		.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 		.nullable()
-		.optional()
+		.optional(),
+	estimatedMinutes: z.number().int().min(1).max(720).nullable().optional(),
+	timeSlot: z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE']).optional()
 });
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {

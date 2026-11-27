@@ -29,6 +29,7 @@
 		};
 
 		if (p === '/') return [{ label: m.nav_dashboard() }];
+		if (p.startsWith('/tomorrow')) return [{ label: m.nav_tomorrow() }];
 		if (p.startsWith('/calendar')) return [{ label: m.nav_calendar() }];
 		if (p.startsWith('/stats')) return [{ label: m.nav_stats() }];
 		if (p.startsWith('/goals')) return [{ label: m.nav_goals() }];

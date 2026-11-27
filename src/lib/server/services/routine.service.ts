@@ -783,10 +783,18 @@ export async function pullRoutineToToday(
 	activeDateStr?: string
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
 	const todayStr = activeDateStr ?? toLocalDateString(new Date(), timeZone);
+	return pullRoutineToDate(userId, routineId, todayStr);
+}
+
+export async function pullRoutineToDate(
+	userId: string,
+	routineId: string,
+	targetDateStr: string
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
 	const updated = await db
 		.update(routines)
 		.set({
-			pulledToDate: todayStr,
+			pulledToDate: targetDateStr,
 			postponedUntil: null,
 			skippedUntil: null
 		})

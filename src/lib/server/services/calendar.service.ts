@@ -444,7 +444,10 @@ export async function createPlanItem(
 			date: input.date,
 			title: input.title.trim(),
 			itemType: input.itemType,
-			plannedMinutes: input.itemType === 'WORK_TARGET' ? (input.plannedMinutes ?? 60) : null,
+			plannedMinutes:
+				input.itemType === 'WORK_TARGET'
+					? (input.plannedMinutes ?? 60)
+					: (input.plannedMinutes ?? null),
 			activityId: safeActivityId,
 			startTime: input.startTime?.trim() || null,
 			notes: input.notes?.trim() || null,
@@ -477,7 +480,10 @@ export async function updatePlanItem(
 			date: input.date,
 			title: input.title.trim(),
 			itemType: input.itemType,
-			plannedMinutes: input.itemType === 'WORK_TARGET' ? (input.plannedMinutes ?? 60) : null,
+			plannedMinutes:
+				input.itemType === 'WORK_TARGET'
+					? (input.plannedMinutes ?? 60)
+					: (input.plannedMinutes ?? null),
 			activityId: safeActivityId,
 			startTime: input.startTime?.trim() || null,
 			notes: input.notes?.trim() || null
@@ -492,11 +498,16 @@ export async function updatePlanItem(
 export async function reschedulePlanItem(
 	userId: string,
 	itemId: string,
-	input: { date?: string; startTime?: string | null }
+	input: { date?: string; startTime?: string | null; plannedMinutes?: number | null }
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const setValues: Partial<{ date: string; startTime: string | null }> = {};
+	const setValues: Partial<{
+		date: string;
+		startTime: string | null;
+		plannedMinutes: number | null;
+	}> = {};
 	if (input.date !== undefined) setValues.date = input.date;
 	if (input.startTime !== undefined) setValues.startTime = input.startTime?.trim() || null;
+	if (input.plannedMinutes !== undefined) setValues.plannedMinutes = input.plannedMinutes;
 
 	if (Object.keys(setValues).length === 0) return { ok: true };
 

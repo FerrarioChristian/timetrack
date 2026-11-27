@@ -442,15 +442,81 @@ export async function rescheduleTodo(
 	return { ok: true };
 }
 
+export async function listUnscheduledOpenTodos(userId: string): Promise<ActivityTodoView[]> {
+	const rows = await db
+		.select({
+			id: activityTodos.id,
+			activityId: activityTodos.activityId,
+			activityName: activities.name,
+			activityFocus: activities.focusLevel,
+			categoryName: categories.name,
+			categoryColor: categories.color,
+			title: activityTodos.title,
+			notes: activityTodos.notes,
+			status: activityTodos.status,
+			estimatedMinutes: activityTodos.estimatedMinutes,
+			plannedDate: activityTodos.plannedDate,
+			timeSlot: activityTodos.timeSlot,
+			preferredTime: activityTodos.preferredTime,
+			focusLevelOverride: activityTodos.focusLevelOverride,
+			completedAt: activityTodos.completedAt,
+			createdAt: activityTodos.createdAt
+		})
+		.from(activityTodos)
+		.innerJoin(activities, eq(activityTodos.activityId, activities.id))
+		.leftJoin(categories, eq(activities.categoryId, categories.id))
+		.where(
+			and(
+				eq(activityTodos.userId, userId),
+				isNull(activities.archivedAt),
+				ne(activityTodos.status, 'DONE'),
+				isNull(activityTodos.plannedDate)
+			)
+		)
+		.orderBy(asc(activities.name), asc(activityTodos.sortOrder), asc(activityTodos.createdAt));
+
+	return rows.map((t) => ({
+		id: t.id,
+		activityId: t.activityId,
+		activityName: t.activityName,
+		categoryName: t.categoryName,
+		categoryColor: t.categoryColor ?? 'slate',
+		title: t.title,
+		notes: t.notes,
+		status: t.status,
+		estimatedMinutes: t.estimatedMinutes,
+		plannedDate: t.plannedDate,
+		timeSlot: t.timeSlot,
+		preferredTime: t.preferredTime,
+		focusLevel: t.focusLevelOverride ?? t.activityFocus,
+		focusLevelOverride: t.focusLevelOverride,
+		trackedSeconds: 0,
+		completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+		createdAt: t.createdAt.toISOString()
+	}));
+}
+
 export async function updateTodoSchedule(
 	userId: string,
 	todoId: string,
-	input: { plannedDate?: string | null; preferredTime?: string | null }
+	input: {
+		plannedDate?: string | null;
+		preferredTime?: string | null;
+		estimatedMinutes?: number | null;
+		timeSlot?: TimeSlot;
+	}
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const setValues: Partial<{ plannedDate: string | null; preferredTime: string | null }> = {};
+	const setValues: Partial<{
+		plannedDate: string | null;
+		preferredTime: string | null;
+		estimatedMinutes: number | null;
+		timeSlot: TimeSlot;
+	}> = {};
 	if (input.plannedDate !== undefined) setValues.plannedDate = input.plannedDate;
 	if (input.preferredTime !== undefined)
 		setValues.preferredTime = input.preferredTime?.trim() || null;
+	if (input.estimatedMinutes !== undefined) setValues.estimatedMinutes = input.estimatedMinutes;
+	if (input.timeSlot !== undefined) setValues.timeSlot = input.timeSlot;
 	if (Object.keys(setValues).length === 0) return { ok: true };
 
 	const updated = await db

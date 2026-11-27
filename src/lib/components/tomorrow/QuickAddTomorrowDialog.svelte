@@ -1,0 +1,270 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import ListTodo from '@lucide/svelte/icons/list-todo';
+	import Briefcase from '@lucide/svelte/icons/briefcase';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import { toast } from 'svelte-sonner';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { TIME_SLOTS, TIME_SLOT_META, type FocusLevel, type TimeSlot } from '#lib/utils/focus.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	export type QuickAddMode = 'TODO' | 'WORK_BLOCK' | 'EVENT';
+
+	interface Props {
+		open: boolean;
+		initialMode?: QuickAddMode;
+		tomorrowStr: string;
+		activities: Array<{
+			id: string;
+			name: string;
+			categoryName: string | null;
+			categoryColor: string;
+			focusLevel: FocusLevel;
+			defaultEstimatedMinutes: number | null;
+		}>;
+		onClose: () => void;
+	}
+
+	let {
+		open = $bindable(),
+		initialMode = 'TODO',
+		tomorrowStr,
+		activities,
+		onClose
+	}: Props = $props();
+
+	let mode = $state<QuickAddMode>('TODO');
+	let activityId = $state('');
+	let title = $state('');
+	let estimatedMinutes = $state('45');
+	let startTime = $state('');
+	let timeSlot = $state<TimeSlot>('FLEXIBLE');
+	let notes = $state('');
+	let submitting = $state(false);
+
+	let activityOptions = $derived<ComboboxOption[]>(
+		activities.map((a) => ({
+			value: a.id,
+			label: a.name,
+			dotClass: getCategoryColor(a.categoryColor).dotClass,
+			keywords: a.categoryName ? [a.categoryName] : undefined
+		}))
+	);
+
+	$effect(() => {
+		if (open) {
+			mode = initialMode;
+			activityId = activities[0]?.id ?? '';
+			title = '';
+			estimatedMinutes = initialMode === 'WORK_BLOCK' ? '90' : initialMode === 'TODO' ? '45' : '30';
+			startTime = '';
+			timeSlot = 'FLEXIBLE';
+			notes = '';
+		}
+	});
+
+	let formAction = $derived(mode === 'TODO' ? '?/createTomorrowTodo' : '?/createTomorrowPlan');
+</script>
+
+<Dialog.Root bind:open>
+	<Dialog.Content class="sm:max-w-lg">
+		<Dialog.Header>
+			<Dialog.Title>Add to Tomorrow</Dialog.Title>
+			<Dialog.Description>
+				Schedule an activity todo, a focused work block, or an event for {tomorrowStr}.
+			</Dialog.Description>
+		</Dialog.Header>
+
+		<div class="grid grid-cols-3 gap-2 pt-1">
+			<button
+				type="button"
+				onclick={() => {
+					mode = 'TODO';
+					if (!estimatedMinutes) estimatedMinutes = '45';
+				}}
+				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
+				'TODO'
+					? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+					: 'border-border hover:bg-muted/40'}"
+			>
+				<ListTodo class="size-4" />
+				<span>Activity Todo</span>
+			</button>
+
+			<button
+				type="button"
+				onclick={() => {
+					mode = 'WORK_BLOCK';
+					if (!estimatedMinutes || estimatedMinutes === '30') estimatedMinutes = '90';
+				}}
+				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
+				'WORK_BLOCK'
+					? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+					: 'border-border hover:bg-muted/40'}"
+			>
+				<Briefcase class="size-4" />
+				<span>Work Block</span>
+			</button>
+
+			<button
+				type="button"
+				onclick={() => {
+					mode = 'EVENT';
+					estimatedMinutes = '30';
+				}}
+				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
+				'EVENT'
+					? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+					: 'border-border hover:bg-muted/40'}"
+			>
+				<CalendarClock class="size-4" />
+				<span>Event / Reminder</span>
+			</button>
+		</div>
+
+		<form
+			method="POST"
+			action={formAction}
+			use:enhance={() => {
+				submitting = true;
+				return async ({ result, update }) => {
+					submitting = false;
+					if (result.type === 'success') {
+						toast.success(
+							mode === 'TODO'
+								? 'Todo scheduled for tomorrow'
+								: mode === 'WORK_BLOCK'
+									? 'Work block added to tomorrow'
+									: 'Event added to tomorrow'
+						);
+						onClose();
+					} else if (result.type === 'failure') {
+						toast.error(String(result.data?.error ?? 'Could not add item'));
+					}
+					await update();
+				};
+			}}
+			class="space-y-4 pt-1"
+		>
+			<input type="hidden" name="date" value={tomorrowStr} />
+			<input
+				type="hidden"
+				name="itemType"
+				value={mode === 'WORK_BLOCK' ? 'WORK_TARGET' : 'EVENT'}
+			/>
+			<input type="hidden" name="activityId" value={mode === 'EVENT' ? '' : activityId} />
+			<input type="hidden" name="timeSlot" value={timeSlot} />
+
+			{#if mode === 'TODO' || mode === 'WORK_BLOCK'}
+				<div class="space-y-1.5">
+					<Label for="qa-activity">Activity</Label>
+					{#if activities.length === 0}
+						<p class="text-xs text-muted-foreground">
+							Create an activity first in the Activities section.
+						</p>
+					{:else}
+						<Combobox
+							id="qa-activity"
+							bind:value={activityId}
+							options={activityOptions}
+							placeholder="Select activity..."
+							searchPlaceholder="Search activities..."
+							class="w-full"
+						/>
+					{/if}
+				</div>
+			{/if}
+
+			<div class="space-y-1.5">
+				<Label for="qa-title">{m.common_title()}</Label>
+				<Input
+					id="qa-title"
+					name="title"
+					required
+					maxlength={180}
+					bind:value={title}
+					placeholder={mode === 'TODO'
+						? 'e.g. Build Tomorrow planner page'
+						: mode === 'WORK_BLOCK'
+							? 'e.g. Deep work session on Portfolio'
+							: 'e.g. Dentist appointment / Call Marco'}
+				/>
+			</div>
+
+			<div class="grid grid-cols-2 gap-3">
+				<div class="space-y-1.5">
+					<Label for="qa-est">
+						{mode === 'EVENT' ? 'Duration (min, optional)' : 'Estimated minutes'}
+					</Label>
+					<Input
+						id="qa-est"
+						name="estimatedMinutes"
+						type="number"
+						min={1}
+						max={720}
+						required={mode === 'WORK_BLOCK'}
+						placeholder="e.g. 60"
+						bind:value={estimatedMinutes}
+					/>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="qa-time">Time ({m.common_optional()})</Label>
+					<TimePicker
+						id="qa-time"
+						name="startTime"
+						bind:value={startTime}
+						placeholder="HH:MM"
+						class="w-full"
+					/>
+				</div>
+			</div>
+
+			{#if mode === 'TODO'}
+				<div class="space-y-1.5">
+					<Label for="qa-slot">Time Slot</Label>
+					<Select.Root type="single" bind:value={timeSlot}>
+						<Select.Trigger id="qa-slot" class="w-full">
+							<span data-slot="select-value">{TIME_SLOT_META[timeSlot].label}</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each TIME_SLOTS as slot (slot)}
+								<Select.Item value={slot} label={TIME_SLOT_META[slot].label} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+			{/if}
+
+			<div class="space-y-1.5">
+				<Label for="qa-notes">{m.common_notes()} ({m.common_optional()})</Label>
+				<Textarea
+					id="qa-notes"
+					name="notes"
+					rows={2}
+					maxlength={500}
+					bind:value={notes}
+					placeholder="Optional details..."
+				/>
+			</div>
+
+			<Dialog.Footer>
+				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
+				<Button
+					type="submit"
+					disabled={submitting || ((mode === 'TODO' || mode === 'WORK_BLOCK') && !activityId)}
+				>
+					Add to Tomorrow
+				</Button>
+			</Dialog.Footer>
+		</form>
+	</Dialog.Content>
+</Dialog.Root>

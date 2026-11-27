@@ -1,0 +1,352 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import Clock from '@lucide/svelte/icons/clock';
+	import Layers from '@lucide/svelte/icons/layers';
+	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import CalendarOff from '@lucide/svelte/icons/calendar-off';
+	import FastForward from '@lucide/svelte/icons/fast-forward';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Hash from '@lucide/svelte/icons/hash';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
+	import type { TomorrowPlanItem } from '#lib/server/services/tomorrow.service.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	interface Props {
+		item: TomorrowPlanItem;
+		showTimeColumn?: boolean;
+		canMoveUp?: boolean;
+		canMoveDown?: boolean;
+		onMoveUp?: (item: TomorrowPlanItem) => void;
+		onMoveDown?: (item: TomorrowPlanItem) => void;
+		onChangeTime: (item: TomorrowPlanItem) => void;
+		onEditEstimate: (item: TomorrowPlanItem) => void;
+		onPostponePlusOne: (item: TomorrowPlanItem) => void;
+		onPostponeDate: (item: TomorrowPlanItem) => void;
+		onUnplanTodo?: (item: TomorrowPlanItem) => void;
+		onSkipRoutine?: (item: TomorrowPlanItem) => void;
+		onDeletePlanItem?: (item: TomorrowPlanItem) => void;
+		onFilterGroup?: (groupId: string) => void;
+	}
+
+	let {
+		item,
+		showTimeColumn = false,
+		canMoveUp = false,
+		canMoveDown = false,
+		onMoveUp,
+		onMoveDown,
+		onChangeTime,
+		onEditEstimate,
+		onPostponePlusOne,
+		onPostponeDate,
+		onUnplanTodo,
+		onSkipRoutine,
+		onDeletePlanItem,
+		onFilterGroup
+	}: Props = $props();
+
+	let focus = $derived(getFocusMeta(item.focusLevel));
+	let catColor = $derived(getCategoryColor(item.categoryColor));
+
+	let detailHref = $derived.by(() => {
+		if (item.kind === 'ROUTINE' && item.routineId) return `/routines/${item.routineId}`;
+		if (item.kind === 'TODO' && item.todoId && item.activityId) {
+			return `/activities/${item.activityId}/todos/${item.todoId}`;
+		}
+		if (item.kind === 'PLAN' && item.activityId) return `/activities/${item.activityId}`;
+		return null;
+	});
+</script>
+
+<ContextMenu.Root>
+	<ContextMenu.Trigger>
+		{#snippet child({ props })}
+			<div {...props} class="py-2.5 transition-colors hover:bg-muted/20">
+				<div class="flex flex-wrap items-center justify-between gap-3">
+					<div class="flex min-w-0 flex-1 items-start gap-2.5">
+						{#if showTimeColumn}
+							<button
+								type="button"
+								onclick={() => onChangeTime(item)}
+								title="Change time"
+								class="mt-0.5 w-12 shrink-0 text-left text-sm font-medium tabular-nums transition-colors hover:text-foreground hover:underline {item
+									.overlappingWith.length > 0
+									? 'text-amber-600 dark:text-amber-400'
+									: 'text-muted-foreground'}"
+							>
+								{item.time}
+							</button>
+						{/if}
+
+						<span class="mt-2 size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
+						></span>
+
+						<div class="min-w-0 flex-1 space-y-1">
+							<div class="flex flex-wrap items-center gap-1.5">
+								{#if detailHref}
+									<a href={detailHref} class="text-sm font-medium hover:underline">
+										{item.title}
+									</a>
+								{:else}
+									<span class="text-sm font-medium">{item.title}</span>
+								{/if}
+
+								{#if item.overlappingWith.length > 0}
+									<Badge
+										variant="outline"
+										class="h-5 gap-1 border-amber-500/40 bg-amber-500/10 px-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+										title="Overlaps with: {item.overlappingWith.join(', ')}"
+									>
+										<AlertTriangle class="size-2.5" />
+										Overlaps {item.overlappingWith[0]}
+									</Badge>
+								{/if}
+
+								{#if item.isAfterMidnight}
+									<Badge
+										variant="outline"
+										class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+									>
+										After midnight
+									</Badge>
+								{/if}
+
+								{#if item.isPulledEarly}
+									<Badge variant="secondary" class="h-5 px-1.5 text-[11px]">Pulled early</Badge>
+								{/if}
+
+								{#if item.kind === 'ROUTINE'}
+									{#if item.groups.length > 0}
+										{#each item.groups as grp (grp.id)}
+											<button
+												type="button"
+												onclick={() => onFilterGroup?.(grp.id)}
+												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-[11px] font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
+											>
+												<Layers class="size-2.5" />
+												{grp.name}
+											</button>
+										{/each}
+									{:else}
+										<Badge
+											variant="outline"
+											class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+										>
+											Routine
+										</Badge>
+									{/if}
+								{:else if item.kind === 'TODO'}
+									<a
+										href="/activities/{item.activityId}"
+										class="inline-flex h-5 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-1.5 text-[11px] font-medium text-blue-700 hover:underline dark:text-blue-300"
+									>
+										{item.activityName}
+									</a>
+								{:else if item.planType === 'WORK_TARGET'}
+									<Badge
+										variant="outline"
+										class="h-5 border-blue-500/30 bg-blue-500/10 px-1.5 text-[11px] font-medium text-blue-700 dark:text-blue-300"
+									>
+										Work Block{item.activityName ? ` · ${item.activityName}` : ''}
+									</Badge>
+								{:else}
+									<Badge
+										variant="outline"
+										class="h-5 border-violet-500/30 bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-700 dark:text-violet-300"
+									>
+										Event
+									</Badge>
+								{/if}
+							</div>
+
+							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+								{#if item.categoryName}
+									<span class="inline-flex items-center gap-1">
+										<span class="size-1.5 rounded-full {catColor.dotClass}"></span>
+										{item.categoryName}
+									</span>
+								{/if}
+								<button
+									type="button"
+									onclick={() => onEditEstimate(item)}
+									class="inline-flex items-center gap-1 rounded px-1 py-0.5 tabular-nums transition-colors hover:bg-muted hover:text-foreground"
+									title="Edit duration estimate"
+								>
+									<Clock class="size-3" />
+									{item.estimatedMinutes ? `~${item.estimatedMinutes}m` : '+ Est'}
+								</button>
+								{#if !showTimeColumn && item.timeSlot !== 'FLEXIBLE'}
+									<span>{getTimeSlotMeta(item.timeSlot).label}</span>
+								{/if}
+								{#each item.tags as tag (tag.id)}
+									<span class="inline-flex items-center gap-0.5">
+										<Hash class="size-2.5 opacity-70" />{tag.name}
+									</span>
+								{/each}
+							</div>
+						</div>
+					</div>
+
+					<div class="flex shrink-0 items-center gap-1">
+						{#if !showTimeColumn}
+							<Button
+								variant="ghost"
+								size="xs"
+								class="text-muted-foreground"
+								onclick={() => onChangeTime(item)}
+								title="Assign a time for tomorrow"
+							>
+								<Clock class="size-3" />
+								Time
+							</Button>
+						{/if}
+
+						{#if canMoveUp || canMoveDown}
+							<div class="flex items-center">
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 text-muted-foreground"
+									disabled={!canMoveUp}
+									onclick={() => onMoveUp?.(item)}
+									aria-label="Move up"
+								>
+									<ArrowUp class="size-3.5" />
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 text-muted-foreground"
+									disabled={!canMoveDown}
+									onclick={() => onMoveDown?.(item)}
+									aria-label="Move down"
+								>
+									<ArrowDown class="size-3.5" />
+								</Button>
+							</div>
+						{/if}
+
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}
+									<Button
+										{...props}
+										variant="ghost"
+										size="icon-sm"
+										class="text-muted-foreground"
+										aria-label={m.common_actions()}
+									>
+										<MoreHorizontal class="size-4" />
+									</Button>
+								{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content align="end">
+								<DropdownMenu.Item onclick={() => onChangeTime(item)}>
+									<Clock class="size-4" />
+									{item.time ? 'Change time...' : 'Set time...'}
+								</DropdownMenu.Item>
+								<DropdownMenu.Item onclick={() => onEditEstimate(item)}>
+									<SlidersHorizontal class="size-4" />
+									Edit duration estimate...
+								</DropdownMenu.Item>
+								<DropdownMenu.Separator />
+								<DropdownMenu.Item onclick={() => onPostponePlusOne(item)}>
+									<CalendarArrowUp class="size-4" />
+									Push to day after (+1d)
+								</DropdownMenu.Item>
+								<DropdownMenu.Item onclick={() => onPostponeDate(item)}>
+									<CalendarDays class="size-4" />
+									Move to date...
+								</DropdownMenu.Item>
+								{#if item.kind === 'TODO' && onUnplanTodo}
+									<DropdownMenu.Item onclick={() => onUnplanTodo(item)}>
+										<CalendarOff class="size-4" />
+										Move back to backlog
+									</DropdownMenu.Item>
+								{/if}
+								{#if item.kind === 'ROUTINE' && onSkipRoutine}
+									<DropdownMenu.Item onclick={() => onSkipRoutine(item)}>
+										<FastForward class="size-4" />
+										Skip tomorrow's occurrence
+									</DropdownMenu.Item>
+								{/if}
+								{#if detailHref}
+									<DropdownMenu.Separator />
+									<DropdownMenu.Item onclick={() => goto(detailHref!)}>
+										<ExternalLink class="size-4" />
+										Open details
+									</DropdownMenu.Item>
+								{/if}
+								{#if item.kind === 'PLAN' && onDeletePlanItem}
+									<DropdownMenu.Separator />
+									<DropdownMenu.Item variant="destructive" onclick={() => onDeletePlanItem(item)}>
+										<Trash2 class="size-4" />
+										{m.common_delete()}
+									</DropdownMenu.Item>
+								{/if}
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					</div>
+				</div>
+			</div>
+		{/snippet}
+	</ContextMenu.Trigger>
+
+	<ContextMenu.Content>
+		<ContextMenu.Item onclick={() => onChangeTime(item)}>
+			<Clock class="size-4" />
+			{item.time ? 'Change time...' : 'Set time...'}
+		</ContextMenu.Item>
+		<ContextMenu.Item onclick={() => onEditEstimate(item)}>
+			<SlidersHorizontal class="size-4" />
+			Edit duration estimate...
+		</ContextMenu.Item>
+		<ContextMenu.Separator />
+		<ContextMenu.Item onclick={() => onPostponePlusOne(item)}>
+			<CalendarArrowUp class="size-4" />
+			Push to day after (+1d)
+		</ContextMenu.Item>
+		<ContextMenu.Item onclick={() => onPostponeDate(item)}>
+			<CalendarDays class="size-4" />
+			Move to date...
+		</ContextMenu.Item>
+		{#if item.kind === 'TODO' && onUnplanTodo}
+			<ContextMenu.Item onclick={() => onUnplanTodo(item)}>
+				<CalendarOff class="size-4" />
+				Move back to backlog
+			</ContextMenu.Item>
+		{/if}
+		{#if item.kind === 'ROUTINE' && onSkipRoutine}
+			<ContextMenu.Item onclick={() => onSkipRoutine(item)}>
+				<FastForward class="size-4" />
+				Skip tomorrow's occurrence
+			</ContextMenu.Item>
+		{/if}
+		{#if detailHref}
+			<ContextMenu.Separator />
+			<ContextMenu.Item onclick={() => goto(detailHref!)}>
+				<ExternalLink class="size-4" />
+				Open details
+			</ContextMenu.Item>
+		{/if}
+		{#if item.kind === 'PLAN' && onDeletePlanItem}
+			<ContextMenu.Separator />
+			<ContextMenu.Item variant="destructive" onclick={() => onDeletePlanItem(item)}>
+				<Trash2 class="size-4" />
+				{m.common_delete()}
+			</ContextMenu.Item>
+		{/if}
+	</ContextMenu.Content>
+</ContextMenu.Root>
