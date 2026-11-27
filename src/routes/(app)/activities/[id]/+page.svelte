@@ -5,9 +5,14 @@
 	import Timer from '@lucide/svelte/icons/timer';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import Archive from '@lucide/svelte/icons/archive';
+	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
@@ -28,9 +33,11 @@
 	let { data }: PageProps = $props();
 
 	let editActivityOpen = $state(false);
+	let deleteActivityOpen = $state(false);
 	let sessionDialogOpen = $state(false);
 	let editingSession = $state<ActivitySessionRow | null>(null);
 	let deletingSession = $state<ActivitySessionRow | null>(null);
+	let archiveForm: HTMLFormElement | undefined = $state();
 	let nowMs = $state(Date.now());
 
 	let color = $derived(getCategoryColor(data.activity.categoryColor));
@@ -68,6 +75,22 @@
 <svelte:head>
 	<title>{data.activity.name} · {m.app_name()}</title>
 </svelte:head>
+
+<form
+	bind:this={archiveForm}
+	method="POST"
+	action={data.activity.archivedAt ? '?/restore' : '?/archive'}
+	class="hidden"
+	use:enhance={() => {
+		const isRestoring = Boolean(data.activity.archivedAt);
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toast.success(isRestoring ? 'Activity restored' : 'Activity archived');
+			}
+			await update();
+		};
+	}}
+></form>
 
 <div class="space-y-8">
 	<div class="flex flex-wrap items-start justify-between gap-4">
@@ -146,10 +169,44 @@
 				</Button>
 			{/if}
 
-			<Button variant="outline" size="sm" onclick={() => (editActivityOpen = true)}>
-				<Pencil class="size-3.5" />
-				{m.common_edit()}
-			</Button>
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="outline" size="icon-sm" aria-label={m.common_actions()}>
+							<MoreHorizontal class="size-4" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end">
+					<DropdownMenu.Item
+						onclick={() => {
+							editingSession = null;
+							sessionDialogOpen = true;
+						}}
+					>
+						<Plus class="size-4" />
+						{m.activity_details_add_session()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onclick={() => (editActivityOpen = true)}>
+						<Pencil class="size-4" />
+						{m.common_edit()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item onclick={() => archiveForm?.requestSubmit()}>
+						{#if data.activity.archivedAt}
+							<ArchiveRestore class="size-4" />
+							{m.common_restore()}
+						{:else}
+							<Archive class="size-4" />
+							{m.common_archive()}
+						{/if}
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onclick={() => (deleteActivityOpen = true)}>
+						<Trash2 class="size-4" />
+						{m.common_delete()}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 		</div>
 	</div>
 
@@ -276,6 +333,25 @@
 		editingSession = null;
 	}}
 />
+
+<AlertDialog.Root bind:open={deleteActivityOpen}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>Delete "{data.activity.name}"?</AlertDialog.Title>
+			<AlertDialog.Description>
+				This activity and its tracked sessions and todos will be permanently deleted.
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>{m.common_cancel()}</AlertDialog.Cancel>
+			<form method="POST" action="?/delete">
+				<AlertDialog.Action type="submit" variant="destructive">
+					{m.common_delete()}
+				</AlertDialog.Action>
+			</form>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
 
 <AlertDialog.Root
 	open={deletingSession !== null}

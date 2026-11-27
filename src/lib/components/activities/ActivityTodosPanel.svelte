@@ -1,18 +1,30 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto, invalidateAll } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Play from '@lucide/svelte/icons/play';
+	import Check from '@lucide/svelte/icons/check';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import { toast } from 'svelte-sonner';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { TIME_SLOTS, TIME_SLOT_META, type FocusLevel, type TimeSlot } from '#lib/utils/focus.js';
+	import { addDays } from '#lib/utils/date.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
@@ -47,6 +59,9 @@
 	let deleteForm: HTMLFormElement | undefined = $state();
 	let deleteTodoId = $state('');
 
+	let postponeTarget = $state<ActivityTodoView | null>(null);
+	let postponeDate = $state('');
+
 	function triggerToggle(todo: ActivityTodoView) {
 		toggleTodoId = todo.id;
 		toggleTodoTitle = todo.title;
@@ -57,6 +72,38 @@
 	function triggerDelete(id: string) {
 		deleteTodoId = id;
 		queueMicrotask(() => deleteForm?.requestSubmit());
+	}
+
+	function tomorrowStr(): string {
+		const now = new Date();
+		const pad = (n: number) => String(n).padStart(2, '0');
+		const todayLocal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+		return addDays(todayLocal, 1);
+	}
+
+	async function rescheduleTodoTo(todo: ActivityTodoView, targetDate: string, label: string) {
+		const prevDate = todo.plannedDate;
+		const ok = await postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: targetDate });
+		if (ok) {
+			postponeTarget = null;
+			await invalidateAll();
+			toastWithUndo(
+				`Scheduled "${todo.title}" for ${label}`,
+				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: prevDate }),
+				{ undoSuccessMessage: `Restored schedule for "${todo.title}"` }
+			);
+		} else {
+			toast.error('Could not reschedule todo');
+		}
+	}
+
+	function startTodoTimer(todo: ActivityTodoView) {
+		timerFlow.requestStart({
+			activityId,
+			activityName,
+			focusLevel: todo.focusLevel ?? activityFocusLevel,
+			preselectedTodoId: todo.id
+		});
 	}
 </script>
 
@@ -194,93 +241,218 @@
 		<div class="divide-y border-t">
 			{#each displayedTodos as todo (todo.id)}
 				{@const isTrackingThis = activeTodoId === todo.id}
-				<div class="flex flex-wrap items-center justify-between gap-3 py-3">
-					<div class="flex min-w-0 flex-1 items-start gap-2.5">
-						<Checkbox
-							checked={todo.status === 'DONE'}
-							onCheckedChange={() => triggerToggle(todo)}
-							class="mt-0.5"
-						/>
-						<div class="min-w-0 flex-1 space-y-1">
-							<div class="flex flex-wrap items-center gap-2">
-								<a
-									href="/activities/{activityId}/todos/{todo.id}"
-									class="text-sm font-medium hover:underline {todo.status === 'DONE'
-										? 'text-muted-foreground line-through'
-										: ''}"
-								>
-									{todo.title}
-								</a>
-								{#if isTrackingThis}
-									<Badge
-										variant="outline"
-										class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-									>
-										Tracking now
-									</Badge>
-								{/if}
-							</div>
+				<ContextMenu.Root>
+					<ContextMenu.Trigger>
+						{#snippet child({ props })}
+							<div {...props} class="flex flex-wrap items-center justify-between gap-3 py-3">
+								<div class="flex min-w-0 flex-1 items-start gap-2.5">
+									<Checkbox
+										checked={todo.status === 'DONE'}
+										onCheckedChange={() => triggerToggle(todo)}
+										class="mt-0.5"
+									/>
+									<div class="min-w-0 flex-1 space-y-1">
+										<div class="flex flex-wrap items-center gap-2">
+											<a
+												href="/activities/{activityId}/todos/{todo.id}"
+												class="text-sm font-medium hover:underline {todo.status === 'DONE'
+													? 'text-muted-foreground line-through'
+													: ''}"
+											>
+												{todo.title}
+											</a>
+											{#if isTrackingThis}
+												<Badge
+													variant="outline"
+													class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+												>
+													Tracking now
+												</Badge>
+											{/if}
+										</div>
 
-							<div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-								{#if todo.estimatedMinutes}
-									<span class="inline-flex items-center gap-1 font-mono tabular-nums">
-										<Clock class="size-3" />
-										Est. {todo.estimatedMinutes}m
-									</span>
-								{/if}
-								{#if todo.trackedSeconds > 0}
-									<span
-										class="inline-flex items-center gap-1 font-mono font-medium text-foreground tabular-nums"
-									>
-										Tracked {formatDuration(todo.trackedSeconds)}
-									</span>
-								{/if}
-								{#if todo.plannedDate}
-									<span class="inline-flex items-center gap-1 font-mono tabular-nums">
-										<Calendar class="size-3" />
-										{todo.plannedDate}
-										{#if todo.preferredTime}
-											· {todo.preferredTime}
-										{:else if todo.timeSlot !== 'FLEXIBLE'}
-											· {TIME_SLOT_META[todo.timeSlot].label}
-										{/if}
-									</span>
-								{/if}
-							</div>
-						</div>
-					</div>
+										<div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+											{#if todo.estimatedMinutes}
+												<span class="inline-flex items-center gap-1 font-mono tabular-nums">
+													<Clock class="size-3" />
+													Est. {todo.estimatedMinutes}m
+												</span>
+											{/if}
+											{#if todo.trackedSeconds > 0}
+												<span
+													class="inline-flex items-center gap-1 font-mono font-medium text-foreground tabular-nums"
+												>
+													Tracked {formatDuration(todo.trackedSeconds)}
+												</span>
+											{/if}
+											{#if todo.plannedDate}
+												<span class="inline-flex items-center gap-1 font-mono tabular-nums">
+													<Calendar class="size-3" />
+													{todo.plannedDate}
+													{#if todo.preferredTime}
+														· {todo.preferredTime}
+													{:else if todo.timeSlot !== 'FLEXIBLE'}
+														· {TIME_SLOT_META[todo.timeSlot].label}
+													{/if}
+												</span>
+											{/if}
+										</div>
+									</div>
+								</div>
 
-					<div class="flex shrink-0 items-center gap-1">
+								<div class="flex shrink-0 items-center gap-1">
+									{#if todo.status !== 'DONE' && !isTrackingThis}
+										<Button
+											variant="outline"
+											size="xs"
+											disabled={timerFlow.busy}
+											onclick={() => startTodoTimer(todo)}
+										>
+											<Play class="size-3" />
+											{m.activities_start()}
+										</Button>
+									{/if}
+
+									<DropdownMenu.Root>
+										<DropdownMenu.Trigger>
+											{#snippet child({ props })}
+												<Button
+													{...props}
+													variant="ghost"
+													size="icon-sm"
+													class="text-muted-foreground"
+													aria-label={m.common_actions()}
+												>
+													<MoreHorizontal class="size-4" />
+												</Button>
+											{/snippet}
+										</DropdownMenu.Trigger>
+										<DropdownMenu.Content align="end">
+											<DropdownMenu.Item onclick={() => triggerToggle(todo)}>
+												{#if todo.status === 'DONE'}
+													<RotateCcw class="size-4" />
+													Reopen todo
+												{:else}
+													<Check class="size-4 text-emerald-600" />
+													Mark done
+												{/if}
+											</DropdownMenu.Item>
+											{#if todo.status !== 'DONE'}
+												<DropdownMenu.Item
+													onclick={() => rescheduleTodoTo(todo, tomorrowStr(), 'tomorrow')}
+												>
+													<CalendarArrowUp class="size-4" />
+													Postpone to tomorrow
+												</DropdownMenu.Item>
+												<DropdownMenu.Item
+													onclick={() => {
+														postponeTarget = todo;
+														postponeDate = todo.plannedDate ?? '';
+													}}
+												>
+													<CalendarDays class="size-4" />
+													Postpone until date...
+												</DropdownMenu.Item>
+											{/if}
+											<DropdownMenu.Item
+												onclick={() => goto(`/activities/${activityId}/todos/${todo.id}`)}
+											>
+												<ExternalLink class="size-4" />
+												Open details
+											</DropdownMenu.Item>
+											<DropdownMenu.Separator />
+											<DropdownMenu.Item
+												variant="destructive"
+												onclick={() => triggerDelete(todo.id)}
+											>
+												<Trash2 class="size-4" />
+												{m.common_delete()}
+											</DropdownMenu.Item>
+										</DropdownMenu.Content>
+									</DropdownMenu.Root>
+								</div>
+							</div>
+						{/snippet}
+					</ContextMenu.Trigger>
+
+					<ContextMenu.Content>
 						{#if todo.status !== 'DONE' && !isTrackingThis}
-							<Button
-								variant="outline"
-								size="xs"
-								disabled={timerFlow.busy}
-								onclick={() =>
-									timerFlow.requestStart({
-										activityId,
-										activityName,
-										focusLevel: todo.focusLevel ?? activityFocusLevel,
-										preselectedTodoId: todo.id
-									})}
-							>
-								<Play class="size-3" />
-								{m.activities_start()}
-							</Button>
+							<ContextMenu.Item onclick={() => startTodoTimer(todo)}>
+								<Play class="size-4" />
+								Start Timer
+							</ContextMenu.Item>
 						{/if}
-
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							class="text-muted-foreground hover:text-destructive"
-							onclick={() => triggerDelete(todo.id)}
-							aria-label={m.common_delete()}
-						>
+						<ContextMenu.Item onclick={() => triggerToggle(todo)}>
+							{#if todo.status === 'DONE'}
+								<RotateCcw class="size-4" />
+								Reopen todo
+							{:else}
+								<Check class="size-4 text-emerald-600" />
+								Mark done
+							{/if}
+						</ContextMenu.Item>
+						<ContextMenu.Item onclick={() => goto(`/activities/${activityId}/todos/${todo.id}`)}>
+							<ExternalLink class="size-4" />
+							Open details
+						</ContextMenu.Item>
+						{#if todo.status !== 'DONE'}
+							<ContextMenu.Separator />
+							<ContextMenu.Item onclick={() => rescheduleTodoTo(todo, tomorrowStr(), 'tomorrow')}>
+								<CalendarArrowUp class="size-4" />
+								Postpone to tomorrow
+							</ContextMenu.Item>
+							<ContextMenu.Item
+								onclick={() => {
+									postponeTarget = todo;
+									postponeDate = todo.plannedDate ?? '';
+								}}
+							>
+								<CalendarDays class="size-4" />
+								Postpone until date...
+							</ContextMenu.Item>
+						{/if}
+						<ContextMenu.Separator />
+						<ContextMenu.Item variant="destructive" onclick={() => triggerDelete(todo.id)}>
 							<Trash2 class="size-4" />
-						</Button>
-					</div>
-				</div>
+							{m.common_delete()}
+						</ContextMenu.Item>
+					</ContextMenu.Content>
+				</ContextMenu.Root>
 			{/each}
 		</div>
 	{/if}
 </section>
+
+<Dialog.Root
+	open={postponeTarget !== null}
+	onOpenChange={(isOpen) => {
+		if (!isOpen) postponeTarget = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Reschedule "{postponeTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Description>Choose the planned date for this todo.</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-2 py-2">
+			<Label>Planned date</Label>
+			<DatePicker bind:value={postponeDate} placeholder="Pick a date..." class="w-full" />
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (postponeTarget = null)}>
+				{m.common_cancel()}
+			</Button>
+			<Button
+				type="button"
+				disabled={!postponeTarget || !postponeDate}
+				onclick={() => {
+					if (postponeTarget && postponeDate) {
+						rescheduleTodoTo(postponeTarget, postponeDate, postponeDate);
+					}
+				}}
+			>
+				Save date
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

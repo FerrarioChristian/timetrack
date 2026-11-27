@@ -56,7 +56,7 @@
 			</Button>
 		</div>
 
-		<div class="overflow-hidden rounded-2xl border">
+		<div class="overflow-hidden rounded-2xl">
 			{#if data.categories.length === 0}
 				<div class="flex flex-col items-center justify-center gap-3 py-14 text-center">
 					<div class="flex size-10 items-center justify-center rounded-lg bg-muted">
@@ -197,7 +197,7 @@
 				routine.
 			</p>
 		{:else}
-			<div class="overflow-hidden rounded-2xl border">
+			<div class="overflow-hidden rounded-2xl">
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>

@@ -5,6 +5,7 @@ import { todoSchema } from '#lib/schemas/todo.js';
 import {
 	deleteActivity,
 	getActivityDetails,
+	setActivityArchived,
 	updateActivity
 } from '#lib/server/services/activity.service.js';
 import { listCategoriesWithCounts } from '#lib/server/services/category.service.js';
@@ -71,6 +72,18 @@ export const actions: Actions = {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
 		}
 		const res = await updateActivity(locals.user!.id, params.id, parsed.data);
+		if (!res.ok) return fail(404, { error: 'Activity not found' });
+		return { ok: true };
+	},
+
+	archive: async ({ locals, params }) => {
+		const res = await setActivityArchived(locals.user!.id, params.id, true);
+		if (!res.ok) return fail(404, { error: 'Activity not found' });
+		return { ok: true };
+	},
+
+	restore: async ({ locals, params }) => {
+		const res = await setActivityArchived(locals.user!.id, params.id, false);
 		if (!res.ok) return fail(404, { error: 'Activity not found' });
 		return { ok: true };
 	},

@@ -94,15 +94,20 @@ export const actions: Actions = {
 		return { ok: true };
 	},
 
-	postpone: async ({ locals, params }) => {
+	postpone: async ({ locals, params, request }) => {
 		const user = locals.user!;
+		const fd = await request.formData();
+		const explicitDate = String(fd.get('untilDate') ?? '').trim();
 		const { activeDateStr } = resolveActiveDay(
 			new Date(),
 			user.timezone,
 			user.wakeTime,
 			user.bedTime
 		);
-		const res = await postponeRoutine(user.id, params.id, addDays(activeDateStr, 1));
+		const untilDate = /^\d{4}-\d{2}-\d{2}$/.test(explicitDate)
+			? explicitDate
+			: addDays(activeDateStr, 1);
+		const res = await postponeRoutine(user.id, params.id, untilDate);
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	},

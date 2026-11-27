@@ -6,17 +6,23 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
 	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
@@ -31,6 +37,18 @@
 	let editOpen = $state(false);
 	let timerOpen = $state(false);
 	let deleteOpen = $state(false);
+	let postponeDialogOpen = $state(false);
+	let postponeUntilDate = $state('');
+
+	let postponeForm: HTMLFormElement | undefined = $state();
+	let skipForm: HTMLFormElement | undefined = $state();
+	let pullForm: HTMLFormElement | undefined = $state();
+	let undoForm: HTMLFormElement | undefined = $state();
+
+	function submitPostpone(untilDate = '') {
+		postponeUntilDate = untilDate;
+		queueMicrotask(() => postponeForm?.requestSubmit());
+	}
 
 	let routine = $derived(data.detail.routine);
 	let stats = $derived(data.detail.stats);
@@ -66,6 +84,90 @@
 <svelte:head>
 	<title>{routine.name} · {m.routines_title()} · {m.app_name()}</title>
 </svelte:head>
+
+<form
+	bind:this={postponeForm}
+	method="POST"
+	action="?/postpone"
+	class="hidden"
+	use:enhance={() => {
+		const routineId = routine.id;
+		const routineName = routine.name;
+		const targetDate = postponeUntilDate;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				postponeDialogOpen = false;
+				toastWithUndo(
+					targetDate
+						? `Postponed "${routineName}" until ${targetDate}`
+						: `Postponed "${routineName}" to tomorrow`,
+					() => postJson(`/api/routines/${routineId}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${routineName}" to today` }
+				);
+			}
+			await update();
+		};
+	}}
+>
+	{#if postponeUntilDate}
+		<input type="hidden" name="untilDate" value={postponeUntilDate} />
+	{/if}
+</form>
+
+<form
+	bind:this={skipForm}
+	method="POST"
+	action="?/skip"
+	class="hidden"
+	use:enhance={() => {
+		const routineId = routine.id;
+		const routineName = routine.name;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toastWithUndo(
+					`Skipped occurrence of "${routineName}"`,
+					() => postJson(`/api/routines/${routineId}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${routineName}"` }
+				);
+			}
+			await update();
+		};
+	}}
+></form>
+
+<form
+	bind:this={pullForm}
+	method="POST"
+	action="?/pullToToday"
+	class="hidden"
+	use:enhance={() => {
+		const routineId = routine.id;
+		const routineName = routine.name;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toastWithUndo(
+					`Pulled "${routineName}" to today`,
+					() => postJson(`/api/routines/${routineId}/clear-schedule`),
+					{ undoSuccessMessage: `Restored original schedule for "${routineName}"` }
+				);
+			}
+			await update();
+		};
+	}}
+></form>
+
+<form
+	bind:this={undoForm}
+	method="POST"
+	action="?/undo"
+	class="hidden"
+	use:enhance={() => {
+		return async ({ result, update }) => {
+			if (result.type === 'success') toast(`Undid last completion of "${routine.name}"`);
+			await update();
+		};
+	}}
+></form>
 
 <div class="space-y-8">
 	<div class="flex flex-wrap items-start justify-between gap-4">
@@ -128,7 +230,7 @@
 			</div>
 		</div>
 
-		<div class="flex flex-wrap items-center gap-2">
+		<div class="flex shrink-0 items-center gap-2">
 			<form
 				method="POST"
 				action="?/complete"
@@ -158,96 +260,86 @@
 				{m.routines_timer()}
 			</Button>
 
-			{#if routine.isDueOrOverdue}
-				<form
-					method="POST"
-					action="?/postpone"
-					use:enhance={() => {
-						const routineId = routine.id;
-						const routineName = routine.name;
-						return async ({ result, update }) => {
-							if (result.type === 'success') {
-								toastWithUndo(
-									`Postponed "${routineName}" to tomorrow`,
-									() => postJson(`/api/routines/${routineId}/clear-schedule`),
-									{ undoSuccessMessage: `Restored "${routineName}" to today` }
-								);
-							}
-							await update();
-						};
-					}}
-				>
-					<Button type="submit" variant="outline" size="sm">
-						<CalendarArrowUp class="size-4" />
-						Postpone
-					</Button>
-				</form>
-
-				<form
-					method="POST"
-					action="?/skip"
-					use:enhance={() => {
-						const routineId = routine.id;
-						const routineName = routine.name;
-						return async ({ result, update }) => {
-							if (result.type === 'success') {
-								toastWithUndo(
-									`Skipped occurrence of "${routineName}"`,
-									() => postJson(`/api/routines/${routineId}/clear-schedule`),
-									{ undoSuccessMessage: `Restored "${routineName}"` }
-								);
-							}
-							await update();
-						};
-					}}
-				>
-					<Button type="submit" variant="outline" size="sm">
-						<FastForward class="size-4" />
-						Skip
-					</Button>
-				</form>
-			{:else if routine.status !== 'COMPLETED_TODAY'}
-				<form
-					method="POST"
-					action="?/pullToToday"
-					use:enhance={() => {
-						const routineId = routine.id;
-						const routineName = routine.name;
-						return async ({ result, update }) => {
-							if (result.type === 'success') {
-								toastWithUndo(
-									`Pulled "${routineName}" to today`,
-									() => postJson(`/api/routines/${routineId}/clear-schedule`),
-									{ undoSuccessMessage: `Restored original schedule for "${routineName}"` }
-								);
-							}
-							await update();
-						};
-					}}
-				>
-					<Button type="submit" variant="outline" size="sm">
-						<CalendarPlus class="size-4" />
-						{m.routines_pull_today()}
-					</Button>
-				</form>
-			{/if}
-
-			<Button variant="outline" size="sm" onclick={() => (editOpen = true)}>
-				<Pencil class="size-3.5" />
-				{m.common_edit()}
-			</Button>
-
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="text-muted-foreground hover:text-destructive"
-				onclick={() => (deleteOpen = true)}
-				aria-label={m.common_delete()}
-			>
-				<Trash2 class="size-4" />
-			</Button>
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="outline" size="icon-sm" aria-label={m.common_actions()}>
+							<MoreHorizontal class="size-4" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end">
+					{#if routine.isDueOrOverdue}
+						<DropdownMenu.Item onclick={() => submitPostpone('')}>
+							<CalendarArrowUp class="size-4" />
+							{m.routines_postpone_tomorrow()}
+						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							onclick={() => {
+								postponeUntilDate = '';
+								postponeDialogOpen = true;
+							}}
+						>
+							<CalendarDays class="size-4" />
+							Postpone until date...
+						</DropdownMenu.Item>
+						<DropdownMenu.Item onclick={() => skipForm?.requestSubmit()}>
+							<FastForward class="size-4" />
+							{m.routines_skip_occurrence()}
+						</DropdownMenu.Item>
+					{:else if routine.status !== 'COMPLETED_TODAY'}
+						<DropdownMenu.Item onclick={() => pullForm?.requestSubmit()}>
+							<CalendarPlus class="size-4" />
+							{m.routines_pull_today()}
+						</DropdownMenu.Item>
+					{/if}
+					{#if routine.lastCompletedDate}
+						<DropdownMenu.Item onclick={() => undoForm?.requestSubmit()}>
+							<Undo2 class="size-4" />
+							{m.routines_undo_last()}
+						</DropdownMenu.Item>
+					{/if}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item onclick={() => (editOpen = true)}>
+						<Pencil class="size-4" />
+						{m.common_edit()}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item variant="destructive" onclick={() => (deleteOpen = true)}>
+						<Trash2 class="size-4" />
+						{m.common_delete()}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 		</div>
 	</div>
+
+	<Dialog.Root bind:open={postponeDialogOpen}>
+		<Dialog.Content class="sm:max-w-md">
+			<Dialog.Header>
+				<Dialog.Title>Postpone "{routine.name}"</Dialog.Title>
+				<Dialog.Description>
+					Choose the date when this routine should next become due. Once completed on that day, its
+					cycle will continue from there.
+				</Dialog.Description>
+			</Dialog.Header>
+			<div class="space-y-2 py-2">
+				<Label>Next due date</Label>
+				<DatePicker bind:value={postponeUntilDate} placeholder="Pick a date..." class="w-full" />
+			</div>
+			<Dialog.Footer>
+				<Button type="button" variant="ghost" onclick={() => (postponeDialogOpen = false)}>
+					{m.common_cancel()}
+				</Button>
+				<Button
+					type="button"
+					disabled={!postponeUntilDate}
+					onclick={() => submitPostpone(postponeUntilDate)}
+				>
+					Save date
+				</Button>
+			</Dialog.Footer>
+		</Dialog.Content>
+	</Dialog.Root>
 
 	<!-- Clean flat stat bar (no excessive card boxing) -->
 	<div class="grid grid-cols-2 gap-6 border-y py-5 sm:grid-cols-5">

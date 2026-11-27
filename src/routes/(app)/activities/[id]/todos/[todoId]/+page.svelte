@@ -1,13 +1,21 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
+	import Check from '@lucide/svelte/icons/check';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Save from '@lucide/svelte/icons/save';
 	import { toast } from 'svelte-sonner';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -27,6 +35,7 @@
 		type TimeSlot
 	} from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
+	import { addDays } from '#lib/utils/date.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -48,7 +57,25 @@
 
 	let saving = $state(false);
 	let deleteOpen = $state(false);
+	let postponeDialogOpen = $state(false);
+	let postponeUntilDate = $state('');
 	let toggleForm: HTMLFormElement | undefined = $state();
+
+	async function rescheduleTo(targetDate: string, label: string) {
+		const prevDate = todo.plannedDate;
+		const ok = await postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: targetDate });
+		if (ok) {
+			postponeDialogOpen = false;
+			await invalidateAll();
+			toastWithUndo(
+				`Scheduled "${todo.title}" for ${label}`,
+				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: prevDate }),
+				{ undoSuccessMessage: `Restored schedule for "${todo.title}"` }
+			);
+		} else {
+			toast.error('Could not reschedule todo');
+		}
+	}
 
 	let focus = $derived(getFocusMeta(todo.focusLevel));
 	let inheritedMeta = $derived(getFocusMeta(todo.activityFocusLevel));
@@ -169,15 +196,46 @@
 				</Button>
 			{/if}
 
-			<Button
-				variant="ghost"
-				size="icon-sm"
-				class="text-muted-foreground hover:text-destructive"
-				onclick={() => (deleteOpen = true)}
-				aria-label={m.common_delete()}
-			>
-				<Trash2 class="size-4" />
-			</Button>
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger>
+					{#snippet child({ props })}
+						<Button {...props} variant="outline" size="icon-sm" aria-label={m.common_actions()}>
+							<MoreHorizontal class="size-4" />
+						</Button>
+					{/snippet}
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end">
+					<DropdownMenu.Item onclick={() => toggleForm?.requestSubmit()}>
+						{#if todo.status === 'DONE'}
+							<RotateCcw class="size-4" />
+							Reopen todo
+						{:else}
+							<Check class="size-4 text-emerald-600" />
+							Mark done
+						{/if}
+					</DropdownMenu.Item>
+					{#if todo.status !== 'DONE'}
+						<DropdownMenu.Item onclick={() => rescheduleTo(addDays(data.todayStr, 1), 'tomorrow')}>
+							<CalendarArrowUp class="size-4" />
+							Postpone to tomorrow
+						</DropdownMenu.Item>
+						<DropdownMenu.Item
+							onclick={() => {
+								postponeUntilDate = todo.plannedDate ?? '';
+								postponeDialogOpen = true;
+							}}
+						>
+							<CalendarDays class="size-4" />
+							Postpone until date...
+						</DropdownMenu.Item>
+					{/if}
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onclick={() => (deleteOpen = true)}>
+						<Trash2 class="size-4" />
+						{m.common_delete()}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
 		</div>
 	</div>
 
@@ -384,6 +442,31 @@
 		{/if}
 	</section>
 </div>
+
+<Dialog.Root bind:open={postponeDialogOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Reschedule "{todo.title}"</Dialog.Title>
+			<Dialog.Description>Choose the planned date for this todo.</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-2 py-2">
+			<Label>Planned date</Label>
+			<DatePicker bind:value={postponeUntilDate} placeholder="Pick a date..." class="w-full" />
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (postponeDialogOpen = false)}>
+				{m.common_cancel()}
+			</Button>
+			<Button
+				type="button"
+				disabled={!postponeUntilDate}
+				onclick={() => rescheduleTo(postponeUntilDate, postponeUntilDate)}
+			>
+				Save date
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 <AlertDialog.Root bind:open={deleteOpen}>
 	<AlertDialog.Content>

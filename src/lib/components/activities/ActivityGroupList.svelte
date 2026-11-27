@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Archive from '@lucide/svelte/icons/archive';
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -16,6 +18,7 @@
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
@@ -128,162 +131,224 @@
 								{#each group.items as activity (activity.id)}
 									{@const focus = getFocusMeta(activity.focusLevel)}
 									{@const isRunning = activity.activeSessionStartAt !== null}
-									<Table.Row class={activity.archivedAt ? 'opacity-60' : ''}>
-										<Table.Cell>
-											<div class="flex items-center gap-2">
-												<span
-													class="size-2 shrink-0 rounded-full {focus.dotClass}"
-													title={focus.label}
-												></span>
-												<div class="min-w-0">
-													<a
-														href="/activities/{activity.id}"
-														class="block truncate font-medium hover:underline"
-													>
-														{activity.name}
-													</a>
-													{#if isRunning}
-														<p
-															class="font-mono text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400"
-														>
-															● {formatClock(liveElapsed(activity.activeSessionStartAt))}
-															{#if activity.activeTodoTitle}
-																· {activity.activeTodoTitle}
-															{/if}
-														</p>
-													{:else if activity.description}
-														<p class="max-w-md truncate text-xs text-muted-foreground">
-															{activity.description}
-														</p>
-													{/if}
-													{#if activity.tags.length > 0}
-														<div class="mt-1 flex flex-wrap gap-1">
-															{#each activity.tags as tag (tag.id)}
-																<span
-																	class="inline-flex items-center gap-0.5 text-xs text-muted-foreground"
+									<ContextMenu.Root>
+										<ContextMenu.Trigger>
+											{#snippet child({ props })}
+												<Table.Row {...props} class={activity.archivedAt ? 'opacity-60' : ''}>
+													<Table.Cell>
+														<div class="flex items-center gap-2">
+															<span
+																class="size-2 shrink-0 rounded-full {focus.dotClass}"
+																title={focus.label}
+															></span>
+															<div class="min-w-0">
+																<a
+																	href="/activities/{activity.id}"
+																	class="block truncate font-medium hover:underline"
 																>
-																	<Hash class="size-2.5 opacity-70" />{tag.name}
-																</span>
-															{/each}
+																	{activity.name}
+																</a>
+																{#if isRunning}
+																	<p
+																		class="font-mono text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400"
+																	>
+																		● {formatClock(liveElapsed(activity.activeSessionStartAt))}
+																		{#if activity.activeTodoTitle}
+																			· {activity.activeTodoTitle}
+																		{/if}
+																	</p>
+																{:else if activity.description}
+																	<p class="max-w-md truncate text-xs text-muted-foreground">
+																		{activity.description}
+																	</p>
+																{/if}
+																{#if activity.tags.length > 0}
+																	<div class="mt-1 flex flex-wrap gap-1">
+																		{#each activity.tags as tag (tag.id)}
+																			<span
+																				class="inline-flex items-center gap-0.5 text-xs text-muted-foreground"
+																			>
+																				<Hash class="size-2.5 opacity-70" />{tag.name}
+																			</span>
+																		{/each}
+																	</div>
+																{/if}
+															</div>
 														</div>
-													{/if}
-												</div>
-											</div>
-										</Table.Cell>
+													</Table.Cell>
 
-										<Table.Cell class="hidden md:table-cell">
-											<Badge variant="outline" class="gap-1.5 font-normal {focus.badgeClass}">
-												<span class="size-1.5 rounded-full {focus.dotClass}"></span>
-												{focus.label}
-											</Badge>
-										</Table.Cell>
+													<Table.Cell class="hidden md:table-cell">
+														<Badge variant="outline" class="gap-1.5 font-normal {focus.badgeClass}">
+															<span class="size-1.5 rounded-full {focus.dotClass}"></span>
+															{focus.label}
+														</Badge>
+													</Table.Cell>
 
-										<Table.Cell class="hidden sm:table-cell">
-											{#if activity.openTodoCount > 0}
-												<a href="/activities/{activity.id}#todos">
-													<Badge variant="secondary" class="gap-1 font-mono tabular-nums">
-														<ListTodo class="size-3" />
-														{activity.openTodoCount}
-													</Badge>
-												</a>
-											{:else}
-												<span class="text-xs text-muted-foreground">—</span>
-											{/if}
-										</Table.Cell>
+													<Table.Cell class="hidden sm:table-cell">
+														{#if activity.openTodoCount > 0}
+															<a href="/activities/{activity.id}#todos">
+																<Badge variant="secondary" class="gap-1 font-mono tabular-nums">
+																	<ListTodo class="size-3" />
+																	{activity.openTodoCount}
+																</Badge>
+															</a>
+														{:else}
+															<span class="text-xs text-muted-foreground">—</span>
+														{/if}
+													</Table.Cell>
 
-										<Table.Cell class="text-right font-mono tabular-nums">
-											{formatDuration(activity.weekSeconds)}
-										</Table.Cell>
+													<Table.Cell class="text-right font-mono tabular-nums">
+														{formatDuration(activity.weekSeconds)}
+													</Table.Cell>
 
-										<Table.Cell
-											class="hidden text-right font-mono text-muted-foreground tabular-nums lg:table-cell"
-										>
-											{formatDuration(activity.totalSeconds)}
-										</Table.Cell>
-
-										<Table.Cell class="text-right">
-											<div class="flex items-center justify-end gap-1">
-												{#if !activity.archivedAt}
-													{#if isRunning}
-														<Button
-															variant="destructive"
-															size="xs"
-															disabled={timerFlow.busy}
-															onclick={() =>
-																timerFlow.requestStopByActivityId(activity.id, activity.name)}
-														>
-															<Square class="size-3 fill-current" />
-															{m.activities_stop()}
-														</Button>
-													{:else}
-														<Button
-															variant="outline"
-															size="xs"
-															disabled={timerFlow.busy}
-															onclick={() =>
-																timerFlow.requestStart({
-																	activityId: activity.id,
-																	activityName: activity.name,
-																	focusLevel: activity.focusLevel,
-																	openTodos: activity.openTodos
-																})}
-														>
-															<Play class="size-3" />
-															{m.activities_start()}
-														</Button>
-													{/if}
-
-													<Button
-														variant="ghost"
-														size="icon-sm"
-														onclick={() => pomodoro.openForActivity(activity.id, activity.name)}
-														title={m.activities_pomodoro()}
+													<Table.Cell
+														class="hidden text-right font-mono text-muted-foreground tabular-nums lg:table-cell"
 													>
-														<Timer class="size-4 text-amber-500" />
-													</Button>
-												{/if}
+														{formatDuration(activity.totalSeconds)}
+													</Table.Cell>
 
-												<DropdownMenu.Root>
-													<DropdownMenu.Trigger>
-														{#snippet child({ props })}
-															<Button
-																{...props}
-																variant="ghost"
-																size="icon-sm"
-																class="text-muted-foreground"
-																aria-label={m.common_actions()}
-															>
-																<MoreHorizontal class="size-4" />
-															</Button>
-														{/snippet}
-													</DropdownMenu.Trigger>
-													<DropdownMenu.Content align="end">
-														<DropdownMenu.Item onclick={() => onEdit(activity)}>
-															<Pencil class="size-4" />
-															{m.common_edit()}
-														</DropdownMenu.Item>
-														<DropdownMenu.Item onclick={() => triggerArchive(activity)}>
-															{#if activity.archivedAt}
-																<ArchiveRestore class="size-4" />
-																{m.common_restore()}
-															{:else}
-																<Archive class="size-4" />
-																{m.common_archive()}
+													<Table.Cell class="text-right">
+														<div class="flex items-center justify-end gap-1">
+															{#if !activity.archivedAt}
+																{#if isRunning}
+																	<Button
+																		variant="destructive"
+																		size="xs"
+																		disabled={timerFlow.busy}
+																		onclick={() =>
+																			timerFlow.requestStopByActivityId(activity.id, activity.name)}
+																	>
+																		<Square class="size-3 fill-current" />
+																		{m.activities_stop()}
+																	</Button>
+																{:else}
+																	<Button
+																		variant="outline"
+																		size="xs"
+																		disabled={timerFlow.busy}
+																		onclick={() =>
+																			timerFlow.requestStart({
+																				activityId: activity.id,
+																				activityName: activity.name,
+																				focusLevel: activity.focusLevel,
+																				openTodos: activity.openTodos
+																			})}
+																	>
+																		<Play class="size-3" />
+																		{m.activities_start()}
+																	</Button>
+																{/if}
+
+																<Button
+																	variant="ghost"
+																	size="icon-sm"
+																	onclick={() =>
+																		pomodoro.openForActivity(activity.id, activity.name)}
+																	title={m.activities_pomodoro()}
+																>
+																	<Timer class="size-4 text-amber-500" />
+																</Button>
 															{/if}
-														</DropdownMenu.Item>
-														<DropdownMenu.Separator />
-														<DropdownMenu.Item
-															variant="destructive"
-															onclick={() => onDelete(activity)}
-														>
-															<Trash2 class="size-4" />
-															{m.common_delete()}
-														</DropdownMenu.Item>
-													</DropdownMenu.Content>
-												</DropdownMenu.Root>
-											</div>
-										</Table.Cell>
-									</Table.Row>
+
+															<DropdownMenu.Root>
+																<DropdownMenu.Trigger>
+																	{#snippet child({ props })}
+																		<Button
+																			{...props}
+																			variant="ghost"
+																			size="icon-sm"
+																			class="text-muted-foreground"
+																			aria-label={m.common_actions()}
+																		>
+																			<MoreHorizontal class="size-4" />
+																		</Button>
+																	{/snippet}
+																</DropdownMenu.Trigger>
+																<DropdownMenu.Content align="end">
+																	<DropdownMenu.Item onclick={() => onEdit(activity)}>
+																		<Pencil class="size-4" />
+																		{m.common_edit()}
+																	</DropdownMenu.Item>
+																	<DropdownMenu.Item onclick={() => triggerArchive(activity)}>
+																		{#if activity.archivedAt}
+																			<ArchiveRestore class="size-4" />
+																			{m.common_restore()}
+																		{:else}
+																			<Archive class="size-4" />
+																			{m.common_archive()}
+																		{/if}
+																	</DropdownMenu.Item>
+																	<DropdownMenu.Separator />
+																	<DropdownMenu.Item
+																		variant="destructive"
+																		onclick={() => onDelete(activity)}
+																	>
+																		<Trash2 class="size-4" />
+																		{m.common_delete()}
+																	</DropdownMenu.Item>
+																</DropdownMenu.Content>
+															</DropdownMenu.Root>
+														</div>
+													</Table.Cell>
+												</Table.Row>
+											{/snippet}
+										</ContextMenu.Trigger>
+										<ContextMenu.Content>
+											{#if !activity.archivedAt}
+												{#if isRunning}
+													<ContextMenu.Item
+														onclick={() =>
+															timerFlow.requestStopByActivityId(activity.id, activity.name)}
+													>
+														<Square class="size-4 fill-current text-destructive" />
+														{m.activities_stop()}
+													</ContextMenu.Item>
+												{:else}
+													<ContextMenu.Item
+														onclick={() =>
+															timerFlow.requestStart({
+																activityId: activity.id,
+																activityName: activity.name,
+																focusLevel: activity.focusLevel,
+																openTodos: activity.openTodos
+															})}
+													>
+														<Play class="size-4" />
+														{m.activities_start()}
+													</ContextMenu.Item>
+												{/if}
+												<ContextMenu.Item
+													onclick={() => pomodoro.openForActivity(activity.id, activity.name)}
+												>
+													<Timer class="size-4 text-amber-500" />
+													{m.activities_pomodoro()}
+												</ContextMenu.Item>
+											{/if}
+											<ContextMenu.Item onclick={() => goto(`/activities/${activity.id}`)}>
+												<ExternalLink class="size-4" />
+												Open details
+											</ContextMenu.Item>
+											<ContextMenu.Separator />
+											<ContextMenu.Item onclick={() => onEdit(activity)}>
+												<Pencil class="size-4" />
+												{m.common_edit()}
+											</ContextMenu.Item>
+											<ContextMenu.Item onclick={() => triggerArchive(activity)}>
+												{#if activity.archivedAt}
+													<ArchiveRestore class="size-4" />
+													{m.common_restore()}
+												{:else}
+													<Archive class="size-4" />
+													{m.common_archive()}
+												{/if}
+											</ContextMenu.Item>
+											<ContextMenu.Separator />
+											<ContextMenu.Item variant="destructive" onclick={() => onDelete(activity)}>
+												<Trash2 class="size-4" />
+												{m.common_delete()}
+											</ContextMenu.Item>
+										</ContextMenu.Content>
+									</ContextMenu.Root>
 								{/each}
 							</Table.Body>
 						</Table.Root>

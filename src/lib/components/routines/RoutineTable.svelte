@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import Check from '@lucide/svelte/icons/check';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import Timer from '@lucide/svelte/icons/timer';
@@ -10,6 +11,7 @@
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
@@ -17,6 +19,7 @@
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -96,7 +99,7 @@
 	});
 
 	let actionForm: HTMLFormElement | undefined = $state();
-	let actionType = $state<'undo' | 'postpone' | 'skip' | 'pullToToday'>('postpone');
+	let actionType = $state<'complete' | 'undo' | 'postpone' | 'skip' | 'pullToToday'>('postpone');
 	let actionRoutineId = $state('');
 	let actionRoutineName = $state('');
 	let actionUntilDate = $state('');
@@ -104,7 +107,7 @@
 	let postponeDialogDate = $state('');
 
 	function triggerRowAction(
-		type: 'undo' | 'postpone' | 'skip' | 'pullToToday',
+		type: 'complete' | 'undo' | 'postpone' | 'skip' | 'pullToToday',
 		routine: RoutineView,
 		untilDate = ''
 	) {
@@ -128,7 +131,13 @@
 		const currentUntilDate = actionUntilDate;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
-				if (currentType === 'undo') {
+				if (currentType === 'complete') {
+					toastWithUndo(
+						`Completed "${currentName}"`,
+						() => postJson(`/api/routines/${currentId}/undo`),
+						{ undoSuccessMessage: `Undid "${currentName}"` }
+					);
+				} else if (currentType === 'undo') {
 					toast(`Undid completion: ${currentName}`);
 				} else if (currentType === 'postpone') {
 					postponeTarget = null;
@@ -230,183 +239,253 @@
 				<Table.Body>
 					{#each filtered as r (r.id)}
 						{@const focus = getFocusMeta(r.focusLevel)}
-						<Table.Row>
-							<Table.Cell>
-								<div class="flex items-center gap-2">
-									<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
-									></span>
-									<div class="min-w-0">
-										<a href="/routines/{r.id}" class="block truncate font-medium hover:underline">
-											{r.name}
-										</a>
-										{#if r.tags.length > 0}
-											<div class="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-												{#each r.tags as tag (tag.id)}
-													<span class="inline-flex items-center gap-0.5">
-														<Hash class="size-2.5 opacity-70" />{tag.name}
-													</span>
-												{/each}
+						<ContextMenu.Root>
+							<ContextMenu.Trigger>
+								{#snippet child({ props })}
+									<Table.Row {...props}>
+										<Table.Cell>
+											<div class="flex items-center gap-2">
+												<span
+													class="size-2 shrink-0 rounded-full {focus.dotClass}"
+													title={focus.label}
+												></span>
+												<div class="min-w-0">
+													<a
+														href="/routines/{r.id}"
+														class="block truncate font-medium hover:underline"
+													>
+														{r.name}
+													</a>
+													{#if r.tags.length > 0}
+														<div
+															class="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted-foreground"
+														>
+															{#each r.tags as tag (tag.id)}
+																<span class="inline-flex items-center gap-0.5">
+																	<Hash class="size-2.5 opacity-70" />{tag.name}
+																</span>
+															{/each}
+														</div>
+													{/if}
+													<p class="text-xs text-muted-foreground lg:hidden">
+														{r.sessionGroup}
+														{#if r.preferredTime}
+															· {r.preferredTime}
+														{/if}
+													</p>
+												</div>
 											</div>
-										{/if}
-										<p class="text-xs text-muted-foreground lg:hidden">
-											{r.sessionGroup}
+										</Table.Cell>
+										<Table.Cell class="hidden text-muted-foreground lg:table-cell">
+											{#if r.groups.length > 0}
+												<div class="flex flex-wrap gap-1">
+													{#each r.groups as g (g.id)}
+														<Badge variant="secondary" class="font-normal">{g.name}</Badge>
+													{/each}
+												</div>
+											{:else}
+												<span class="text-xs text-muted-foreground">Standalone</span>
+											{/if}
+										</Table.Cell>
+										<Table.Cell class="hidden text-muted-foreground md:table-cell">
+											<span>{r.recurrenceLabel}</span>
 											{#if r.preferredTime}
-												· {r.preferredTime}
+												<span class="ml-1.5 font-mono text-xs tabular-nums">{r.preferredTime}</span>
 											{/if}
-										</p>
-									</div>
-								</div>
-							</Table.Cell>
-							<Table.Cell class="hidden text-muted-foreground lg:table-cell">
-								{#if r.groups.length > 0}
-									<div class="flex flex-wrap gap-1">
-										{#each r.groups as g (g.id)}
-											<Badge variant="secondary" class="font-normal">{g.name}</Badge>
-										{/each}
-									</div>
-								{:else}
-									<span class="text-xs text-muted-foreground">Standalone</span>
-								{/if}
-							</Table.Cell>
-							<Table.Cell class="hidden text-muted-foreground md:table-cell">
-								<span>{r.recurrenceLabel}</span>
-								{#if r.preferredTime}
-									<span class="ml-1.5 font-mono text-xs tabular-nums">{r.preferredTime}</span>
-								{/if}
-							</Table.Cell>
-							<Table.Cell class="text-right font-mono tabular-nums">
-								{r.estimatedMinutes}m
-							</Table.Cell>
-							<Table.Cell>
-								{#if r.status === 'OVERDUE'}
-									<Badge
-										variant="outline"
-										class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-									>
-										{m.routines_status_overdue({ days: String(r.daysOverdue) })}
-									</Badge>
-								{:else if r.status === 'DUE_TODAY'}
-									<Badge
-										variant="outline"
-										class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-									>
-										{r.isPulledEarly ? m.routines_pulled_early() : m.routines_status_due_today()}
-									</Badge>
-								{:else if r.status === 'COMPLETED_TODAY'}
-									<Badge variant="secondary" class="text-emerald-600 dark:text-emerald-400">
-										{m.routines_status_completed_today()}
-									</Badge>
-								{:else if r.status === 'POSTPONED'}
-									<Badge variant="outline" class="font-normal text-muted-foreground">
-										{m.routines_postponed()} ({r.nextDueDate.slice(5)})
-									</Badge>
-								{:else}
-									<Badge variant="outline" class="font-normal text-muted-foreground">
-										{m.routines_status_upcoming({ days: String(r.daysUntilDue) })}
-									</Badge>
-								{/if}
-							</Table.Cell>
-							<Table.Cell class="text-right">
-								<div class="flex items-center justify-end gap-0.5">
-									<form
-										method="POST"
-										action="?/complete"
-										use:enhance={() => {
-											const routineId = r.id;
-											const routineName = r.name;
-											return async ({ result, update }) => {
-												if (result.type === 'success') {
-													toastWithUndo(
-														`Completed "${routineName}"`,
-														() => postJson(`/api/routines/${routineId}/undo`),
-														{ undoSuccessMessage: `Undid "${routineName}"` }
-													);
-												}
-												await update();
-											};
-										}}
-									>
-										<input type="hidden" name="id" value={r.id} />
-										<Button
-											type="submit"
-											variant="ghost"
-											size="icon-sm"
-											class="text-emerald-600 hover:text-emerald-700"
-											title={m.routines_quick_complete()}
-										>
-											<Check class="size-4" />
-										</Button>
-									</form>
-
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										onclick={() => onOpenTimer(r)}
-										title={m.routines_timer()}
-									>
-										<Timer class="size-4" />
-									</Button>
-
-									<DropdownMenu.Root>
-										<DropdownMenu.Trigger>
-											{#snippet child({ props })}
-												<Button
-													{...props}
-													variant="ghost"
-													size="icon-sm"
-													class="text-muted-foreground"
-													aria-label={m.common_actions()}
+										</Table.Cell>
+										<Table.Cell class="text-right font-mono tabular-nums">
+											{r.estimatedMinutes}m
+										</Table.Cell>
+										<Table.Cell>
+											{#if r.status === 'OVERDUE'}
+												<Badge
+													variant="outline"
+													class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
 												>
-													<MoreHorizontal class="size-4" />
-												</Button>
-											{/snippet}
-										</DropdownMenu.Trigger>
-										<DropdownMenu.Content align="end">
-											{#if !r.isDueOrOverdue && r.status !== 'COMPLETED_TODAY'}
-												<DropdownMenu.Item onclick={() => triggerRowAction('pullToToday', r)}>
-													<CalendarPlus class="size-4" />
-													{m.routines_pull_today()}
-												</DropdownMenu.Item>
+													{m.routines_status_overdue({ days: String(r.daysOverdue) })}
+												</Badge>
+											{:else if r.status === 'DUE_TODAY'}
+												<Badge
+													variant="outline"
+													class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+												>
+													{r.isPulledEarly
+														? m.routines_pulled_early()
+														: m.routines_status_due_today()}
+												</Badge>
+											{:else if r.status === 'COMPLETED_TODAY'}
+												<Badge variant="secondary" class="text-emerald-600 dark:text-emerald-400">
+													{m.routines_status_completed_today()}
+												</Badge>
+											{:else if r.status === 'POSTPONED'}
+												<Badge variant="outline" class="font-normal text-muted-foreground">
+													{m.routines_postponed()} ({r.nextDueDate.slice(5)})
+												</Badge>
+											{:else}
+												<Badge variant="outline" class="font-normal text-muted-foreground">
+													{m.routines_status_upcoming({ days: String(r.daysUntilDue) })}
+												</Badge>
 											{/if}
-											{#if r.isDueOrOverdue}
-												<DropdownMenu.Item onclick={() => triggerRowAction('postpone', r)}>
-													<CalendarArrowUp class="size-4" />
-													{m.routines_postpone_tomorrow()}
-												</DropdownMenu.Item>
-												<DropdownMenu.Item
-													onclick={() => {
-														postponeTarget = r;
-														postponeDialogDate = '';
+										</Table.Cell>
+										<Table.Cell class="text-right">
+											<div class="flex items-center justify-end gap-0.5">
+												<form
+													method="POST"
+													action="?/complete"
+													use:enhance={() => {
+														const routineId = r.id;
+														const routineName = r.name;
+														return async ({ result, update }) => {
+															if (result.type === 'success') {
+																toastWithUndo(
+																	`Completed "${routineName}"`,
+																	() => postJson(`/api/routines/${routineId}/undo`),
+																	{ undoSuccessMessage: `Undid "${routineName}"` }
+																);
+															}
+															await update();
+														};
 													}}
 												>
-													<CalendarDays class="size-4" />
-													Postpone until date...
-												</DropdownMenu.Item>
-												<DropdownMenu.Item onclick={() => triggerRowAction('skip', r)}>
-													<FastForward class="size-4" />
-													{m.routines_skip_occurrence()}
-												</DropdownMenu.Item>
-											{/if}
-											{#if r.lastCompletedDate}
-												<DropdownMenu.Item onclick={() => triggerRowAction('undo', r)}>
-													<Undo2 class="size-4" />
-													{m.routines_undo_last()}
-												</DropdownMenu.Item>
-											{/if}
-											<DropdownMenu.Separator />
-											<DropdownMenu.Item onclick={() => onEdit(r)}>
-												<Pencil class="size-4" />
-												{m.common_edit()}
-											</DropdownMenu.Item>
-											<DropdownMenu.Item variant="destructive" onclick={() => onDelete(r)}>
-												<Trash2 class="size-4" />
-												{m.common_delete()}
-											</DropdownMenu.Item>
-										</DropdownMenu.Content>
-									</DropdownMenu.Root>
-								</div>
-							</Table.Cell>
-						</Table.Row>
+													<input type="hidden" name="id" value={r.id} />
+													<Button
+														type="submit"
+														variant="ghost"
+														size="icon-sm"
+														class="text-emerald-600 hover:text-emerald-700"
+														title={m.routines_quick_complete()}
+													>
+														<Check class="size-4" />
+													</Button>
+												</form>
+
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													onclick={() => onOpenTimer(r)}
+													title={m.routines_timer()}
+												>
+													<Timer class="size-4" />
+												</Button>
+
+												<DropdownMenu.Root>
+													<DropdownMenu.Trigger>
+														{#snippet child({ props })}
+															<Button
+																{...props}
+																variant="ghost"
+																size="icon-sm"
+																class="text-muted-foreground"
+																aria-label={m.common_actions()}
+															>
+																<MoreHorizontal class="size-4" />
+															</Button>
+														{/snippet}
+													</DropdownMenu.Trigger>
+													<DropdownMenu.Content align="end">
+														{#if !r.isDueOrOverdue && r.status !== 'COMPLETED_TODAY'}
+															<DropdownMenu.Item onclick={() => triggerRowAction('pullToToday', r)}>
+																<CalendarPlus class="size-4" />
+																{m.routines_pull_today()}
+															</DropdownMenu.Item>
+														{/if}
+														{#if r.isDueOrOverdue}
+															<DropdownMenu.Item onclick={() => triggerRowAction('postpone', r)}>
+																<CalendarArrowUp class="size-4" />
+																{m.routines_postpone_tomorrow()}
+															</DropdownMenu.Item>
+															<DropdownMenu.Item
+																onclick={() => {
+																	postponeTarget = r;
+																	postponeDialogDate = '';
+																}}
+															>
+																<CalendarDays class="size-4" />
+																Postpone until date...
+															</DropdownMenu.Item>
+															<DropdownMenu.Item onclick={() => triggerRowAction('skip', r)}>
+																<FastForward class="size-4" />
+																{m.routines_skip_occurrence()}
+															</DropdownMenu.Item>
+														{/if}
+														{#if r.lastCompletedDate}
+															<DropdownMenu.Item onclick={() => triggerRowAction('undo', r)}>
+																<Undo2 class="size-4" />
+																{m.routines_undo_last()}
+															</DropdownMenu.Item>
+														{/if}
+														<DropdownMenu.Separator />
+														<DropdownMenu.Item onclick={() => onEdit(r)}>
+															<Pencil class="size-4" />
+															{m.common_edit()}
+														</DropdownMenu.Item>
+														<DropdownMenu.Item variant="destructive" onclick={() => onDelete(r)}>
+															<Trash2 class="size-4" />
+															{m.common_delete()}
+														</DropdownMenu.Item>
+													</DropdownMenu.Content>
+												</DropdownMenu.Root>
+											</div>
+										</Table.Cell>
+									</Table.Row>
+								{/snippet}
+							</ContextMenu.Trigger>
+							<ContextMenu.Content>
+								<ContextMenu.Item onclick={() => triggerRowAction('complete', r)}>
+									<Check class="size-4 text-emerald-600" />
+									{m.routines_quick_complete()}
+								</ContextMenu.Item>
+								<ContextMenu.Item onclick={() => onOpenTimer(r)}>
+									<Timer class="size-4" />
+									{m.routines_timer()}
+								</ContextMenu.Item>
+								<ContextMenu.Item onclick={() => goto(`/routines/${r.id}`)}>
+									<ExternalLink class="size-4" />
+									Open details
+								</ContextMenu.Item>
+								<ContextMenu.Separator />
+								{#if !r.isDueOrOverdue && r.status !== 'COMPLETED_TODAY'}
+									<ContextMenu.Item onclick={() => triggerRowAction('pullToToday', r)}>
+										<CalendarPlus class="size-4" />
+										{m.routines_pull_today()}
+									</ContextMenu.Item>
+								{/if}
+								{#if r.isDueOrOverdue}
+									<ContextMenu.Item onclick={() => triggerRowAction('postpone', r)}>
+										<CalendarArrowUp class="size-4" />
+										{m.routines_postpone_tomorrow()}
+									</ContextMenu.Item>
+									<ContextMenu.Item
+										onclick={() => {
+											postponeTarget = r;
+											postponeDialogDate = '';
+										}}
+									>
+										<CalendarDays class="size-4" />
+										Postpone until date...
+									</ContextMenu.Item>
+									<ContextMenu.Item onclick={() => triggerRowAction('skip', r)}>
+										<FastForward class="size-4" />
+										{m.routines_skip_occurrence()}
+									</ContextMenu.Item>
+								{/if}
+								{#if r.lastCompletedDate}
+									<ContextMenu.Item onclick={() => triggerRowAction('undo', r)}>
+										<Undo2 class="size-4" />
+										{m.routines_undo_last()}
+									</ContextMenu.Item>
+								{/if}
+								<ContextMenu.Separator />
+								<ContextMenu.Item onclick={() => onEdit(r)}>
+									<Pencil class="size-4" />
+									{m.common_edit()}
+								</ContextMenu.Item>
+								<ContextMenu.Item variant="destructive" onclick={() => onDelete(r)}>
+									<Trash2 class="size-4" />
+									{m.common_delete()}
+								</ContextMenu.Item>
+							</ContextMenu.Content>
+						</ContextMenu.Root>
 					{/each}
 				</Table.Body>
 			</Table.Root>
