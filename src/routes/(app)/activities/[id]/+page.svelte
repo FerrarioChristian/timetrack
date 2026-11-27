@@ -186,7 +186,11 @@
 				<Button
 					variant="outline"
 					size="sm"
-					onclick={() => pomodoro.openForActivity(data.activity.id, data.activity.name)}
+					onclick={() =>
+						pomodoro.openForActivity(data.activity.id, data.activity.name, {
+							focusLevel: data.activity.focusLevel,
+							openTodos: openTodosCompact
+						})}
 				>
 					<Timer class="size-3.5 text-amber-500" />
 					{m.activities_pomodoro()}

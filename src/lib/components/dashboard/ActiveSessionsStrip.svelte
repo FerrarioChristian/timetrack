@@ -1,11 +1,13 @@
 <script lang="ts">
 	import Square from '@lucide/svelte/icons/square';
+	import Timer from '@lucide/svelte/icons/timer';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { formatClock } from '#lib/utils/duration.js';
+	import { formatClock, formatMinSec } from '#lib/utils/duration.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
+	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { ActiveSessionView } from '#lib/server/services/session.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -66,6 +68,17 @@
 								<span class="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
 									{formatClock(elapsed)}
 								</span>
+								{#if pomodoro.isTrackingActivity(s.activityId)}
+									<button
+										type="button"
+										onclick={() => (pomodoro.open = true)}
+										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
+										title="Open Pomodoro countdown"
+									>
+										<Timer class="size-3" />
+										{formatMinSec(pomodoro.remainingSeconds)} left
+									</button>
+								{/if}
 								{#if s.todoTitle}
 									<span class="truncate text-muted-foreground">· {s.todoTitle}</span>
 								{/if}

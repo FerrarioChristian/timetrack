@@ -934,7 +934,11 @@
 													</DropdownMenu.Trigger>
 													<DropdownMenu.Content align="end">
 														<DropdownMenu.Item
-															onclick={() => pomodoro.openForActivity(act.id, act.name)}
+															onclick={() =>
+																pomodoro.openForActivity(act.id, act.name, {
+																	focusLevel: act.focusLevel,
+																	openTodos: act.openTodos
+																})}
 														>
 															<Timer class="size-4 text-amber-500" />
 															{m.activities_pomodoro()}
@@ -980,7 +984,13 @@
 											Start
 										</ContextMenu.Item>
 									{/if}
-									<ContextMenu.Item onclick={() => pomodoro.openForActivity(act.id, act.name)}>
+									<ContextMenu.Item
+										onclick={() =>
+											pomodoro.openForActivity(act.id, act.name, {
+												focusLevel: act.focusLevel,
+												openTodos: act.openTodos
+											})}
+									>
 										<Timer class="size-4 text-amber-500" />
 										{m.activities_pomodoro()}
 									</ContextMenu.Item>

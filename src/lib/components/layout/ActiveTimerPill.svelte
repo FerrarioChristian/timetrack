@@ -33,18 +33,6 @@
 </script>
 
 <div class="flex items-center gap-2">
-	{#if pomodoro.isActive}
-		<Button
-			variant="outline"
-			onclick={() => (pomodoro.open = true)}
-			class="gap-2 border-amber-500/40 bg-amber-500/10 text-xs font-medium text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
-		>
-			<Timer class="size-3.5 {pomodoro.status === 'running' ? 'animate-pulse' : ''}" />
-			<span class="hidden max-w-28 truncate sm:inline">{pomodoro.activityName}</span>
-			<span class="font-mono tabular-nums">{formatMinSec(pomodoro.remainingSeconds)}</span>
-		</Button>
-	{/if}
-
 	{#if activeSessions.length === 1}
 		{@const s = activeSessions[0]}
 		{@const focus = getFocusMeta(s.focusLevel)}
@@ -69,6 +57,17 @@
 			<span class="font-mono font-medium tabular-nums">
 				{formatClock(getElapsedSeconds(s.startAt))}
 			</span>
+			{#if pomodoro.isTrackingActivity(s.activityId)}
+				<button
+					type="button"
+					onclick={() => (pomodoro.open = true)}
+					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
+					title="Open Pomodoro countdown"
+				>
+					<Timer class="size-3" />
+					{formatMinSec(pomodoro.remainingSeconds)}
+				</button>
+			{/if}
 			<Button
 				variant="ghost"
 				size="icon-xs"

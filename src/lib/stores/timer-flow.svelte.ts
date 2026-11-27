@@ -3,6 +3,7 @@ import { toast } from 'svelte-sonner';
 import { checkFocusCompatibility, type FocusLevel } from '#lib/utils/focus.js';
 import type { ActiveSessionView } from '#lib/server/services/session.service.js';
 import type { CompactTodoRef } from '#lib/server/services/todo.service.js';
+import { pomodoro } from './pomodoro.svelte.js';
 
 export interface StartTimerRequest {
 	activityId: string;
@@ -40,6 +41,7 @@ class TimerFlowStore {
 
 	syncActiveSessions(sessions: ActiveSessionView[]) {
 		this.activeSessions = sessions;
+		pomodoro.syncActiveSessions(sessions);
 	}
 
 	async requestStart(req: StartTimerRequest) {
@@ -177,6 +179,7 @@ class TimerFlowStore {
 			});
 			if (res.ok) {
 				toast.success(`Stopped ${session.activityName}`);
+				pomodoro.onSessionStopped(session.activityId);
 				this.wrapUpDialogOpen = false;
 				this.stoppingSession = null;
 				await invalidateAll();

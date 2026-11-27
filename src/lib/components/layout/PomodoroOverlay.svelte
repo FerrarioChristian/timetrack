@@ -1,12 +1,12 @@
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
-	import Pause from '@lucide/svelte/icons/pause';
-	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-	import Check from '@lucide/svelte/icons/check';
+	import Square from '@lucide/svelte/icons/square';
+	import Plus from '@lucide/svelte/icons/plus';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
+	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import { formatMinSec } from '#lib/utils/duration.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -15,6 +15,11 @@
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 	let dashOffset = $derived(CIRCUMFERENCE * (1 - pomodoro.progressPercent / 100));
+	let alreadyTracking = $derived(
+		pomodoro.activityId
+			? timerFlow.activeSessions.some((s) => s.activityId === pomodoro.activityId)
+			: false
+	);
 </script>
 
 <Dialog.Root bind:open={pomodoro.open}>
@@ -73,76 +78,60 @@
 					/>
 				</svg>
 				<div class="absolute flex flex-col items-center">
-					<span class="font-mono text-3xl font-semibold tracking-tight tabular-nums">
+					<span class="text-3xl font-semibold tracking-tight tabular-nums">
 						{formatMinSec(pomodoro.remainingSeconds)}
 					</span>
 					{#if pomodoro.status === 'completed'}
 						<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-							Complete
+							Block complete
 						</span>
-					{:else if pomodoro.status === 'paused'}
-						<span class="text-sm text-muted-foreground">Paused</span>
 					{/if}
 				</div>
 			</div>
 
-			<div class="flex w-full items-center justify-center gap-2">
-				{#if pomodoro.status === 'idle'}
-					<Button class="flex-1" onclick={() => pomodoro.start()}>
-						<Play class="size-4" />
-						{m.activities_start()}
+			{#if pomodoro.status === 'idle'}
+				<Button class="w-full" disabled={timerFlow.busy} onclick={() => pomodoro.start()}>
+					<Play class="size-4" />
+					{alreadyTracking
+						? 'Attach Pomodoro countdown'
+						: `Start ${pomodoro.durationMinutes}m session`}
+				</Button>
+			{:else}
+				<div class="flex w-full items-center gap-2">
+					<Button variant="outline" class="flex-1" onclick={() => pomodoro.extendMinutes(5)}>
+						<Plus class="size-4" />
+						+5m
 					</Button>
-				{:else if pomodoro.status === 'running'}
-					<Button variant="outline" class="flex-1" onclick={() => pomodoro.pause()}>
-						<Pause class="size-4" />
-						{m.pomodoro_pause()}
-					</Button>
-				{:else if pomodoro.status === 'paused'}
-					<Button class="flex-1" onclick={() => pomodoro.resume()}>
-						<Play class="size-4" />
-						{m.pomodoro_resume()}
-					</Button>
-				{/if}
-
-				{#if pomodoro.status !== 'idle'}
 					<Button
-						variant="outline"
-						size="icon"
-						onclick={() => pomodoro.reset()}
-						aria-label={m.pomodoro_reset()}
+						variant="destructive"
+						class="flex-1"
+						disabled={timerFlow.busy}
+						onclick={() => pomodoro.stopAndWrapUp()}
 					>
-						<RotateCcw class="size-4" />
+						<Square class="size-3.5 fill-current" />
+						Stop &amp; Save
 					</Button>
-				{/if}
-			</div>
+				</div>
+			{/if}
 		</div>
 
 		<Dialog.Footer class="flex-wrap gap-2 sm:justify-between">
 			{#if pomodoro.status === 'idle'}
-				<Button variant="ghost" size="sm" onclick={() => pomodoro.discard()}>
+				<Button variant="ghost" size="sm" onclick={() => pomodoro.clearCountdown()}>
 					{m.common_cancel()}
 				</Button>
 			{:else}
 				<Button
 					variant="ghost"
 					size="sm"
-					class="text-muted-foreground hover:text-destructive"
-					onclick={() => pomodoro.discard()}
+					class="text-muted-foreground"
+					onclick={() => pomodoro.clearCountdown()}
 				>
-					Discard
+					Clear countdown
 				</Button>
-
-				<div class="flex items-center gap-2">
-					<Button variant="outline" size="sm" onclick={() => (pomodoro.open = false)}>
-						Minimize
-					</Button>
-					{#if pomodoro.elapsedSeconds >= 1}
-						<Button size="sm" disabled={pomodoro.saving} onclick={() => pomodoro.saveSession()}>
-							<Check class="size-4" />
-							{pomodoro.status === 'completed' ? m.pomodoro_complete_save() : 'Stop & Save'}
-						</Button>
-					{/if}
-				</div>
+				<Button variant="outline" size="sm" onclick={() => (pomodoro.open = false)}>
+					Minimize
+				</Button>
 			{/if}
 		</Dialog.Footer>
 	</Dialog.Content>

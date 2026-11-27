@@ -267,7 +267,10 @@
 																	variant="ghost"
 																	size="icon-sm"
 																	onclick={() =>
-																		pomodoro.openForActivity(activity.id, activity.name)}
+																		pomodoro.openForActivity(activity.id, activity.name, {
+																			focusLevel: activity.focusLevel,
+																			openTodos: activity.openTodos
+																		})}
 																	title={m.activities_pomodoro()}
 																>
 																	<Timer class="size-4 text-amber-500" />
@@ -352,7 +355,11 @@
 													</ContextMenu.Item>
 												{/if}
 												<ContextMenu.Item
-													onclick={() => pomodoro.openForActivity(activity.id, activity.name)}
+													onclick={() =>
+														pomodoro.openForActivity(activity.id, activity.name, {
+															focusLevel: activity.focusLevel,
+															openTodos: activity.openTodos
+														})}
 												>
 													<Timer class="size-4 text-amber-500" />
 													{m.activities_pomodoro()}
