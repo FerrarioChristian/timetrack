@@ -25,7 +25,9 @@
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
+	import { formatMinSec } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -50,6 +52,7 @@
 	let focus = $derived(getFocusMeta(routine.focusLevel));
 	let slotMeta = $derived(getTimeSlotMeta(routine.timeSlot));
 	let categoryColor = $derived(getCategoryColor(routine.categoryColor));
+	let activeTimer = $derived(routineTimer.getTimer(routine.id));
 
 	let completeForm: HTMLFormElement | undefined = $state();
 	let postponeForm: HTMLFormElement | undefined = $state();
@@ -165,6 +168,7 @@
 							const routineName = routine.name;
 							return async ({ result, update }) => {
 								if (result.type === 'success') {
+									routineTimer.discard(routineId);
 									toastWithUndo(
 										`Completed "${routineName}"`,
 										() => postJson(`/api/routines/${routineId}/undo`),
@@ -269,9 +273,18 @@
 				</div>
 
 				<div class="flex shrink-0 items-center gap-1">
-					<Button variant="outline" size="sm" onclick={() => onOpenTimer(routine)}>
+					<Button
+						variant={activeTimer ? 'default' : 'outline'}
+						size="sm"
+						class={activeTimer ? 'bg-emerald-600 text-white tabular-nums hover:bg-emerald-700' : ''}
+						onclick={() => onOpenTimer(routine)}
+					>
 						<Timer class="size-4" />
-						{m.routines_timer()}
+						{#if activeTimer}
+							{formatMinSec(routineTimer.getElapsedSeconds(activeTimer))}
+						{:else}
+							{m.routines_timer()}
+						{/if}
 					</Button>
 
 					<DropdownMenu.Root>

@@ -17,7 +17,6 @@
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
 	import RoutineGroupDialog from '#lib/components/routines/RoutineGroupDialog.svelte';
 	import RoutineGroupsManagerDialog from '#lib/components/routines/RoutineGroupsManagerDialog.svelte';
-	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import ConsistencyHeatmap from '#lib/components/routines/ConsistencyHeatmap.svelte';
 	import RoutineSessionChart from '#lib/components/routines/RoutineSessionChart.svelte';
@@ -26,6 +25,7 @@
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -43,8 +43,6 @@
 	let groupsManagerOpen = $state(false);
 	let groupDialogOpen = $state(false);
 	let editingGroup = $state<RoutineGroupView | null>(null);
-	let timerRoutine = $state<RoutineView | null>(null);
-	let timerOpen = $state(false);
 	let runnerSession = $state<RoutineSessionSummary | null>(null);
 	let runnerOpen = $state(false);
 
@@ -271,10 +269,7 @@
 								runnerSession = s;
 								runnerOpen = true;
 							}}
-							onOpenTimer={(r) => {
-								timerRoutine = r;
-								timerOpen = true;
-							}}
+							onOpenTimer={(r) => routineTimer.openForRoutine(r)}
 							onEdit={(r) => {
 								editingRoutine = r;
 								formOpen = true;
@@ -297,10 +292,7 @@
 									<RoutineRow
 										{routine}
 										showCategoryBadge={true}
-										onOpenTimer={(r) => {
-											timerRoutine = r;
-											timerOpen = true;
-										}}
+										onOpenTimer={(r) => routineTimer.openForRoutine(r)}
 										onEdit={(r) => {
 											editingRoutine = r;
 											formOpen = true;
@@ -425,10 +417,7 @@
 				routines={data.routines}
 				groups={data.groups}
 				tags={data.tags}
-				onOpenTimer={(r) => {
-					timerRoutine = r;
-					timerOpen = true;
-				}}
+				onOpenTimer={(r) => routineTimer.openForRoutine(r)}
 				onEdit={(r) => {
 					editingRoutine = r;
 					formOpen = true;
@@ -553,15 +542,6 @@
 	onClose={() => {
 		groupDialogOpen = false;
 		editingGroup = null;
-	}}
-/>
-
-<RoutineTimerDialog
-	bind:open={timerOpen}
-	routine={timerRoutine}
-	onClose={() => {
-		timerOpen = false;
-		timerRoutine = null;
 	}}
 />
 

@@ -24,18 +24,17 @@
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
-	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatDeltaSeconds, formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	let editOpen = $state(false);
-	let timerOpen = $state(false);
 	let deleteOpen = $state(false);
 	let postponeDialogOpen = $state(false);
 	let postponeUntilDate = $state('');
@@ -239,6 +238,7 @@
 					const routineName = routine.name;
 					return async ({ result, update }) => {
 						if (result.type === 'success') {
+							routineTimer.discard(routineId);
 							toastWithUndo(
 								`Completed "${routineName}"`,
 								() => postJson(`/api/routines/${routineId}/undo`),
@@ -255,9 +255,16 @@
 				</Button>
 			</form>
 
-			<Button variant="outline" size="sm" onclick={() => (timerOpen = true)}>
+			<Button
+				variant={routineTimer.isTracking(routine.id) ? 'default' : 'outline'}
+				size="sm"
+				class={routineTimer.isTracking(routine.id)
+					? 'bg-emerald-600 text-white hover:bg-emerald-700'
+					: ''}
+				onclick={() => routineTimer.openForRoutine(routine)}
+			>
 				<Timer class="size-4" />
-				{m.routines_timer()}
+				{routineTimer.isTracking(routine.id) ? 'Active timer' : m.routines_timer()}
 			</Button>
 
 			<DropdownMenu.Root>
@@ -538,8 +545,6 @@
 	editing={routine}
 	onClose={() => (editOpen = false)}
 />
-
-<RoutineTimerDialog bind:open={timerOpen} {routine} onClose={() => (timerOpen = false)} />
 
 <AlertDialog.Root bind:open={deleteOpen}>
 	<AlertDialog.Content>

@@ -32,7 +32,6 @@
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
 	import ActiveSessionsStrip from '#lib/components/dashboard/ActiveSessionsStrip.svelte';
 	import TodayAgendaRow from '#lib/components/dashboard/TodayAgendaRow.svelte';
-	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import SleepLogDialog from '#lib/components/sleep/SleepLogDialog.svelte';
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
@@ -46,8 +45,9 @@
 	} from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
+	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
-	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
+	import type { RoutineSessionSummary } from '#lib/server/services/routine.service.js';
 	import type {
 		QuickStartActivityView,
 		TodayAgendaItem
@@ -65,8 +65,6 @@
 
 	let sleepDialogOpen = $state(false);
 	let scheduleDialogOpen = $state(false);
-	let timerRoutine = $state<RoutineView | null>(null);
-	let timerOpen = $state(false);
 	let runnerSession = $state<RoutineSessionSummary | null>(null);
 	let runnerOpen = $state(false);
 	let completedOpen = $state(false);
@@ -288,8 +286,7 @@
 
 	function handleOpenRoutineTimer(item: TodayAgendaItem) {
 		if (!item.routine) return;
-		timerRoutine = item.routine;
-		timerOpen = true;
+		routineTimer.openForRoutine(item.routine);
 	}
 
 	function handleRunGroup(groupId: string) {
@@ -471,6 +468,7 @@
 		const title = completeRoutineTitle;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
+				routineTimer.discard(id);
 				toastWithUndo(`Completed "${title}"`, () => postJson(`/api/routines/${id}/undo`), {
 					undoSuccessMessage: `Undid "${title}"`
 				});
@@ -1301,15 +1299,6 @@
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
-
-<RoutineTimerDialog
-	bind:open={timerOpen}
-	routine={timerRoutine}
-	onClose={() => {
-		timerOpen = false;
-		timerRoutine = null;
-	}}
-/>
 
 <SessionRunnerDialog
 	bind:open={runnerOpen}

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import Check from '@lucide/svelte/icons/check';
 	import Play from '@lucide/svelte/icons/play';
+	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Layers from '@lucide/svelte/icons/layers';
@@ -19,7 +20,8 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
-	import { formatDuration } from '#lib/utils/duration.js';
+	import { formatClock, formatDuration } from '#lib/utils/duration.js';
+	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { TodayAgendaItem } from '#lib/server/services/today.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -57,6 +59,14 @@
 
 	let focus = $derived(getFocusMeta(item.focusLevel));
 	let catColor = $derived(getCategoryColor(item.categoryColor));
+	let activeRoutineTimer = $derived(
+		item.kind === 'ROUTINE' && item.routineId ? routineTimer.getTimer(item.routineId) : null
+	);
+	let isActivityRunning = $derived(
+		item.kind !== 'ROUTINE' && item.activityId
+			? timerFlow.activeSessions.some((s) => s.activityId === item.activityId)
+			: false
+	);
 	let completedStepCount = $derived(
 		item.checklistItems.filter((s) => Boolean(checkedSteps[s.id])).length
 	);
@@ -106,25 +116,50 @@
 								variant="default"
 								size="icon-sm"
 								onclick={() => onOpenRoutineTimer(item)}
-								class="mt-0.5 shrink-0"
-								title="Start timer"
-								aria-label="Start timer"
+								class="mt-0.5 shrink-0 {activeRoutineTimer
+									? 'bg-emerald-600 text-white hover:bg-emerald-700'
+									: ''}"
+								title={activeRoutineTimer ? 'Open active timer' : 'Start timer'}
+								aria-label={activeRoutineTimer ? 'Open active timer' : 'Start timer'}
 							>
-								<Play class="size-3.5 fill-current" />
+								{#if activeRoutineTimer}
+									<Timer class="size-3.5" />
+								{:else}
+									<Play class="size-3.5 fill-current" />
+								{/if}
 							</Button>
 						{:else if item.activityId}
-							<Button
-								type="button"
-								variant="default"
-								size="icon-sm"
-								disabled={timerFlow.busy}
-								onclick={startActivityTimer}
-								class="mt-0.5 shrink-0"
-								title="Start timer"
-								aria-label="Start timer"
-							>
-								<Play class="size-3.5 fill-current" />
-							</Button>
+							{#if isActivityRunning}
+								<Button
+									type="button"
+									variant="destructive"
+									size="icon-sm"
+									disabled={timerFlow.busy}
+									onclick={() =>
+										timerFlow.requestStopByActivityId(
+											item.activityId!,
+											item.activityName ?? item.title
+										)}
+									class="mt-0.5 shrink-0"
+									title="Stop timer"
+									aria-label="Stop timer"
+								>
+									<Square class="size-3 fill-current" />
+								</Button>
+							{:else}
+								<Button
+									type="button"
+									variant="default"
+									size="icon-sm"
+									disabled={timerFlow.busy}
+									onclick={startActivityTimer}
+									class="mt-0.5 shrink-0"
+									title="Start timer"
+									aria-label="Start timer"
+								>
+									<Play class="size-3.5 fill-current" />
+								</Button>
+							{/if}
 						{:else}
 							<span
 								class="mt-0.5 flex size-7 shrink-0 items-center justify-center text-muted-foreground/45"
@@ -145,6 +180,20 @@
 									</a>
 								{:else}
 									<span class="text-sm font-medium">{item.title}</span>
+								{/if}
+
+								{#if activeRoutineTimer}
+									<button
+										type="button"
+										onclick={() => onOpenRoutineTimer(item)}
+										class="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[11px] font-medium text-emerald-700 tabular-nums transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+									>
+										{#if activeRoutineTimer.status === 'running'}
+											<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
+										{/if}
+										{activeRoutineTimer.status === 'paused' ? 'Paused' : 'Tracking'}
+										{formatClock(routineTimer.getElapsedSeconds(activeRoutineTimer))}
+									</button>
 								{/if}
 
 								{#if isNext}
