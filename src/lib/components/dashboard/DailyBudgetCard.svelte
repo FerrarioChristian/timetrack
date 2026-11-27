@@ -72,6 +72,10 @@
 
 	let pace = $derived(PACE_META[budget.paceStatus]);
 	let wakeLabel = $derived(budget.effectiveWakeTime || wakeTime);
+	let dayRemainingPercent = $derived(Math.max(0, 100 - budget.dayElapsedPercent));
+	let freeRemainingPercent = $derived(
+		budget.wakingRemainingMinutes > 0 ? Math.max(0, 100 - budget.remainingLoadPercent) : 0
+	);
 </script>
 
 <section class="space-y-3 border-b pb-4">
@@ -108,17 +112,17 @@
 
 	<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-4">
 		<div>
-			<p class="text-xs text-muted-foreground">Day elapsed</p>
+			<p class="text-xs text-muted-foreground">Awake time left</p>
 			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
 				<span class="text-base font-semibold">
-					{formatDuration(budget.wakingElapsedMinutes * 60)}
+					{formatDuration(budget.wakingRemainingMinutes * 60)}
 				</span>
 				<span class="text-xs font-medium text-muted-foreground">
-					{budget.dayElapsedPercent}%
+					{dayRemainingPercent}%
 				</span>
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
-				{formatDuration(budget.wakingRemainingMinutes * 60)} awake left
+				{formatDuration(budget.wakingElapsedMinutes * 60)} elapsed ({budget.dayElapsedPercent}%)
 			</p>
 		</div>
 
@@ -147,7 +151,7 @@
 					{formatDuration(budget.plannedRemainingMinutes * 60)}
 				</span>
 				<span class="text-xs text-muted-foreground">
-					{budget.remainingLoadPercent}% of left
+					{budget.remainingLoadPercent}% of time left
 				</span>
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
@@ -169,6 +173,11 @@
 						? `-${formatDuration(budget.remainingOverbookedMinutes * 60)}`
 						: formatDuration(budget.remainingTrulyFreeMinutes * 60)}
 				</span>
+				{#if budget.remainingOverbookedMinutes === 0 && budget.wakingRemainingMinutes > 0}
+					<span class="text-xs text-muted-foreground">
+						{freeRemainingPercent}% of time left
+					</span>
+				{/if}
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
 				{budget.remainingOverbookedMinutes > 0

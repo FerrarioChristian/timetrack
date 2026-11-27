@@ -25,7 +25,6 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
@@ -833,7 +832,7 @@
 				{#if displayedQuickActivities.length === 0}
 					<p class="py-3 text-xs text-muted-foreground">No matching activities.</p>
 				{:else}
-					<div class="divide-y border-t">
+					<div class="divide-y border-y">
 						{#each displayedQuickActivities as act (act.id)}
 							{@const focus = getFocusMeta(act.focusLevel)}
 							{@const color = getCategoryColor(act.categoryColor)}
@@ -981,8 +980,6 @@
 				{/if}
 			</section>
 
-			<Separator />
-
 			<!-- 2. Routine Groups (batch launchers) -->
 			<section class="space-y-2.5">
 				<div class="flex items-center justify-between">
@@ -1129,8 +1126,7 @@
 			</section>
 
 			{#if data.today.standaloneUpcomingSoonRoutines.length > 0}
-				<Separator />
-				<section class="space-y-2">
+				<section class="space-y-2 border-t pt-4">
 					<h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
 						Upcoming Standalone
 					</h3>
