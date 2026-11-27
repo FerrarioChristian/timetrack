@@ -36,7 +36,7 @@ bunx shadcn-svelte@latest add <component-name>
 
 ### Do / Don't Guidelines
 
-- **Use installed primitives instead of custom HTML controls**: Use `Select`, `Combobox` (`src/lib/components/shared/Combobox.svelte`, built on `Popover` + `Command`), `Breadcrumb`, `Alert`, `Tabs`, `Progress`, `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `Checkbox`, `Switch`, `Table`, and `Card` rather than raw `<select>`, custom segmented buttons, or hand-rolled modals/progress bars.
+- **Use installed primitives instead of custom HTML controls**: Use `Select`, `Combobox`, `DatePicker`, `TimePicker`, `TagPicker` (`src/lib/components/shared/*`, built on shadcn `Popover`, `Command`, and `Calendar`), `Breadcrumb`, `Alert`, `Tabs`, `Progress`, `Dialog`, `AlertDialog`, `Sheet`, `Popover`, `Tooltip`, `Checkbox`, `Switch`, `Table`, and `Card` rather than raw `<select>`, native `<input type="date">`/`<input type="time">`, custom segmented buttons, or hand-rolled modals/progress bars.
 - **Select vs. Combobox**: Keep `Select` for small fixed enums (≤4 static options like Focus Levels, Time Slots, Goal Period/Type/Scope). Use searchable `Combobox` for any dynamic or user-growing list (Categories, Routine Groups, Activities, Routines, Project Todos).
 - **Avoid over-cardification**: Do **not** wrap every list or metric block in a `<Card.Root>`. Prefer clean flat `<section>` blocks with crisp headings, `border-y`/`border-t`, and `divide-y` rows; reserve `Card` for genuinely distinct grouped containers (such as Routine Session Groups or chart cards).
 - **Sonner toasts with Undo**: Use neutral shadcn `<Toaster />` (without `richColors`) and prefer `toastWithUndo()` (`src/lib/utils/toast.ts`) with a 1-click **Undo** action button for reversible user actions (completing/postponing/skipping/pulling routines, toggling/postponing todos, toggling plan items).
@@ -63,7 +63,7 @@ Runes mode is **strictly enforced** in `vite.config.ts`. Follow these patterns:
 - Avoid `{@const}` directly inside plain HTML elements (Svelte 5 requires `{@const}` to be an immediate child of `{#if}`, `{#each}`, `{#snippet}`, or a component; use `$derived` in `<script>` instead).
 - **Thin pages**: Every `+page.svelte` coordinates state/dialogs and delegates rendering to small, single-purpose components under `src/lib/components/<feature>/`:
   - `layout/`: `AppSidebar`, `TopHeader` (with shadcn `Breadcrumb`), `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`, `ThemeToggle`
-  - `shared/`: `Combobox` (searchable `Popover` + `Command` picker)
+  - `shared/`: `Combobox`, `DatePicker` (shadcn `Calendar` + `Popover`), `TimePicker` (24h `Popover` picker with flexible typing), `TagPicker` (searchable/creatable context tags)
   - `dashboard/`: `DailyBudgetCard`, `ActiveSessionsStrip`, `WeeklyCategoryChart` (sleep prompt renders conditionally on Today via shadcn `Alert` only when today's sleep is unlogged)
   - `stats/`: `FocusBreakdownCard`, `SleepTrendChart`
   - `sleep/`: `SleepLogDialog`, `ScheduleSettingsDialog`

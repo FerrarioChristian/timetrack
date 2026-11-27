@@ -6,6 +6,7 @@ import { activities } from '#lib/server/db/schema.js';
 import { routineSchema } from '#lib/schemas/routine.js';
 import { listCategoriesWithCounts } from '#lib/server/services/category.service.js';
 import { listRoutineGroups } from '#lib/server/services/routine-group.service.js';
+import { listTags } from '#lib/server/services/tag.service.js';
 import {
 	completeRoutine,
 	deleteRoutine,
@@ -31,7 +32,7 @@ function parseJsonArray<T>(raw: FormDataEntryValue | null, fallback: T[]): T[] {
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = locals.user!;
-	const [detail, groups, userActivities, userCategories] = await Promise.all([
+	const [detail, groups, userActivities, userCategories, tags] = await Promise.all([
 		getRoutineDetails(user.id, params.id, user.timezone),
 		listRoutineGroups(user.id),
 		db
@@ -39,7 +40,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			.from(activities)
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
 			.orderBy(asc(activities.name)),
-		listCategoriesWithCounts(user.id)
+		listCategoriesWithCounts(user.id),
+		listTags(user.id)
 	]);
 
 	if (!detail) {
@@ -50,7 +52,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		detail,
 		groups,
 		activities: userActivities,
-		categories: userCategories
+		categories: userCategories,
+		tags
 	};
 };
 
@@ -120,7 +123,8 @@ export const actions: Actions = {
 			frequencyDays: fd.get('frequencyDays') || null,
 			targetDaysOfWeek: parseJsonArray<number>(fd.get('targetDaysOfWeek'), []),
 			activityId: fd.get('activityId') || null,
-			checklistItems: parseJsonArray<string>(fd.get('checklistItems'), [])
+			checklistItems: parseJsonArray<string>(fd.get('checklistItems'), []),
+			tagNames: parseJsonArray<string>(fd.get('tagNames'), [])
 		});
 		if (!parsed.success) {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });

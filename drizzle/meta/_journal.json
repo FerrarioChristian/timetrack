@@ -15,6 +15,13 @@
       "when": 1795743086114,
       "tag": "0001_sweet_firebrand",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795790275693,
+      "tag": "0002_strange_old_lace",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Hash from '@lucide/svelte/icons/hash';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -44,7 +45,7 @@
 	let skipForm: HTMLFormElement | undefined = $state();
 </script>
 
-<div class="flex flex-wrap items-start justify-between gap-3 py-4 first:pt-0 last:pb-0">
+<div class="flex flex-wrap items-start justify-between gap-3 py-3.5">
 	<div class="flex min-w-0 flex-1 items-start gap-3">
 		<form
 			method="POST"
@@ -146,6 +147,12 @@
 						{routine.activityName}
 					</span>
 				{/if}
+				{#each routine.tags as tag (tag.id)}
+					<span class="inline-flex items-center gap-0.5 text-muted-foreground">
+						<Hash class="size-3 opacity-70" />
+						{tag.name}
+					</span>
+				{/each}
 			</div>
 		</div>
 	</div>

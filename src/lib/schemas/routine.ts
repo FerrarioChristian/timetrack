@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagNamesListSchema } from './tag.js';
 
 const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -29,7 +30,8 @@ export const routineSchema = z
 		frequencyDays: z.coerce.number().int().min(1).max(365).optional().nullable(),
 		targetDaysOfWeek: z.array(z.coerce.number().int().min(1).max(7)).optional().nullable(),
 		activityId: z.string().uuid().optional().nullable(),
-		checklistItems: z.array(z.string().trim().min(1).max(160)).max(30).default([])
+		checklistItems: z.array(z.string().trim().min(1).max(160)).max(30).default([]),
+		tagNames: tagNamesListSchema
 	})
 	.refine(
 		(d) =>

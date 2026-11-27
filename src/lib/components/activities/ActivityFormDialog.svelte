@@ -8,6 +8,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import TagPicker, { type TagOption } from '#lib/components/shared/TagPicker.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -15,6 +16,7 @@
 	interface Props {
 		open: boolean;
 		categories: Array<{ id: string; name: string; color: string }>;
+		tags?: TagOption[];
 		editing?: {
 			id: string;
 			name: string;
@@ -22,11 +24,12 @@
 			categoryId: string | null;
 			focusLevel?: FocusLevel;
 			defaultEstimatedMinutes?: number | null;
+			tags?: TagOption[];
 		} | null;
 		onClose: () => void;
 	}
 
-	let { open = $bindable(), categories, editing = null, onClose }: Props = $props();
+	let { open = $bindable(), categories, tags = [], editing = null, onClose }: Props = $props();
 
 	let name = $state('');
 	let description = $state('');
@@ -34,6 +37,7 @@
 	let newCategoryName = $state('');
 	let focusLevel = $state<FocusLevel>('HIGH');
 	let defaultEstimatedMinutes = $state('');
+	let tagNames = $state<string[]>([]);
 	let submitting = $state(false);
 
 	let categoryOptions = $derived<ComboboxOption[]>([
@@ -57,12 +61,13 @@
 			defaultEstimatedMinutes = editing?.defaultEstimatedMinutes
 				? String(editing.defaultEstimatedMinutes)
 				: '';
+			tagNames = editing?.tags ? editing.tags.map((t) => t.name) : [];
 		}
 	});
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing ? m.activities_edit() : m.activities_new()}
@@ -180,6 +185,16 @@
 					maxlength={60}
 					bind:value={newCategoryName}
 					placeholder="e.g. Side Projects"
+				/>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="act-tags">Tags ({m.common_optional()})</Label>
+				<TagPicker
+					id="act-tags"
+					name="tagNames"
+					availableTags={tags}
+					bind:selectedNames={tagNames}
 				/>
 			</div>
 

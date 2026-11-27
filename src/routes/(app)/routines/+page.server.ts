@@ -74,7 +74,8 @@ export const actions: Actions = {
 			frequencyDays: fd.get('frequencyDays') || null,
 			targetDaysOfWeek: parseJsonArray<number>(fd.get('targetDaysOfWeek'), []),
 			activityId: fd.get('activityId') || null,
-			checklistItems: parseJsonArray<string>(fd.get('checklistItems'), [])
+			checklistItems: parseJsonArray<string>(fd.get('checklistItems'), []),
+			tagNames: parseJsonArray<string>(fd.get('tagNames'), [])
 		});
 
 		if (!parsed.success) {
@@ -102,7 +103,8 @@ export const actions: Actions = {
 			frequencyDays: fd.get('frequencyDays') || null,
 			targetDaysOfWeek: parseJsonArray<number>(fd.get('targetDaysOfWeek'), []),
 			activityId: fd.get('activityId') || null,
-			checklistItems: parseJsonArray<string>(fd.get('checklistItems'), [])
+			checklistItems: parseJsonArray<string>(fd.get('checklistItems'), []),
+			tagNames: parseJsonArray<string>(fd.get('tagNames'), [])
 		});
 
 		if (!parsed.success) {

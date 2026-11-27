@@ -9,6 +9,7 @@ import {
 	routineGroupMemberships,
 	routineGroups,
 	routines,
+	routineTags,
 	type FocusLevel,
 	type RecurrenceType,
 	type TimeSlot
@@ -38,6 +39,12 @@ import {
 	listRoutineGroups,
 	type RoutineGroupView
 } from './routine-group.service.js';
+import {
+	listTags,
+	listTagsForRoutines,
+	resolveOrCreateTagIds,
+	type TagRef
+} from './tag.service.js';
 
 export interface RoutineGroupRef {
 	id: string;
@@ -73,6 +80,7 @@ export interface RoutineView {
 	skippedUntil: string | null;
 	pulledToDate: string | null;
 	checklistItems: Array<{ id: string; label: string; sortOrder: number }>;
+	tags: TagRef[];
 	status: RoutineStatus;
 	nextDueDate: string;
 	daysOverdue: number;
@@ -116,6 +124,7 @@ export interface RoutinesPageData {
 	standaloneUpcomingSoonRoutines: RoutineView[];
 	postponedRoutines: RoutineView[];
 	groups: RoutineGroupView[];
+	tags: TagRef[];
 	sessionSummaries: RoutineSessionSummary[];
 	existingGroups: string[];
 	stats: RoutineStatsView;
@@ -146,7 +155,7 @@ export async function getRoutinesPageData(
 	const monthStartStr = startOfMonth(year, month);
 	const heatmapStartStr = addDays(startOfIsoWeek(todayStr), -26 * 7);
 
-	const [groups, routineRows, allCompletions, categoryRows] = await Promise.all([
+	const [groups, routineRows, allCompletions, categoryRows, userTags] = await Promise.all([
 		listRoutineGroups(userId),
 		db
 			.select({
@@ -186,7 +195,8 @@ export async function getRoutinesPageData(
 		db
 			.select({ id: categories.id, name: categories.name, color: categories.color })
 			.from(categories)
-			.where(eq(categories.userId, userId))
+			.where(eq(categories.userId, userId)),
+		listTags(userId)
 	]);
 
 	const categoryMap = new Map(categoryRows.map((c) => [c.id, c]));
@@ -194,7 +204,7 @@ export async function getRoutinesPageData(
 	const groupOrderIndex = new Map(groups.map((g, idx) => [g.id, idx]));
 
 	const routineIds = routineRows.map((r) => r.id);
-	const [checklistRows, membershipRows] =
+	const [checklistRows, membershipRows, tagsByRoutine] =
 		routineIds.length > 0
 			? await Promise.all([
 					db
@@ -210,9 +220,10 @@ export async function getRoutinesPageData(
 						})
 						.from(routineGroupMemberships)
 						.where(inArray(routineGroupMemberships.routineId, routineIds))
-						.orderBy(asc(routineGroupMemberships.sortOrder))
+						.orderBy(asc(routineGroupMemberships.sortOrder)),
+					listTagsForRoutines(userId, routineIds)
 				])
-			: [[], []];
+			: [[], [], new Map<string, TagRef[]>()];
 
 	const checklistByRoutine = new Map<
 		string,
@@ -286,6 +297,7 @@ export async function getRoutinesPageData(
 			skippedUntil: r.skippedUntil,
 			pulledToDate: r.pulledToDate,
 			checklistItems: checklistByRoutine.get(r.id) ?? [],
+			tags: tagsByRoutine.get(r.id) ?? [],
 			status: ev.status,
 			nextDueDate: ev.nextDueDate,
 			daysOverdue: ev.daysOverdue,
@@ -422,6 +434,7 @@ export async function getRoutinesPageData(
 		standaloneUpcomingSoonRoutines,
 		postponedRoutines,
 		groups,
+		tags: userTags,
 		sessionSummaries,
 		existingGroups: groups.map((g) => g.name),
 		stats: {
@@ -520,15 +533,17 @@ export interface RoutineUpsertInput {
 	targetDaysOfWeek?: number[] | null;
 	activityId?: string | null;
 	checklistItems: string[];
+	tagNames?: string[];
 }
 
 export async function createRoutine(
 	userId: string,
 	input: RoutineUpsertInput
 ): Promise<{ id: string }> {
-	const [safeCategoryId, safeActivityId] = await Promise.all([
+	const [safeCategoryId, safeActivityId, tagIds] = await Promise.all([
 		verifyOwnedCategoryId(userId, input.categoryId),
-		verifyOwnedActivityId(userId, input.activityId)
+		verifyOwnedActivityId(userId, input.activityId),
+		resolveOrCreateTagIds(userId, input.tagNames ?? [])
 	]);
 	const resolvedGroupIds = await resolveGroupIdsForUser(userId, {
 		groupIds: input.groupIds,
@@ -568,6 +583,13 @@ export async function createRoutine(
 			);
 		}
 
+		if (tagIds.length > 0) {
+			await tx
+				.insert(routineTags)
+				.values(tagIds.map((tagId) => ({ routineId: created.id, tagId })))
+				.onConflictDoNothing();
+		}
+
 		const cleanItems = input.checklistItems.map((s) => s.trim()).filter(Boolean);
 		if (cleanItems.length > 0) {
 			await tx.insert(routineChecklistItems).values(
@@ -588,9 +610,10 @@ export async function updateRoutine(
 	routineId: string,
 	input: RoutineUpsertInput
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const [safeCategoryId, safeActivityId] = await Promise.all([
+	const [safeCategoryId, safeActivityId, tagIds] = await Promise.all([
 		verifyOwnedCategoryId(userId, input.categoryId),
-		verifyOwnedActivityId(userId, input.activityId)
+		verifyOwnedActivityId(userId, input.activityId),
+		resolveOrCreateTagIds(userId, input.tagNames ?? [])
 	]);
 	const resolvedGroupIds = await resolveGroupIdsForUser(userId, {
 		groupIds: input.groupIds,
@@ -634,6 +657,16 @@ export async function updateRoutine(
 					sortOrder: idx
 				}))
 			);
+		}
+
+		if (input.tagNames !== undefined) {
+			await tx.delete(routineTags).where(eq(routineTags.routineId, routineId));
+			if (tagIds.length > 0) {
+				await tx
+					.insert(routineTags)
+					.values(tagIds.map((tagId) => ({ routineId, tagId })))
+					.onConflictDoNothing();
+			}
 		}
 
 		await tx.delete(routineChecklistItems).where(eq(routineChecklistItems.routineId, routineId));
@@ -817,7 +850,7 @@ export async function getRoutineDetails(
 
 	if (!row) return null;
 
-	const [groupRows, checklistRows, completionRows] = await Promise.all([
+	const [groupRows, checklistRows, completionRows, tagsMap] = await Promise.all([
 		db
 			.select({
 				id: routineGroups.id,
@@ -843,7 +876,8 @@ export async function getRoutineDetails(
 				and(eq(routineCompletions.routineId, routineId), eq(routineCompletions.userId, userId))
 			)
 			.orderBy(desc(routineCompletions.completedAt))
-			.limit(60)
+			.limit(60),
+		listTagsForRoutines(userId, [routineId])
 	]);
 
 	const resolvedCategoryId = resolveRoutineCategoryId({
@@ -897,6 +931,7 @@ export async function getRoutineDetails(
 			label: c.label,
 			sortOrder: c.sortOrder
 		})),
+		tags: tagsMap.get(routineId) ?? [],
 		status: ev.status,
 		nextDueDate: ev.nextDueDate,
 		daysOverdue: ev.daysOverdue,

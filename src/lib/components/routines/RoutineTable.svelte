@@ -10,6 +10,7 @@
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
+	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
@@ -28,20 +29,23 @@
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
+	import type { TagRef } from '#lib/server/services/tag.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		routines: RoutineView[];
 		groups: RoutineGroupView[];
+		tags?: TagRef[];
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
 		onDelete: (routine: RoutineView) => void;
 	}
 
-	let { routines, groups, onOpenTimer, onEdit, onDelete }: Props = $props();
+	let { routines, groups, tags = [], onOpenTimer, onEdit, onDelete }: Props = $props();
 	let search = $state('');
 	let selectedGroupId = $state<string>('all');
 	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedTagId = $state<string>('all');
 
 	let groupOptions = $derived<ComboboxOption[]>([
 		{ value: 'all', label: 'All groups' },
@@ -51,6 +55,16 @@
 			label: g.name,
 			dotClass: g.categoryName ? getCategoryColor(g.categoryColor).dotClass : undefined,
 			keywords: g.categoryName ? [g.categoryName] : undefined
+		}))
+	]);
+
+	let tagOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All tags' },
+		...tags.map((t) => ({
+			value: t.id,
+			label: `#${t.name}`,
+			dotClass: getCategoryColor(t.color).dotClass,
+			keywords: [t.name]
 		}))
 	]);
 
@@ -67,9 +81,10 @@
 				if (!r.groupIds.includes(selectedGroupId)) return false;
 			}
 			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
 			if (q) {
 				const haystack =
-					`${r.name} ${r.sessionGroup} ${r.categoryName ?? ''} ${r.description ?? ''}`.toLowerCase();
+					`${r.name} ${r.sessionGroup} ${r.categoryName ?? ''} ${r.tags.map((t) => t.name).join(' ')} ${r.description ?? ''}`.toLowerCase();
 				if (!haystack.includes(q)) return false;
 			}
 			return true;
@@ -166,6 +181,17 @@
 				{/each}
 			</Select.Content>
 		</Select.Root>
+
+		{#if tags.length > 0}
+			<Combobox
+				bind:value={selectedTagId}
+				options={tagOptions}
+				placeholder="All tags"
+				searchPlaceholder="Search tags..."
+				class="min-w-40"
+				ariaLabel="Filter by tag"
+			/>
+		{/if}
 	</div>
 
 	<div class="overflow-hidden rounded-2xl border">
@@ -197,6 +223,15 @@
 										<a href="/routines/{r.id}" class="block truncate font-medium hover:underline">
 											{r.name}
 										</a>
+										{#if r.tags.length > 0}
+											<div class="mt-0.5 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+												{#each r.tags as tag (tag.id)}
+													<span class="inline-flex items-center gap-0.5">
+														<Hash class="size-2.5 opacity-70" />{tag.name}
+													</span>
+												{/each}
+											</div>
+										{/if}
 										<p class="text-xs text-muted-foreground lg:hidden">
 											{r.sessionGroup}
 											{#if r.preferredTime}

@@ -3,6 +3,7 @@ import { db } from '#lib/server/db/index.js';
 import {
 	activities,
 	activitySessions,
+	activityTags,
 	activityTodos,
 	categories,
 	type FocusLevel
@@ -11,6 +12,7 @@ import { clipSessionSecondsToRange } from '#lib/server/domain/duration.js';
 import { computeActivityDetailStats, type ActivityDetailStats } from '#lib/server/domain/stats.js';
 import { addDays, startOfIsoWeek, toLocalDateString, zonedDateTimeToUtc } from '#lib/utils/date.js';
 import { getOrCreateCategory } from './category.service.js';
+import { listTagsForActivities, resolveOrCreateTagIds, type TagRef } from './tag.service.js';
 import {
 	listOpenTodosByActivity,
 	listTodosForActivity,
@@ -34,6 +36,7 @@ export interface ActivitySummaryItem {
 	totalSeconds: number;
 	openTodoCount: number;
 	openTodos: CompactTodoRef[];
+	tags: TagRef[];
 }
 
 export interface ActivitySessionRow {
@@ -62,6 +65,7 @@ export interface ActivityDetailView {
 	stats: ActivityDetailStats;
 	todos: ActivityTodoView[];
 	sessions: ActivitySessionRow[];
+	tags: TagRef[];
 }
 
 export async function listActivitiesWithSummary(
@@ -129,6 +133,11 @@ export async function listActivitiesWithSummary(
 		entry.weekSec += clipSessionSecondsToRange(s, weekStartUtc, weekEndUtc, now);
 	}
 
+	const tagsByActivity = await listTagsForActivities(
+		userId,
+		actRows.map((a) => a.id)
+	);
+
 	return actRows.map((a) => {
 		const aStats = agg.get(a.id);
 		const openTodos = openTodosMap.get(a.id) ?? [];
@@ -147,7 +156,8 @@ export async function listActivitiesWithSummary(
 			weekSeconds: aStats?.weekSec ?? 0,
 			totalSeconds: aStats?.totalSec ?? 0,
 			openTodoCount: openTodos.length,
-			openTodos
+			openTodos,
+			tags: tagsByActivity.get(a.id) ?? []
 		};
 	});
 }
@@ -176,7 +186,7 @@ export async function getActivityDetails(
 
 	if (!act) return null;
 
-	const [sessionRows, todos] = await Promise.all([
+	const [sessionRows, todos, tagsMap] = await Promise.all([
 		db
 			.select({
 				id: activitySessions.id,
@@ -190,7 +200,8 @@ export async function getActivityDetails(
 			.leftJoin(activityTodos, eq(activitySessions.todoId, activityTodos.id))
 			.where(and(eq(activitySessions.activityId, activityId), eq(activitySessions.userId, userId)))
 			.orderBy(desc(activitySessions.startAt)),
-		listTodosForActivity(userId, activityId)
+		listTodosForActivity(userId, activityId),
+		listTagsForActivities(userId, [activityId])
 	]);
 
 	const now = new Date();
@@ -212,6 +223,7 @@ export async function getActivityDetails(
 		activeTodoTitle: activeRow?.todoTitle ?? null,
 		stats,
 		todos,
+		tags: tagsMap.get(activityId) ?? [],
 		sessions: sessionRows.map((s) => {
 			const end = s.endAt ?? now;
 			return {
@@ -255,27 +267,36 @@ export async function createActivity(
 		newCategoryName?: string | null;
 		focusLevel?: FocusLevel;
 		defaultEstimatedMinutes?: number | null;
+		tagNames?: string[];
 	}
 ): Promise<{ id: string }> {
-	const resolvedCategoryId = await resolveCategoryIdForUser(
-		userId,
-		input.categoryId,
-		input.newCategoryName
-	);
+	const [resolvedCategoryId, tagIds] = await Promise.all([
+		resolveCategoryIdForUser(userId, input.categoryId, input.newCategoryName),
+		resolveOrCreateTagIds(userId, input.tagNames ?? [])
+	]);
 
-	const [created] = await db
-		.insert(activities)
-		.values({
-			userId,
-			name: input.name.trim(),
-			description: input.description?.trim() || null,
-			categoryId: resolvedCategoryId,
-			focusLevel: input.focusLevel ?? 'HIGH',
-			defaultEstimatedMinutes: input.defaultEstimatedMinutes ?? null
-		})
-		.returning({ id: activities.id });
+	return db.transaction(async (tx) => {
+		const [created] = await tx
+			.insert(activities)
+			.values({
+				userId,
+				name: input.name.trim(),
+				description: input.description?.trim() || null,
+				categoryId: resolvedCategoryId,
+				focusLevel: input.focusLevel ?? 'HIGH',
+				defaultEstimatedMinutes: input.defaultEstimatedMinutes ?? null
+			})
+			.returning({ id: activities.id });
 
-	return { id: created.id };
+		if (tagIds.length > 0) {
+			await tx
+				.insert(activityTags)
+				.values(tagIds.map((tagId) => ({ activityId: created.id, tagId })))
+				.onConflictDoNothing();
+		}
+
+		return { id: created.id };
+	});
 }
 
 export async function updateActivity(
@@ -288,28 +309,41 @@ export async function updateActivity(
 		newCategoryName?: string | null;
 		focusLevel?: FocusLevel;
 		defaultEstimatedMinutes?: number | null;
+		tagNames?: string[];
 	}
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const resolvedCategoryId = await resolveCategoryIdForUser(
-		userId,
-		input.categoryId,
-		input.newCategoryName
-	);
+	const [resolvedCategoryId, tagIds] = await Promise.all([
+		resolveCategoryIdForUser(userId, input.categoryId, input.newCategoryName),
+		resolveOrCreateTagIds(userId, input.tagNames ?? [])
+	]);
 
-	const updated = await db
-		.update(activities)
-		.set({
-			name: input.name.trim(),
-			description: input.description?.trim() || null,
-			categoryId: resolvedCategoryId,
-			focusLevel: input.focusLevel ?? 'HIGH',
-			defaultEstimatedMinutes: input.defaultEstimatedMinutes ?? null
-		})
-		.where(and(eq(activities.id, activityId), eq(activities.userId, userId)))
-		.returning({ id: activities.id });
+	return db.transaction(async (tx) => {
+		const updated = await tx
+			.update(activities)
+			.set({
+				name: input.name.trim(),
+				description: input.description?.trim() || null,
+				categoryId: resolvedCategoryId,
+				focusLevel: input.focusLevel ?? 'HIGH',
+				defaultEstimatedMinutes: input.defaultEstimatedMinutes ?? null
+			})
+			.where(and(eq(activities.id, activityId), eq(activities.userId, userId)))
+			.returning({ id: activities.id });
 
-	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
-	return { ok: true };
+		if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+
+		if (input.tagNames !== undefined) {
+			await tx.delete(activityTags).where(eq(activityTags.activityId, activityId));
+			if (tagIds.length > 0) {
+				await tx
+					.insert(activityTags)
+					.values(tagIds.map((tagId) => ({ activityId, tagId })))
+					.onConflictDoNothing();
+			}
+		}
+
+		return { ok: true };
+	});
 }
 
 export async function setActivityArchived(

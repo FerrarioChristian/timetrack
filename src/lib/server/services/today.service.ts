@@ -36,6 +36,7 @@ import {
 	type CompactTodoRef
 } from './todo.service.js';
 import { getSleepSummary, type SleepSummary } from './sleep.service.js';
+import { listTagsForActivities, type TagRef } from './tag.service.js';
 import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 
 export interface TodayTimelineItem {
@@ -47,6 +48,7 @@ export interface TodayTimelineItem {
 	estimatedMinutes: number | null;
 	focusLevel: FocusLevel;
 	completed: boolean;
+	tagIds: string[];
 	activityId?: string | null;
 	routineId?: string;
 	todoId?: string;
@@ -74,11 +76,14 @@ export interface QuickStartActivityView {
 	focusLevel: FocusLevel;
 	isRunning: boolean;
 	openTodos: CompactTodoRef[];
+	tags: TagRef[];
 }
 
 export interface TodayCommandCenterData {
 	todayStr: string;
 	currentTimeHHMM: string;
+	tags: TagRef[];
+	activityTagsById: Record<string, TagRef[]>;
 	schedule: {
 		wakeTime: string;
 		bedTime: string;
@@ -279,6 +284,19 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		committedItems
 	});
 
+	const allRelevantActivityIds = [
+		...new Set([
+			...userActivities.map((a) => a.id),
+			...plannedTodos.map((t) => t.activityId),
+			...planItems.map((p) => p.activityId).filter((id): id is string => Boolean(id))
+		])
+	];
+	const actTagsMap = await listTagsForActivities(user.id, allRelevantActivityIds);
+	const activityTagsById: Record<string, TagRef[]> = {};
+	for (const [aid, list] of actTagsMap.entries()) {
+		activityTagsById[aid] = list;
+	}
+
 	// Build chronological time-anchored timeline
 	const scheduledTimeline: TodayTimelineItem[] = [];
 	for (const r of [...routinesData.dueRoutines, ...completedRoutinesToday]) {
@@ -292,6 +310,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				estimatedMinutes: r.estimatedMinutes,
 				focusLevel: r.focusLevel,
 				completed: r.status === 'COMPLETED_TODAY',
+				tagIds: r.tags.map((t) => t.id),
 				routineId: r.id
 			});
 		}
@@ -307,6 +326,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				estimatedMinutes: t.estimatedMinutes,
 				focusLevel: t.focusLevel,
 				completed: t.status === 'DONE',
+				tagIds: (actTagsMap.get(t.activityId) ?? []).map((tag) => tag.id),
 				activityId: t.activityId,
 				todoId: t.id
 			});
@@ -323,6 +343,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				estimatedMinutes: p.plannedMinutes,
 				focusLevel: p.focusLevel,
 				completed: p.completed,
+				tagIds: p.activityId ? (actTagsMap.get(p.activityId) ?? []).map((tag) => tag.id) : [],
 				activityId: p.activityId,
 				planItemId: p.id
 			});
@@ -345,6 +366,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	return {
 		todayStr,
 		currentTimeHHMM,
+		tags: routinesData.tags,
+		activityTagsById,
 		schedule: {
 			wakeTime: user.wakeTime,
 			bedTime: user.bedTime,
@@ -370,7 +393,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			categoryColor: a.categoryColor ?? 'slate',
 			focusLevel: a.focusLevel,
 			isRunning: activeIds.has(a.id),
-			openTodos: openTodosMap.get(a.id) ?? []
+			openTodos: openTodosMap.get(a.id) ?? [],
+			tags: actTagsMap.get(a.id) ?? []
 		}))
 	};
 }

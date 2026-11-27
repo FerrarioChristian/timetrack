@@ -10,6 +10,7 @@
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
@@ -88,6 +89,15 @@
 					<span class="size-1.5 rounded-full {focus.dotClass}"></span>
 					{focus.label}
 				</Badge>
+				{#each routine.tags as tag (tag.id)}
+					<Badge
+						variant="outline"
+						class="gap-1 font-normal {getCategoryColor(tag.color).badgeClass}"
+					>
+						<Hash class="size-3 opacity-70" />
+						{tag.name}
+					</Badge>
+				{/each}
 			</div>
 
 			{#if routine.description}
@@ -432,6 +442,7 @@
 	groups={data.groups}
 	categories={data.categories}
 	activities={data.activities}
+	tags={data.tags}
 	editing={routine}
 	onClose={() => (editOpen = false)}
 />

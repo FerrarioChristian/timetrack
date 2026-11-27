@@ -5,6 +5,7 @@
 	import Timer from '@lucide/svelte/icons/timer';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -83,6 +84,15 @@
 					<span class="size-1.5 rounded-full {focus.dotClass}"></span>
 					{focus.label}
 				</Badge>
+				{#each data.activity.tags as tag (tag.id)}
+					<Badge
+						variant="outline"
+						class="gap-1 font-normal {getCategoryColor(tag.color).badgeClass}"
+					>
+						<Hash class="size-3 opacity-70" />
+						{tag.name}
+					</Badge>
+				{/each}
 			</div>
 			{#if data.activity.description}
 				<p class="max-w-2xl text-sm text-muted-foreground">{data.activity.description}</p>
@@ -252,6 +262,7 @@
 <ActivityFormDialog
 	bind:open={editActivityOpen}
 	categories={data.categories}
+	tags={data.tags}
 	editing={data.activity}
 	onClose={() => (editActivityOpen = false)}
 />

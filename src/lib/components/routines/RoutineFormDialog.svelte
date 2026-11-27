@@ -14,6 +14,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import TagPicker, { type TagOption } from '#lib/components/shared/TagPicker.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import {
 		FOCUS_LEVELS,
@@ -32,6 +34,7 @@
 		groups: RoutineGroupView[];
 		categories: Array<{ id: string; name: string; color: string }>;
 		activities: Array<{ id: string; name: string }>;
+		tags?: TagOption[];
 		editing?: RoutineView | null;
 		onClose: () => void;
 	}
@@ -51,6 +54,7 @@
 		groups,
 		categories,
 		activities,
+		tags = [],
 		editing = null,
 		onClose
 	}: Props = $props();
@@ -71,6 +75,7 @@
 	let selectedWeekdays = $state<number[]>([1]);
 	let activityId = $state('__none__');
 	let checklistItems = $state<string[]>([]);
+	let tagNames = $state<string[]>([]);
 	let newStepText = $state('');
 	let submitting = $state(false);
 
@@ -136,6 +141,7 @@
 				selectedWeekdays = editing.targetDaysOfWeek?.length ? [...editing.targetDaysOfWeek] : [1];
 				activityId = editing.activityId || '__none__';
 				checklistItems = editing.checklistItems.map((i) => i.label);
+				tagNames = editing.tags.map((t) => t.name);
 			} else {
 				name = '';
 				description = '';
@@ -153,6 +159,7 @@
 				selectedWeekdays = [1, 4];
 				activityId = '__none__';
 				checklistItems = [];
+				tagNames = [];
 			}
 			newStepText = '';
 		}
@@ -202,7 +209,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
 		<Dialog.Header>
 			<Dialog.Title>{editing ? m.routines_edit() : m.routines_new()}</Dialog.Title>
 		</Dialog.Header>
@@ -383,8 +390,24 @@
 
 				<div class="space-y-1.5">
 					<Label for="rt-time">{m.preferred_time()}</Label>
-					<Input id="rt-time" name="preferredTime" type="time" bind:value={preferredTime} />
+					<TimePicker
+						id="rt-time"
+						name="preferredTime"
+						bind:value={preferredTime}
+						placeholder="Optional"
+						class="w-full"
+					/>
 				</div>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="rt-tags">Tags ({m.common_optional()})</Label>
+				<TagPicker
+					id="rt-tags"
+					name="tagNames"
+					availableTags={tags}
+					bind:selectedNames={tagNames}
+				/>
 			</div>
 
 			<div class="space-y-1.5">

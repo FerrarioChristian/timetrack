@@ -1,17 +1,27 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { categorySchema } from '#lib/schemas/category.js';
+import { tagSchema } from '#lib/schemas/tag.js';
 import {
 	createCategory,
 	deleteCategory,
 	listCategoriesWithCounts,
 	updateCategory
 } from '#lib/server/services/category.service.js';
+import {
+	createTag,
+	deleteTag,
+	listTagsWithCounts,
+	updateTag
+} from '#lib/server/services/tag.service.js';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const userId = locals.user!.id;
-	const categories = await listCategoriesWithCounts(userId);
-	return { categories };
+	const [categories, tags] = await Promise.all([
+		listCategoriesWithCounts(userId),
+		listTagsWithCounts(userId)
+	]);
+	return { categories, tags };
 };
 
 export const actions: Actions = {
@@ -63,6 +73,49 @@ export const actions: Actions = {
 
 		const res = await deleteCategory(locals.user!.id, id);
 		if (!res.ok) return fail(404, { error: 'Category not found.' });
+		return { ok: true };
+	},
+
+	createTag: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const parsed = tagSchema.safeParse({
+			name: fd.get('name'),
+			color: fd.get('color') || 'slate'
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid tag' });
+		}
+		const res = await createTag(locals.user!.id, parsed.data);
+		if (!res.ok) return fail(409, { error: 'A tag with this name already exists.' });
+		return { ok: true };
+	},
+
+	updateTag: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		if (!id) return fail(400, { error: 'Missing tag ID' });
+		const parsed = tagSchema.safeParse({
+			name: fd.get('name'),
+			color: fd.get('color') || 'slate'
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid tag' });
+		}
+		const res = await updateTag(locals.user!.id, id, parsed.data);
+		if (!res.ok) {
+			return fail(res.error === 'DUPLICATE' ? 409 : 404, {
+				error: res.error === 'DUPLICATE' ? 'A tag with this name already exists.' : 'Tag not found.'
+			});
+		}
+		return { ok: true };
+	},
+
+	deleteTag: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		if (!id) return fail(400, { error: 'Missing tag ID' });
+		const res = await deleteTag(locals.user!.id, id);
+		if (!res.ok) return fail(404, { error: 'Tag not found.' });
 		return { ok: true };
 	}
 };

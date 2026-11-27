@@ -77,6 +77,23 @@ export const categories = pgTable(
 	]
 );
 
+export const tags = pgTable(
+	'tags',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		color: text('color').notNull().default('slate'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('tags_user_name_uidx').on(t.userId, t.name),
+		index('tags_user_id_idx').on(t.userId)
+	]
+);
+
 export const activities = pgTable(
 	'activities',
 	{
@@ -261,6 +278,38 @@ export const routineGroupMemberships = pgTable(
 	]
 );
 
+export const activityTags = pgTable(
+	'activity_tags',
+	{
+		activityId: uuid('activity_id')
+			.notNull()
+			.references(() => activities.id, { onDelete: 'cascade' }),
+		tagId: uuid('tag_id')
+			.notNull()
+			.references(() => tags.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.activityId, t.tagId] }),
+		index('activity_tags_tag_idx').on(t.tagId)
+	]
+);
+
+export const routineTags = pgTable(
+	'routine_tags',
+	{
+		routineId: uuid('routine_id')
+			.notNull()
+			.references(() => routines.id, { onDelete: 'cascade' }),
+		tagId: uuid('tag_id')
+			.notNull()
+			.references(() => tags.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.routineId, t.tagId] }),
+		index('routine_tags_tag_idx').on(t.tagId)
+	]
+);
+
 export const routineChecklistItems = pgTable(
 	'routine_checklist_items',
 	{
@@ -361,6 +410,7 @@ export const sleepLogs = pgTable(
 export const usersRelations = relations(users, ({ many }) => ({
 	authSessions: many(authSessions),
 	categories: many(categories),
+	tags: many(tags),
 	activities: many(activities),
 	activityTodos: many(activityTodos),
 	activitySessions: many(activitySessions),
@@ -469,7 +519,26 @@ export const sleepLogsRelations = relations(sleepLogs, ({ one }) => ({
 	user: one(users, { fields: [sleepLogs.userId], references: [users.id] })
 }));
 
+export const tagsRelations = relations(tags, ({ one, many }) => ({
+	user: one(users, { fields: [tags.userId], references: [users.id] }),
+	activityTags: many(activityTags),
+	routineTags: many(routineTags)
+}));
+
+export const activityTagsRelations = relations(activityTags, ({ one }) => ({
+	activity: one(activities, { fields: [activityTags.activityId], references: [activities.id] }),
+	tag: one(tags, { fields: [activityTags.tagId], references: [tags.id] })
+}));
+
+export const routineTagsRelations = relations(routineTags, ({ one }) => ({
+	routine: one(routines, { fields: [routineTags.routineId], references: [routines.id] }),
+	tag: one(tags, { fields: [routineTags.tagId], references: [tags.id] })
+}));
+
 // --- Inferred Types ---
+
+export type Tag = typeof tags.$inferSelect;
+export type NewTag = typeof tags.$inferInsert;
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;

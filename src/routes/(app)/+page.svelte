@@ -12,6 +12,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
@@ -19,6 +20,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
 	import ActiveSessionsStrip from '#lib/components/dashboard/ActiveSessionsStrip.svelte';
 	import RoutineSessionGroup from '#lib/components/routines/RoutineSessionGroup.svelte';
@@ -46,6 +48,7 @@
 	let { data }: PageProps = $props();
 
 	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedTagId = $state<string>('all');
 	let sleepDialogOpen = $state(false);
 	let scheduleDialogOpen = $state(false);
 	let timerRoutine = $state<RoutineView | null>(null);
@@ -108,10 +111,22 @@
 		}).format(new Date(`${data.today.todayStr}T12:00:00Z`))
 	);
 
+	let tagFilterOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All tags' },
+		...data.today.tags.map((t) => ({
+			value: t.id,
+			label: `#${t.name}`,
+			dotClass: getCategoryColor(t.color).dotClass,
+			keywords: [t.name]
+		}))
+	]);
+
 	let filteredTimeline = $derived(
-		selectedFocus === 'all'
-			? data.today.scheduledTimeline
-			: data.today.scheduledTimeline.filter((i) => i.focusLevel === selectedFocus)
+		data.today.scheduledTimeline.filter((i) => {
+			if (selectedFocus !== 'all' && i.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !i.tagIds.includes(selectedTagId)) return false;
+			return true;
+		})
 	);
 
 	let nextTimelineId = $derived(
@@ -121,18 +136,28 @@
 	);
 
 	let openPlannedTodos = $derived.by(() => {
-		const open = data.today.plannedTodos.filter((t) => t.status !== 'DONE');
-		return selectedFocus === 'all' ? open : open.filter((t) => t.focusLevel === selectedFocus);
+		return data.today.plannedTodos.filter((t) => {
+			if (t.status === 'DONE') return false;
+			if (selectedFocus !== 'all' && t.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all') {
+				const actTags = data.today.activityTagsById[t.activityId] ?? [];
+				if (!actTags.some((tag) => tag.id === selectedTagId)) return false;
+			}
+			return true;
+		});
 	});
 
 	let filteredRoutineGroups = $derived.by(() => {
-		if (selectedFocus === 'all') return data.today.dueSessionGroups;
+		if (selectedFocus === 'all' && selectedTagId === 'all') return data.today.dueSessionGroups;
+		const matches = (r: RoutineView) => {
+			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			return true;
+		};
 		return data.today.dueSessionGroups
 			.map((s) => {
-				const dueRoutines = s.dueRoutines.filter((r) => r.focusLevel === selectedFocus);
-				const upcomingSoonRoutines = s.upcomingSoonRoutines.filter(
-					(r) => r.focusLevel === selectedFocus
-				);
+				const dueRoutines = s.dueRoutines.filter(matches);
+				const upcomingSoonRoutines = s.upcomingSoonRoutines.filter(matches);
 				return {
 					...s,
 					dueTasks: dueRoutines.length,
@@ -145,9 +170,19 @@
 	});
 
 	let filteredStandaloneDue = $derived(
-		selectedFocus === 'all'
-			? data.today.standaloneDueRoutines
-			: data.today.standaloneDueRoutines.filter((r) => r.focusLevel === selectedFocus)
+		data.today.standaloneDueRoutines.filter((r) => {
+			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			return true;
+		})
+	);
+
+	let filteredQuickActivities = $derived(
+		data.today.quickActivities.filter((a) => {
+			if (selectedFocus !== 'all' && a.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !a.tags.some((t) => t.id === selectedTagId)) return false;
+			return true;
+		})
 	);
 
 	let totalCompletedCount = $derived(
@@ -275,8 +310,7 @@
 
 	<ActiveSessionsStrip sessions={data.today.activeSessions} />
 
-	<div class="flex flex-wrap items-center justify-between gap-2">
-		<p class="text-sm font-medium text-muted-foreground">Filter today by concentration:</p>
+	<div class="flex flex-wrap items-center justify-between gap-2.5">
 		<div class="flex flex-wrap items-center gap-1.5">
 			<Button
 				size="sm"
@@ -297,6 +331,17 @@
 				</Button>
 			{/each}
 		</div>
+
+		{#if data.today.tags.length > 0}
+			<Combobox
+				bind:value={selectedTagId}
+				options={tagFilterOptions}
+				placeholder="All tags"
+				searchPlaceholder="Filter by tag (e.g. train)..."
+				class="min-w-44"
+				ariaLabel="Filter today by tag"
+			/>
+		{/if}
 	</div>
 
 	<div class="grid gap-8 lg:grid-cols-3">
@@ -736,30 +781,41 @@
 				</section>
 			{/if}
 
-			{#if data.today.planItems.length > 0 && data.today.quickActivities.length > 0}
+			{#if data.today.planItems.length > 0 && filteredQuickActivities.length > 0}
 				<Separator />
 			{/if}
 
-			{#if data.today.quickActivities.length > 0}
+			{#if filteredQuickActivities.length > 0}
 				<section class="space-y-3">
 					<div class="flex items-center justify-between gap-2">
 						<h2 class="text-sm font-semibold tracking-tight">{m.dashboard_quick_start()}</h2>
 						<Button href="/activities" variant="ghost" size="xs">View all</Button>
 					</div>
 					<div class="space-y-1">
-						{#each data.today.quickActivities as act (act.id)}
+						{#each filteredQuickActivities as act (act.id)}
 							{@const focus = getFocusMeta(act.focusLevel)}
 							<div
 								class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-muted/40"
 							>
-								<a
-									href="/activities/{act.id}"
-									class="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium hover:underline"
-								>
-									<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
-									></span>
-									<span class="truncate">{act.name}</span>
-								</a>
+								<div class="min-w-0 flex-1">
+									<a
+										href="/activities/{act.id}"
+										class="flex min-w-0 items-center gap-2 text-sm font-medium hover:underline"
+									>
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
+										></span>
+										<span class="truncate">{act.name}</span>
+									</a>
+									{#if act.tags.length > 0}
+										<div class="mt-0.5 flex flex-wrap gap-1.5 pl-4 text-xs text-muted-foreground">
+											{#each act.tags as tag (tag.id)}
+												<span class="inline-flex items-center gap-0.5">
+													<Hash class="size-2.5 opacity-70" />{tag.name}
+												</span>
+											{/each}
+										</div>
+									{/if}
+								</div>
 								{#if act.isRunning}
 									<Button
 										size="xs"

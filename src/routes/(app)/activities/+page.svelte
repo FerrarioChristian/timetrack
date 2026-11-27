@@ -27,6 +27,7 @@
 	let search = $state('');
 	let selectedCategory = $state<string>('all');
 	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedTagId = $state<string>('all');
 	let showArchived = $state(false);
 	let dialogOpen = $state(false);
 	let editing = $state<ActivitySummaryItem | null>(null);
@@ -54,6 +55,16 @@
 		{ value: 'uncategorized', label: m.common_uncategorized() }
 	]);
 
+	let tagOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All tags' },
+		...data.tags.map((t) => ({
+			value: t.id,
+			label: `#${t.name}`,
+			dotClass: getCategoryColor(t.color).dotClass,
+			keywords: [t.name]
+		}))
+	]);
+
 	let selectedFocusLabel = $derived(
 		selectedFocus === 'all' ? 'All focus levels' : FOCUS_LEVEL_META[selectedFocus].label
 	);
@@ -67,9 +78,10 @@
 				if (selectedCategory !== 'uncategorized' && a.categoryId !== selectedCategory) return false;
 			}
 			if (selectedFocus !== 'all' && a.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !a.tags.some((t) => t.id === selectedTagId)) return false;
 			if (q) {
 				const haystack =
-					`${a.name} ${a.description ?? ''} ${a.categoryName ?? ''} ${a.openTodos.map((t) => t.title).join(' ')}`.toLowerCase();
+					`${a.name} ${a.description ?? ''} ${a.categoryName ?? ''} ${a.tags.map((t) => t.name).join(' ')} ${a.openTodos.map((t) => t.title).join(' ')}`.toLowerCase();
 				if (!haystack.includes(q)) return false;
 			}
 			return true;
@@ -157,6 +169,17 @@
 					{/each}
 				</Select.Content>
 			</Select.Root>
+
+			{#if data.tags.length > 0}
+				<Combobox
+					bind:value={selectedTagId}
+					options={tagOptions}
+					placeholder="All tags"
+					searchPlaceholder="Search tags..."
+					class="min-w-40"
+					ariaLabel="Filter by tag"
+				/>
+			{/if}
 		</div>
 
 		<div class="flex items-center gap-2">
@@ -206,6 +229,7 @@
 <ActivityFormDialog
 	bind:open={dialogOpen}
 	categories={data.categories}
+	tags={data.tags}
 	{editing}
 	onClose={() => {
 		dialogOpen = false;

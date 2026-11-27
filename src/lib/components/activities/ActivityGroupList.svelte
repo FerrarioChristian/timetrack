@@ -10,6 +10,7 @@
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
+	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
@@ -154,6 +155,17 @@
 														<p class="max-w-md truncate text-xs text-muted-foreground">
 															{activity.description}
 														</p>
+													{/if}
+													{#if activity.tags.length > 0}
+														<div class="mt-1 flex flex-wrap gap-1">
+															{#each activity.tags as tag (tag.id)}
+																<span
+																	class="inline-flex items-center gap-0.5 text-xs text-muted-foreground"
+																>
+																	<Hash class="size-2.5 opacity-70" />{tag.name}
+																</span>
+															{/each}
+														</div>
 													{/if}
 												</div>
 											</div>

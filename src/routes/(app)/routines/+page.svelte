@@ -36,6 +36,7 @@
 	let activeTab = $derived(data.initialTab);
 	let selectedGroupId = $state<string>('all');
 	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedTagId = $state<string>('all');
 	let formOpen = $state(false);
 	let editingRoutine = $state<RoutineView | null>(null);
 	let deletingRoutine = $state<RoutineView | null>(null);
@@ -76,16 +77,29 @@
 		}))
 	]);
 
+	let tagFilterOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All tags' },
+		...data.tags.map((t) => ({
+			value: t.id,
+			label: `#${t.name}`,
+			dotClass: getCategoryColor(t.color).dotClass,
+			keywords: [t.name]
+		}))
+	]);
+
 	let dueSessionGroups = $derived.by(() => {
 		if (selectedGroupId === '__standalone__') return [];
+		const matches = (r: RoutineView) => {
+			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			return true;
+		};
 		return data.sessionSummaries
 			.filter((s) => selectedGroupId === 'all' || s.groupId === selectedGroupId)
 			.map((s) => {
-				if (selectedFocus === 'all') return s;
-				const filteredDue = s.dueRoutines.filter((r) => r.focusLevel === selectedFocus);
-				const filteredUpcoming = s.upcomingSoonRoutines.filter(
-					(r) => r.focusLevel === selectedFocus
-				);
+				if (selectedFocus === 'all' && selectedTagId === 'all') return s;
+				const filteredDue = s.dueRoutines.filter(matches);
+				const filteredUpcoming = s.upcomingSoonRoutines.filter(matches);
 				return {
 					...s,
 					dueTasks: filteredDue.length,
@@ -99,16 +113,20 @@
 
 	let filteredStandaloneDue = $derived.by(() => {
 		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
-		return selectedFocus === 'all'
-			? data.standaloneDueRoutines
-			: data.standaloneDueRoutines.filter((r) => r.focusLevel === selectedFocus);
+		return data.standaloneDueRoutines.filter((r) => {
+			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			return true;
+		});
 	});
 
 	let filteredStandaloneUpcoming = $derived.by(() => {
 		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
-		return selectedFocus === 'all'
-			? data.standaloneUpcomingSoonRoutines
-			: data.standaloneUpcomingSoonRoutines.filter((r) => r.focusLevel === selectedFocus);
+		return data.standaloneUpcomingSoonRoutines.filter((r) => {
+			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			return true;
+		});
 	});
 </script>
 
@@ -192,16 +210,28 @@
 			</div>
 
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				{#if data.groups.length > 0}
-					<Combobox
-						bind:value={selectedGroupId}
-						options={groupFilterOptions}
-						placeholder="All groups"
-						searchPlaceholder="Search groups..."
-						class="min-w-44"
-						ariaLabel="Filter by routine group"
-					/>
-				{/if}
+				<div class="flex flex-wrap items-center gap-2">
+					{#if data.groups.length > 0}
+						<Combobox
+							bind:value={selectedGroupId}
+							options={groupFilterOptions}
+							placeholder="All groups"
+							searchPlaceholder="Search groups..."
+							class="min-w-44"
+							ariaLabel="Filter by routine group"
+						/>
+					{/if}
+					{#if data.tags.length > 0}
+						<Combobox
+							bind:value={selectedTagId}
+							options={tagFilterOptions}
+							placeholder="All tags"
+							searchPlaceholder="Search tags..."
+							class="min-w-40"
+							ariaLabel="Filter by tag"
+						/>
+					{/if}
+				</div>
 
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Button
@@ -394,6 +424,7 @@
 			<RoutineTable
 				routines={data.routines}
 				groups={data.groups}
+				tags={data.tags}
 				onOpenTimer={(r) => {
 					timerRoutine = r;
 					timerOpen = true;
@@ -494,6 +525,7 @@
 	groups={data.groups}
 	categories={data.categories}
 	activities={data.activities}
+	tags={data.tags}
 	editing={editingRoutine}
 	onClose={() => {
 		formOpen = false;

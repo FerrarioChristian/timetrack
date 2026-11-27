@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagNamesListSchema } from './tag.js';
 
 export const activitySchema = z.object({
 	name: z.string().trim().min(1, 'Activity name is required').max(100, 'Max 100 characters'),
@@ -9,7 +10,8 @@ export const activitySchema = z.object({
 	defaultEstimatedMinutes: z.preprocess(
 		(v) => (v === '' || v === null || v === undefined ? null : Number(v)),
 		z.number().int().min(1).max(720).nullable().optional()
-	)
+	),
+	tagNames: tagNamesListSchema
 });
 
 export const manualSessionFormSchema = z
