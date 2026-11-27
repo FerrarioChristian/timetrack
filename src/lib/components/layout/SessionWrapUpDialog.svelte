@@ -8,6 +8,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { formatClock } from '#lib/utils/duration.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 
@@ -55,7 +56,7 @@
 </script>
 
 <Dialog.Root bind:open={timerFlow.wrapUpDialogOpen}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="sm:max-w-lg">
 		{#if timerFlow.stoppingSession}
 			<Dialog.Header>
 				<div class="flex items-center justify-between gap-2 pr-6">
@@ -111,7 +112,12 @@
 								<Label for="wrap-next-date" class="text-xs text-muted-foreground">
 									Planned date
 								</Label>
-								<Input id="wrap-next-date" type="date" bind:value={nextTodoPlannedDate} />
+								<DatePicker
+									id="wrap-next-date"
+									bind:value={nextTodoPlannedDate}
+									placeholder="Pick a date"
+									class="w-full"
+								/>
 							</div>
 							<div class="space-y-1">
 								<Label for="wrap-next-est" class="text-xs text-muted-foreground">

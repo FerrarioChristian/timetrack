@@ -3,10 +3,11 @@
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -19,8 +20,10 @@
 
 	let { open = $bindable(), todos = [], editing = null, onClose }: Props = $props();
 
-	let startLocal = $state('');
-	let endLocal = $state('');
+	let startDate = $state('');
+	let startTime = $state('09:00');
+	let endDate = $state('');
+	let endTime = $state('10:00');
 	let todoId = $state('__none__');
 	let notes = $state('');
 	let submitting = $state(false);
@@ -30,37 +33,52 @@
 		...todos.map((t) => ({ value: t.id, label: t.title }))
 	]);
 
-	function toDateTimeLocal(date: Date): string {
+	function splitLocalDateTime(date: Date): { date: string; time: string } {
 		const pad = (n: number) => String(n).padStart(2, '0');
-		return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+		return {
+			date: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+			time: `${pad(date.getHours())}:${pad(date.getMinutes())}`
+		};
+	}
+
+	function combineToIso(d: string, t: string): string {
+		if (!d || !t) return '';
+		const parsed = new Date(`${d}T${t}`);
+		return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
 	}
 
 	$effect(() => {
 		if (open) {
 			if (editing) {
-				startLocal = toDateTimeLocal(new Date(editing.startAt));
-				endLocal = editing.endAt
-					? toDateTimeLocal(new Date(editing.endAt))
-					: toDateTimeLocal(new Date());
+				const s = splitLocalDateTime(new Date(editing.startAt));
+				const e = splitLocalDateTime(editing.endAt ? new Date(editing.endAt) : new Date());
+				startDate = s.date;
+				startTime = s.time;
+				endDate = e.date;
+				endTime = e.time;
 				todoId = editing.todoId || '__none__';
 				notes = editing.notes ?? '';
 			} else {
 				const now = new Date();
 				const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-				startLocal = toDateTimeLocal(oneHourAgo);
-				endLocal = toDateTimeLocal(now);
+				const s = splitLocalDateTime(oneHourAgo);
+				const e = splitLocalDateTime(now);
+				startDate = s.date;
+				startTime = s.time;
+				endDate = e.date;
+				endTime = e.time;
 				todoId = '__none__';
 				notes = '';
 			}
 		}
 	});
 
-	let startIso = $derived(startLocal ? new Date(startLocal).toISOString() : '');
-	let endIso = $derived(endLocal ? new Date(endLocal).toISOString() : '');
+	let startIso = $derived(combineToIso(startDate, startTime));
+	let endIso = $derived(combineToIso(endDate, endTime));
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing ? m.activity_details_edit_session() : m.activity_details_add_session()}
@@ -75,7 +93,7 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing ? 'Session updated' : 'Session added');
+						toast(editing ? 'Session updated' : 'Session added');
 						onClose();
 					} else if (result.type === 'failure') {
 						toast.error(String(result.data?.error ?? 'Could not save session'));
@@ -93,13 +111,24 @@
 			<input type="hidden" name="todoId" value={todoId === '__none__' ? '' : todoId} />
 
 			<div class="space-y-1.5">
-				<Label for="sess-start">{m.activity_details_start_time()}</Label>
-				<Input id="sess-start" type="datetime-local" required bind:value={startLocal} />
+				<Label for="sess-start-date">{m.activity_details_start_time()}</Label>
+				<div class="grid grid-cols-2 gap-2.5">
+					<DatePicker
+						id="sess-start-date"
+						bind:value={startDate}
+						clearable={false}
+						class="w-full"
+					/>
+					<TimePicker bind:value={startTime} clearable={false} class="w-full" />
+				</div>
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="sess-end">{m.activity_details_end_time()}</Label>
-				<Input id="sess-end" type="datetime-local" required bind:value={endLocal} />
+				<Label for="sess-end-date">{m.activity_details_end_time()}</Label>
+				<div class="grid grid-cols-2 gap-2.5">
+					<DatePicker id="sess-end-date" bind:value={endDate} clearable={false} class="w-full" />
+					<TimePicker bind:value={endTime} clearable={false} class="w-full" />
+				</div>
 			</div>
 
 			{#if todos.length > 0}

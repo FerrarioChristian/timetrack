@@ -10,6 +10,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import type { DailyPlanType } from '#lib/server/db/schema.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -74,7 +76,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing?.id ? m.calendar_edit_item() : m.calendar_new_item()}
@@ -145,7 +147,13 @@
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="plan-date">{m.common_date()}</Label>
-					<Input id="plan-date" name="date" type="date" required bind:value={date} />
+					<DatePicker
+						id="plan-date"
+						name="date"
+						bind:value={date}
+						clearable={false}
+						class="w-full"
+					/>
 				</div>
 
 				{#if itemType === 'WORK_TARGET'}
@@ -165,7 +173,13 @@
 				{:else}
 					<div class="space-y-1.5">
 						<Label for="plan-time">{m.calendar_start_time()}</Label>
-						<Input id="plan-time" name="startTime" type="time" bind:value={startTime} />
+						<TimePicker
+							id="plan-time"
+							name="startTime"
+							bind:value={startTime}
+							placeholder="Optional"
+							class="w-full"
+						/>
 					</div>
 				{/if}
 			</div>

@@ -11,6 +11,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { TIME_SLOTS, TIME_SLOT_META, type FocusLevel, type TimeSlot } from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
@@ -162,12 +163,12 @@
 			class="w-20"
 			aria-label="Estimated minutes"
 		/>
-		<Input
+		<DatePicker
 			name="plannedDate"
-			type="date"
 			bind:value={newPlannedDate}
-			class="w-36"
-			aria-label="Planned date"
+			placeholder="Date"
+			class="w-40"
+			ariaLabel="Planned date"
 		/>
 		<Select.Root type="single" bind:value={newTimeSlot}>
 			<Select.Trigger class="w-32">

@@ -16,6 +16,8 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import {
 		FOCUS_LEVELS,
 		FOCUS_LEVEL_META,
@@ -25,7 +27,6 @@
 		type TimeSlot
 	} from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
-	import { addDays } from '#lib/utils/date.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -261,34 +262,13 @@
 			<div class="grid gap-4 sm:grid-cols-3">
 				<div class="space-y-1.5">
 					<Label for="td-date">Planned Date</Label>
-					<Input id="td-date" name="plannedDate" type="date" bind:value={plannedDate} />
-					<div class="flex items-center gap-1.5 text-xs text-muted-foreground">
-						<button
-							type="button"
-							class="hover:text-foreground hover:underline"
-							onclick={() => (plannedDate = data.todayStr)}
-						>
-							Today
-						</button>
-						<span>·</span>
-						<button
-							type="button"
-							class="hover:text-foreground hover:underline"
-							onclick={() => (plannedDate = addDays(data.todayStr, 1))}
-						>
-							Tomorrow
-						</button>
-						{#if plannedDate}
-							<span>·</span>
-							<button
-								type="button"
-								class="hover:text-foreground hover:underline"
-								onclick={() => (plannedDate = '')}
-							>
-								Clear
-							</button>
-						{/if}
-					</div>
+					<DatePicker
+						id="td-date"
+						name="plannedDate"
+						bind:value={plannedDate}
+						placeholder="Pick a date"
+						class="w-full"
+					/>
 				</div>
 
 				<div class="space-y-1.5">
@@ -307,7 +287,13 @@
 
 				<div class="space-y-1.5">
 					<Label for="td-time">{m.preferred_time()}</Label>
-					<Input id="td-time" name="preferredTime" type="time" bind:value={preferredTime} />
+					<TimePicker
+						id="td-time"
+						name="preferredTime"
+						bind:value={preferredTime}
+						placeholder="Optional"
+						class="w-full"
+					/>
 				</div>
 			</div>
 

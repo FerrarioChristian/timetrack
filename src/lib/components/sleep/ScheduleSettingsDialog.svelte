@@ -6,6 +6,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -72,7 +73,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				<Clock class="size-4 text-muted-foreground" />
@@ -87,11 +88,11 @@
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="sched-wake">Typical wake time</Label>
-					<Input id="sched-wake" type="time" required bind:value={wakeTime} />
+					<TimePicker id="sched-wake" bind:value={wakeTime} clearable={false} class="w-full" />
 				</div>
 				<div class="space-y-1.5">
 					<Label for="sched-bed">Typical bedtime</Label>
-					<Input id="sched-bed" type="time" required bind:value={bedTime} />
+					<TimePicker id="sched-bed" bind:value={bedTime} clearable={false} class="w-full" />
 				</div>
 			</div>
 

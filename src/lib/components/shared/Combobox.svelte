@@ -85,7 +85,10 @@
 
 	<Popover.Content
 		align="start"
-		class={cn('w-(--bits-popover-anchor-width) min-w-52 overflow-hidden p-0', popoverClass)}
+		class={cn(
+			'w-auto max-w-80 min-w-[max(var(--bits-popover-anchor-width),15rem)] overflow-hidden p-0',
+			popoverClass
+		)}
 	>
 		<Command.Root class="rounded-2xl">
 			<Command.Input placeholder={searchPlaceholder} />

@@ -42,7 +42,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+	<Dialog.Content class="max-h-[85vh] overflow-y-auto sm:max-w-xl">
 		<Dialog.Header>
 			<div class="flex items-center justify-between gap-2 pr-6">
 				<Dialog.Title>{m.routines_manage_groups()}</Dialog.Title>
