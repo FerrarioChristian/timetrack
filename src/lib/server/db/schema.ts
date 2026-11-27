@@ -106,6 +106,7 @@ export const activities = pgTable(
 		description: text('description'),
 		focusLevel: focusLevelEnum('focus_level').notNull().default('HIGH'),
 		defaultEstimatedMinutes: integer('default_estimated_minutes'),
+		isFavorite: boolean('is_favorite').notNull().default(false),
 		archivedAt: timestamp('archived_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
@@ -216,6 +217,7 @@ export const routineGroups = pgTable(
 		name: text('name').notNull(),
 		description: text('description'),
 		defaultTimeSlot: timeSlotEnum('default_time_slot').notNull().default('FLEXIBLE'),
+		preferredTime: text('preferred_time'),
 		sortOrder: integer('sort_order').notNull().default(0),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},

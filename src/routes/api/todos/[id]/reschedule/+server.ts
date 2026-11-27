@@ -1,13 +1,19 @@
 import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
-import { rescheduleTodo } from '#lib/server/services/todo.service.js';
+import { updateTodoSchedule } from '#lib/server/services/todo.service.js';
 
 const schema = z.object({
 	plannedDate: z
 		.string()
 		.regex(/^\d{4}-\d{2}-\d{2}$/)
 		.nullable()
+		.optional(),
+	preferredTime: z
+		.string()
+		.regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+		.nullable()
+		.optional()
 });
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {
@@ -24,10 +30,10 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 
 	const parsed = schema.safeParse(body);
 	if (!parsed.success) {
-		return json({ error: 'Invalid date' }, { status: 400 });
+		return json({ error: 'Invalid schedule data' }, { status: 400 });
 	}
 
-	const res = await rescheduleTodo(locals.user.id, params.id, parsed.data.plannedDate);
+	const res = await updateTodoSchedule(locals.user.id, params.id, parsed.data);
 	if (!res.ok) {
 		return json({ error: 'Todo not found' }, { status: 404 });
 	}

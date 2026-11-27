@@ -8,6 +8,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { TIME_SLOTS, TIME_SLOT_META, type TimeSlot } from '#lib/utils/focus.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
@@ -26,6 +27,7 @@
 	let description = $state('');
 	let categoryId = $state('__none__');
 	let defaultTimeSlot = $state<TimeSlot>('FLEXIBLE');
+	let preferredTime = $state('');
 	let submitting = $state(false);
 
 	let categoryOptions = $derived<ComboboxOption[]>([
@@ -46,11 +48,13 @@
 				description = editing.description ?? '';
 				categoryId = editing.categoryId || '__none__';
 				defaultTimeSlot = editing.defaultTimeSlot;
+				preferredTime = editing.preferredTime ?? '';
 			} else {
 				name = '';
 				description = '';
 				categoryId = '__none__';
 				defaultTimeSlot = 'FLEXIBLE';
+				preferredTime = '';
 			}
 		}
 	});
@@ -112,23 +116,6 @@
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="rg-cat">{m.activities_category()}</Label>
-					<input
-						type="hidden"
-						name="categoryId"
-						value={categoryId === '__none__' ? '' : categoryId}
-					/>
-					<Combobox
-						id="rg-cat"
-						bind:value={categoryId}
-						options={categoryOptions}
-						placeholder={m.common_uncategorized()}
-						searchPlaceholder="Search categories..."
-						class="w-full"
-					/>
-				</div>
-
-				<div class="space-y-1.5">
 					<Label for="rg-slot">{m.time_slot()}</Label>
 					<input type="hidden" name="defaultTimeSlot" value={defaultTimeSlot} />
 					<Select.Root type="single" bind:value={defaultTimeSlot}>
@@ -142,6 +129,34 @@
 						</Select.Content>
 					</Select.Root>
 				</div>
+
+				<div class="space-y-1.5">
+					<Label for="rg-time">Suggested start time ({m.common_optional()})</Label>
+					<TimePicker
+						id="rg-time"
+						name="preferredTime"
+						bind:value={preferredTime}
+						placeholder="HH:MM"
+						class="w-full"
+					/>
+				</div>
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="rg-cat">{m.activities_category()}</Label>
+				<input
+					type="hidden"
+					name="categoryId"
+					value={categoryId === '__none__' ? '' : categoryId}
+				/>
+				<Combobox
+					id="rg-cat"
+					bind:value={categoryId}
+					options={categoryOptions}
+					placeholder={m.common_uncategorized()}
+					searchPlaceholder="Search categories..."
+					class="w-full"
+				/>
 			</div>
 
 			<Dialog.Footer class="pt-2">

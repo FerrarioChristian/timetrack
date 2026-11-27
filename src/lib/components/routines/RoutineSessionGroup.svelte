@@ -62,6 +62,11 @@
 				<Badge variant="secondary" class="font-mono tabular-nums">
 					{summary.dueTasks} due
 				</Badge>
+				{#if summary.preferredTime}
+					<Badge variant="outline" class="font-mono font-normal tabular-nums">
+						{summary.preferredTime}
+					</Badge>
+				{/if}
 				<span
 					class="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums"
 				>

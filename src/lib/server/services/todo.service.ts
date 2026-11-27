@@ -425,11 +425,37 @@ export async function postponeTodo(
 export async function rescheduleTodo(
 	userId: string,
 	todoId: string,
-	plannedDate: string | null
+	plannedDate: string | null,
+	preferredTime?: string | null
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const setValues: Partial<{ plannedDate: string | null; preferredTime: string | null }> = {};
+	if (plannedDate !== undefined) setValues.plannedDate = plannedDate;
+	if (preferredTime !== undefined) setValues.preferredTime = preferredTime?.trim() || null;
+
 	const updated = await db
 		.update(activityTodos)
-		.set({ plannedDate })
+		.set(setValues)
+		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
+		.returning({ id: activityTodos.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
+export async function updateTodoSchedule(
+	userId: string,
+	todoId: string,
+	input: { plannedDate?: string | null; preferredTime?: string | null }
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const setValues: Partial<{ plannedDate: string | null; preferredTime: string | null }> = {};
+	if (input.plannedDate !== undefined) setValues.plannedDate = input.plannedDate;
+	if (input.preferredTime !== undefined)
+		setValues.preferredTime = input.preferredTime?.trim() || null;
+	if (Object.keys(setValues).length === 0) return { ok: true };
+
+	const updated = await db
+		.update(activityTodos)
+		.set(setValues)
 		.where(and(eq(activityTodos.id, todoId), eq(activityTodos.userId, userId)))
 		.returning({ id: activityTodos.id });
 

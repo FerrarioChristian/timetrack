@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
+	import Star from '@lucide/svelte/icons/star';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
@@ -39,6 +41,28 @@
 	let deletingSession = $state<ActivitySessionRow | null>(null);
 	let archiveForm: HTMLFormElement | undefined = $state();
 	let nowMs = $state(Date.now());
+	let togglingFav = $state(false);
+
+	async function handleToggleFavorite() {
+		if (togglingFav) return;
+		togglingFav = true;
+		try {
+			const res = await fetch(`/api/activities/${data.activity.id}/favorite`, { method: 'POST' });
+			if (res.ok) {
+				const json = await res.json().catch(() => ({}));
+				toast(
+					json.isFavorite
+						? `Pinned "${data.activity.name}" to Quick Start`
+						: `Removed "${data.activity.name}" from Quick Start`
+				);
+				await invalidateAll();
+			} else {
+				toast.error('Could not update favorite');
+			}
+		} finally {
+			togglingFav = false;
+		}
+	}
 
 	let color = $derived(getCategoryColor(data.activity.categoryColor));
 	let focus = $derived(getFocusMeta(data.activity.focusLevel));
@@ -169,6 +193,21 @@
 				</Button>
 			{/if}
 
+			<Button
+				variant="outline"
+				size="icon-sm"
+				disabled={togglingFav}
+				onclick={handleToggleFavorite}
+				title={data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+				aria-label={data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+			>
+				<Star
+					class="size-4 {data.activity.isFavorite
+						? 'fill-amber-400 text-amber-400'
+						: 'text-muted-foreground'}"
+				/>
+			</Button>
+
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger>
 					{#snippet child({ props })}
@@ -178,6 +217,12 @@
 					{/snippet}
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Content align="end">
+					<DropdownMenu.Item onclick={handleToggleFavorite}>
+						<Star
+							class="size-4 {data.activity.isFavorite ? 'fill-amber-400 text-amber-400' : ''}"
+						/>
+						{data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						onclick={() => {
 							editingSession = null;

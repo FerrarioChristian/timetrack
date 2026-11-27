@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
+	import Star from '@lucide/svelte/icons/star';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -59,6 +60,21 @@
 		archiveTargetId = activity.id;
 		archiveAction = activity.archivedAt ? 'restore' : 'archive';
 		queueMicrotask(() => archiveForm?.requestSubmit());
+	}
+
+	async function toggleFavorite(activity: ActivitySummaryItem) {
+		const res = await fetch(`/api/activities/${activity.id}/favorite`, { method: 'POST' });
+		if (res.ok) {
+			const data = await res.json().catch(() => ({}));
+			toast(
+				data.isFavorite
+					? `Pinned "${activity.name}" to Quick Start`
+					: `Removed "${activity.name}" from Quick Start`
+			);
+			await invalidateAll();
+		} else {
+			toast.error('Could not update favorite');
+		}
 	}
 
 	function liveElapsed(startIso: string | null): number {
@@ -142,12 +158,20 @@
 																title={focus.label}
 															></span>
 															<div class="min-w-0">
-																<a
-																	href="/activities/{activity.id}"
-																	class="block truncate font-medium hover:underline"
-																>
-																	{activity.name}
-																</a>
+																<div class="flex items-center gap-1.5">
+																	<a
+																		href="/activities/{activity.id}"
+																		class="block truncate font-medium hover:underline"
+																	>
+																		{activity.name}
+																	</a>
+																	{#if activity.isFavorite}
+																		<Star
+																			class="size-3.5 shrink-0 fill-amber-400 text-amber-400"
+																			aria-label="Favorite"
+																		/>
+																	{/if}
+																</div>
 																{#if isRunning}
 																	<p
 																		class="font-mono text-xs font-medium text-emerald-600 tabular-nums dark:text-emerald-400"
@@ -265,6 +289,16 @@
 																	{/snippet}
 																</DropdownMenu.Trigger>
 																<DropdownMenu.Content align="end">
+																	<DropdownMenu.Item onclick={() => toggleFavorite(activity)}>
+																		<Star
+																			class="size-4 {activity.isFavorite
+																				? 'fill-amber-400 text-amber-400'
+																				: ''}"
+																		/>
+																		{activity.isFavorite
+																			? 'Remove from Quick Start'
+																			: 'Pin to Quick Start'}
+																	</DropdownMenu.Item>
 																	<DropdownMenu.Item onclick={() => onEdit(activity)}>
 																		<Pencil class="size-4" />
 																		{m.common_edit()}
@@ -329,6 +363,14 @@
 												Open details
 											</ContextMenu.Item>
 											<ContextMenu.Separator />
+											<ContextMenu.Item onclick={() => toggleFavorite(activity)}>
+												<Star
+													class="size-4 {activity.isFavorite
+														? 'fill-amber-400 text-amber-400'
+														: ''}"
+												/>
+												{activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+											</ContextMenu.Item>
 											<ContextMenu.Item onclick={() => onEdit(activity)}>
 												<Pencil class="size-4" />
 												{m.common_edit()}

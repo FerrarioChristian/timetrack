@@ -29,6 +29,7 @@ export interface ActivitySummaryItem {
 	categoryColor: string;
 	focusLevel: FocusLevel;
 	defaultEstimatedMinutes: number | null;
+	isFavorite: boolean;
 	archivedAt: string | null;
 	activeSessionStartAt: string | null;
 	activeTodoTitle: string | null;
@@ -58,6 +59,7 @@ export interface ActivityDetailView {
 	categoryColor: string;
 	focusLevel: FocusLevel;
 	defaultEstimatedMinutes: number | null;
+	isFavorite: boolean;
 	archivedAt: string | null;
 	activeSessionStartAt: string | null;
 	activeTodoId: string | null;
@@ -89,6 +91,7 @@ export async function listActivitiesWithSummary(
 				categoryColor: categories.color,
 				focusLevel: activities.focusLevel,
 				defaultEstimatedMinutes: activities.defaultEstimatedMinutes,
+				isFavorite: activities.isFavorite,
 				archivedAt: activities.archivedAt
 			})
 			.from(activities)
@@ -150,6 +153,7 @@ export async function listActivitiesWithSummary(
 			categoryColor: a.categoryColor ?? 'slate',
 			focusLevel: a.focusLevel,
 			defaultEstimatedMinutes: a.defaultEstimatedMinutes,
+			isFavorite: a.isFavorite,
 			archivedAt: a.archivedAt ? a.archivedAt.toISOString() : null,
 			activeSessionStartAt: aStats?.activeStart ?? null,
 			activeTodoTitle: aStats?.activeTodoTitle ?? null,
@@ -177,6 +181,7 @@ export async function getActivityDetails(
 			categoryColor: categories.color,
 			focusLevel: activities.focusLevel,
 			defaultEstimatedMinutes: activities.defaultEstimatedMinutes,
+			isFavorite: activities.isFavorite,
 			archivedAt: activities.archivedAt
 		})
 		.from(activities)
@@ -217,6 +222,7 @@ export async function getActivityDetails(
 		categoryColor: act.categoryColor ?? 'slate',
 		focusLevel: act.focusLevel,
 		defaultEstimatedMinutes: act.defaultEstimatedMinutes,
+		isFavorite: act.isFavorite,
 		archivedAt: act.archivedAt ? act.archivedAt.toISOString() : null,
 		activeSessionStartAt: activeRow ? activeRow.startAt.toISOString() : null,
 		activeTodoId: activeRow?.todoId ?? null,
@@ -344,6 +350,27 @@ export async function updateActivity(
 
 		return { ok: true };
 	});
+}
+
+export async function toggleActivityFavorite(
+	userId: string,
+	activityId: string
+): Promise<{ ok: true; isFavorite: boolean } | { ok: false; error: 'NOT_FOUND' }> {
+	const [existing] = await db
+		.select({ id: activities.id, isFavorite: activities.isFavorite })
+		.from(activities)
+		.where(and(eq(activities.id, activityId), eq(activities.userId, userId)))
+		.limit(1);
+
+	if (!existing) return { ok: false, error: 'NOT_FOUND' };
+
+	const nextVal = !existing.isFavorite;
+	await db
+		.update(activities)
+		.set({ isFavorite: nextVal })
+		.where(and(eq(activities.id, activityId), eq(activities.userId, userId)));
+
+	return { ok: true, isFavorite: nextVal };
 }
 
 export async function setActivityArchived(

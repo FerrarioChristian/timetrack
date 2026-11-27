@@ -7,7 +7,13 @@ export const routineGroupSchema = z.object({
 	name: z.string().trim().min(1, 'Group name is required').max(80),
 	description: z.string().trim().max(300).optional().nullable(),
 	categoryId: z.string().uuid().optional().nullable(),
-	defaultTimeSlot: z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE']).default('FLEXIBLE')
+	defaultTimeSlot: z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE']).default('FLEXIBLE'),
+	preferredTime: z
+		.string()
+		.trim()
+		.refine((val) => val === '' || hhmmRegex.test(val), 'Use HH:MM format')
+		.optional()
+		.nullable()
 });
 
 export const routineSchema = z

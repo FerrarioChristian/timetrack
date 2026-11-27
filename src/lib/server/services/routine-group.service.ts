@@ -16,6 +16,7 @@ export interface RoutineGroupView {
 	categoryName: string | null;
 	categoryColor: string;
 	defaultTimeSlot: TimeSlot;
+	preferredTime: string | null;
 	sortOrder: number;
 	routineCount: number;
 }
@@ -44,6 +45,7 @@ export async function listRoutineGroups(userId: string): Promise<RoutineGroupVie
 				categoryName: categories.name,
 				categoryColor: categories.color,
 				defaultTimeSlot: routineGroups.defaultTimeSlot,
+				preferredTime: routineGroups.preferredTime,
 				sortOrder: routineGroups.sortOrder
 			})
 			.from(routineGroups)
@@ -70,6 +72,7 @@ export async function listRoutineGroups(userId: string): Promise<RoutineGroupVie
 		categoryName: g.categoryName,
 		categoryColor: g.categoryColor ?? 'slate',
 		defaultTimeSlot: g.defaultTimeSlot,
+		preferredTime: g.preferredTime,
 		sortOrder: g.sortOrder,
 		routineCount: counts.get(g.id) ?? 0
 	}));
@@ -118,6 +121,7 @@ export async function createRoutineGroup(
 		description?: string | null;
 		categoryId?: string | null;
 		defaultTimeSlot?: TimeSlot;
+		preferredTime?: string | null;
 	}
 ): Promise<{ ok: true; id: string } | { ok: false; error: 'DUPLICATE_NAME' }> {
 	const trimmed = input.name.trim();
@@ -145,6 +149,7 @@ export async function createRoutineGroup(
 			description: input.description?.trim() || null,
 			categoryId: safeCategoryId,
 			defaultTimeSlot: input.defaultTimeSlot ?? 'FLEXIBLE',
+			preferredTime: input.preferredTime?.trim() || null,
 			sortOrder: nextSort
 		})
 		.returning({ id: routineGroups.id });
@@ -160,6 +165,7 @@ export async function updateRoutineGroup(
 		description?: string | null;
 		categoryId?: string | null;
 		defaultTimeSlot?: TimeSlot;
+		preferredTime?: string | null;
 	}
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' | 'DUPLICATE_NAME' }> {
 	const trimmed = input.name.trim();
@@ -180,7 +186,8 @@ export async function updateRoutineGroup(
 			name: trimmed,
 			description: input.description?.trim() || null,
 			categoryId: safeCategoryId,
-			defaultTimeSlot: input.defaultTimeSlot ?? 'FLEXIBLE'
+			defaultTimeSlot: input.defaultTimeSlot ?? 'FLEXIBLE',
+			preferredTime: input.preferredTime?.trim() || null
 		})
 		.where(and(eq(routineGroups.id, groupId), eq(routineGroups.userId, userId)))
 		.returning({ id: routineGroups.id });

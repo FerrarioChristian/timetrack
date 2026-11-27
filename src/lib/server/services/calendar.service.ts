@@ -489,6 +489,27 @@ export async function updatePlanItem(
 	return { ok: true };
 }
 
+export async function reschedulePlanItem(
+	userId: string,
+	itemId: string,
+	input: { date?: string; startTime?: string | null }
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const setValues: Partial<{ date: string; startTime: string | null }> = {};
+	if (input.date !== undefined) setValues.date = input.date;
+	if (input.startTime !== undefined) setValues.startTime = input.startTime?.trim() || null;
+
+	if (Object.keys(setValues).length === 0) return { ok: true };
+
+	const updated = await db
+		.update(dailyPlanItems)
+		.set(setValues)
+		.where(and(eq(dailyPlanItems.id, itemId), eq(dailyPlanItems.userId, userId)))
+		.returning({ id: dailyPlanItems.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
 export async function togglePlanItem(
 	userId: string,
 	itemId: string

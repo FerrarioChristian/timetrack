@@ -52,6 +52,7 @@ export interface RoutineGroupRef {
 	name: string;
 	categoryId: string | null;
 	defaultTimeSlot: TimeSlot;
+	preferredTime: string | null;
 }
 
 export interface RoutineView {
@@ -97,6 +98,7 @@ export interface RoutineSessionSummary {
 	categoryName: string | null;
 	categoryColor: string;
 	defaultTimeSlot: TimeSlot;
+	preferredTime: string | null;
 	totalTasks: number;
 	dueTasks: number;
 	totalEstimatedMinutesDue: number;
@@ -247,7 +249,8 @@ export async function getRoutinesPageData(
 			id: g.id,
 			name: g.name,
 			categoryId: g.categoryId,
-			defaultTimeSlot: g.defaultTimeSlot
+			defaultTimeSlot: g.defaultTimeSlot,
+			preferredTime: g.preferredTime
 		});
 		groupsByRoutine.set(mem.routineId, list);
 	}
@@ -372,6 +375,7 @@ export async function getRoutinesPageData(
 			categoryName: g.categoryName,
 			categoryColor: g.categoryColor,
 			defaultTimeSlot: g.defaultTimeSlot,
+			preferredTime: g.preferredTime,
 			totalTasks: list.length,
 			dueTasks: due.length,
 			totalEstimatedMinutesDue: due.reduce((sum, r) => sum + r.estimatedMinutes, 0),
@@ -793,6 +797,21 @@ export async function pullRoutineToToday(
 	return { ok: true };
 }
 
+export async function updateRoutinePreferredTime(
+	userId: string,
+	routineId: string,
+	preferredTime: string | null
+): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
+	const updated = await db
+		.update(routines)
+		.set({ preferredTime: preferredTime?.trim() || null })
+		.where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+		.returning({ id: routines.id });
+
+	if (updated.length === 0) return { ok: false, error: 'NOT_FOUND' };
+	return { ok: true };
+}
+
 export async function clearRoutineScheduleOverride(
 	userId: string,
 	routineId: string
@@ -878,7 +897,8 @@ export async function getRoutineDetails(
 				id: routineGroups.id,
 				name: routineGroups.name,
 				categoryId: routineGroups.categoryId,
-				defaultTimeSlot: routineGroups.defaultTimeSlot
+				defaultTimeSlot: routineGroups.defaultTimeSlot,
+				preferredTime: routineGroups.preferredTime
 			})
 			.from(routineGroupMemberships)
 			.innerJoin(routineGroups, eq(routineGroupMemberships.groupId, routineGroups.id))
