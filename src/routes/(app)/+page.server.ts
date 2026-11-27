@@ -41,6 +41,7 @@ export const actions: Actions = {
 		const id = String(fd.get('id') ?? '');
 		const rawDur = fd.get('actualDurationSeconds');
 		const actualDurationSeconds = rawDur ? Number(rawDur) : null;
+		const notes = fd.get('notes') ? String(fd.get('notes')) : null;
 		const { activeDateStr } = resolveActiveDay(
 			new Date(),
 			user.timezone,
@@ -53,7 +54,8 @@ export const actions: Actions = {
 			actualDurationSeconds:
 				actualDurationSeconds && Number.isFinite(actualDurationSeconds)
 					? actualDurationSeconds
-					: null
+					: null,
+			notes
 		});
 		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };

@@ -1,0 +1,419 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import Check from '@lucide/svelte/icons/check';
+	import Play from '@lucide/svelte/icons/play';
+	import Timer from '@lucide/svelte/icons/timer';
+	import Clock from '@lucide/svelte/icons/clock';
+	import Layers from '@lucide/svelte/icons/layers';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import FastForward from '@lucide/svelte/icons/fast-forward';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import Hash from '@lucide/svelte/icons/hash';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
+	import { formatDuration } from '#lib/utils/duration.js';
+	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
+	import type { TodayAgendaItem } from '#lib/server/services/today.service.js';
+	import * as m from '#lib/paraglide/messages.js';
+
+	interface Props {
+		item: TodayAgendaItem;
+		isNext?: boolean;
+		showTimeColumn?: boolean;
+		onCompleteItem: (item: TodayAgendaItem) => void;
+		onLogDuration: (item: TodayAgendaItem) => void;
+		onOpenRoutineTimer: (item: TodayAgendaItem) => void;
+		onRunGroup: (groupId: string) => void;
+		onChangeTime: (item: TodayAgendaItem) => void;
+		onPostponeTomorrow: (item: TodayAgendaItem) => void;
+		onPostponeDate: (item: TodayAgendaItem) => void;
+		onSkipRoutine: (item: TodayAgendaItem) => void;
+	}
+
+	let {
+		item,
+		isNext = false,
+		showTimeColumn = false,
+		onCompleteItem,
+		onLogDuration,
+		onOpenRoutineTimer,
+		onRunGroup,
+		onChangeTime,
+		onPostponeTomorrow,
+		onPostponeDate,
+		onSkipRoutine
+	}: Props = $props();
+
+	let checklistOpen = $state(false);
+	let checkedSteps = $state<Record<string, boolean>>({});
+
+	let focus = $derived(getFocusMeta(item.focusLevel));
+	let catColor = $derived(getCategoryColor(item.categoryColor));
+	let completedStepCount = $derived(
+		item.checklistItems.filter((s) => Boolean(checkedSteps[s.id])).length
+	);
+
+	let detailHref = $derived.by(() => {
+		if (item.kind === 'ROUTINE' && item.routineId) return `/routines/${item.routineId}`;
+		if (item.kind === 'TODO' && item.todoId && item.activityId) {
+			return `/activities/${item.activityId}/todos/${item.todoId}`;
+		}
+		if (item.kind === 'PLAN' && item.activityId) return `/activities/${item.activityId}`;
+		return null;
+	});
+
+	function startActivityTimer() {
+		if (!item.activityId) return;
+		timerFlow.requestStart({
+			activityId: item.activityId,
+			activityName: item.activityName ?? item.title,
+			focusLevel: item.focusLevel,
+			preselectedTodoId: item.todoId
+		});
+	}
+</script>
+
+<ContextMenu.Root>
+	<ContextMenu.Trigger>
+		{#snippet child({ props })}
+			<div {...props} class="py-3 transition-colors hover:bg-muted/20">
+				<div class="flex flex-wrap items-start justify-between gap-3">
+					<div class="flex min-w-0 flex-1 items-start gap-2.5">
+						{#if showTimeColumn}
+							<button
+								type="button"
+								onclick={() => onChangeTime(item)}
+								title="Change time"
+								class="mt-0.5 w-12 shrink-0 text-left font-mono text-sm font-medium tabular-nums transition-colors hover:text-foreground hover:underline {isNext
+									? 'text-foreground'
+									: 'text-muted-foreground'}"
+							>
+								{item.time}
+							</button>
+						{/if}
+
+						{#if item.kind === 'ROUTINE'}
+							<Button
+								type="button"
+								variant="outline"
+								size="icon-sm"
+								onclick={() => onCompleteItem(item)}
+								class="mt-0.5 size-6 shrink-0 rounded-full border-emerald-500/40 text-emerald-600 hover:bg-emerald-500 hover:text-white dark:text-emerald-400"
+								aria-label={m.routines_quick_complete()}
+							>
+								<Check class="size-3.5" />
+							</Button>
+						{:else}
+							<Checkbox
+								checked={item.completed}
+								onCheckedChange={() => onCompleteItem(item)}
+								class="mt-1 shrink-0"
+							/>
+						{/if}
+
+						<div class="min-w-0 flex-1 space-y-1">
+							<div class="flex flex-wrap items-center gap-1.5">
+								<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
+								></span>
+
+								{#if detailHref}
+									<a href={detailHref} class="text-sm font-medium hover:underline">
+										{item.title}
+									</a>
+								{:else}
+									<span class="text-sm font-medium">{item.title}</span>
+								{/if}
+
+								{#if isNext}
+									<Badge variant="default" class="h-5 px-1.5 text-[11px]">Up next</Badge>
+								{/if}
+
+								{#if item.isAfterMidnight}
+									<Badge
+										variant="outline"
+										class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+									>
+										After midnight
+									</Badge>
+								{/if}
+
+								{#if item.isOverdue}
+									<Badge
+										variant="outline"
+										class="h-5 border-amber-400/50 bg-amber-500/10 px-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+									>
+										{item.daysOverdue > 0
+											? m.routines_status_overdue({ days: String(item.daysOverdue) })
+											: 'Overdue'}
+									</Badge>
+								{/if}
+
+								{#if item.kind === 'ROUTINE'}
+									{#if item.groups.length > 0}
+										{#each item.groups as grp (grp.id)}
+											<button
+												type="button"
+												onclick={() => onRunGroup(grp.id)}
+												title="Run group session: {grp.name}"
+												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-[11px] font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
+											>
+												<Layers class="size-2.5" />
+												{grp.name}
+											</button>
+										{/each}
+									{:else}
+										<Badge
+											variant="outline"
+											class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+										>
+											Routine
+										</Badge>
+									{/if}
+								{:else if item.kind === 'TODO'}
+									<a
+										href="/activities/{item.activityId}"
+										class="inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+									>
+										<span class="size-1.5 rounded-full {catColor.dotClass}"></span>
+										{item.activityName}
+									</a>
+								{:else}
+									<Badge
+										variant="outline"
+										class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+									>
+										{item.subtitle ?? 'Plan'}
+									</Badge>
+								{/if}
+							</div>
+
+							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+								{#if item.categoryName}
+									<span class="inline-flex items-center gap-1">
+										<span class="size-1.5 rounded-full {catColor.dotClass}"></span>
+										{item.categoryName}
+									</span>
+								{/if}
+								{#if item.estimatedMinutes}
+									<span class="font-mono tabular-nums">~{item.estimatedMinutes}m</span>
+								{/if}
+								{#if item.trackedSeconds > 0}
+									<span class="font-mono text-foreground tabular-nums">
+										Tracked {formatDuration(item.trackedSeconds)}
+									</span>
+								{/if}
+								{#if !showTimeColumn && item.timeSlot !== 'FLEXIBLE'}
+									<span>{getTimeSlotMeta(item.timeSlot).label}</span>
+								{/if}
+								{#if item.checklistItems.length > 0}
+									<button
+										type="button"
+										onclick={() => (checklistOpen = !checklistOpen)}
+										class="inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium text-foreground/80 transition-colors hover:bg-muted"
+									>
+										<ListChecks class="size-3" />
+										{completedStepCount}/{item.checklistItems.length} steps
+									</button>
+								{/if}
+								{#each item.tags as tag (tag.id)}
+									<span class="inline-flex items-center gap-0.5">
+										<Hash class="size-2.5 opacity-70" />{tag.name}
+									</span>
+								{/each}
+							</div>
+						</div>
+					</div>
+
+					<div class="flex shrink-0 items-center gap-1">
+						{#if item.kind === 'ROUTINE'}
+							<Button
+								variant="outline"
+								size="xs"
+								onclick={() => onOpenRoutineTimer(item)}
+								title={m.routines_timer()}
+							>
+								<Timer class="size-3.5" />
+								Timer
+							</Button>
+						{:else if item.activityId}
+							<Button
+								variant="outline"
+								size="xs"
+								disabled={timerFlow.busy}
+								onclick={startActivityTimer}
+							>
+								<Play class="size-3" />
+								Start
+							</Button>
+						{/if}
+
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}
+									<Button
+										{...props}
+										variant="ghost"
+										size="icon-sm"
+										class="text-muted-foreground"
+										aria-label={m.common_actions()}
+									>
+										<MoreHorizontal class="size-4" />
+									</Button>
+								{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content align="end">
+								{#if item.kind === 'ROUTINE'}
+									<DropdownMenu.Item onclick={() => onCompleteItem(item)}>
+										<Check class="size-4 text-emerald-600" />
+										{m.routines_quick_complete()}
+									</DropdownMenu.Item>
+									<DropdownMenu.Item onclick={() => onLogDuration(item)}>
+										<Clock class="size-4" />
+										Complete with duration...
+									</DropdownMenu.Item>
+									<DropdownMenu.Item onclick={() => onOpenRoutineTimer(item)}>
+										<Timer class="size-4" />
+										{m.routines_timer()}
+									</DropdownMenu.Item>
+									{#each item.groups as grp (grp.id)}
+										<DropdownMenu.Item onclick={() => onRunGroup(grp.id)}>
+											<Layers class="size-4 text-indigo-500" />
+											Run group "{grp.name}"
+										</DropdownMenu.Item>
+									{/each}
+								{:else}
+									{#if item.activityId}
+										<DropdownMenu.Item onclick={startActivityTimer}>
+											<Play class="size-4" />
+											Start Timer
+										</DropdownMenu.Item>
+									{/if}
+									<DropdownMenu.Item onclick={() => onCompleteItem(item)}>
+										<Check class="size-4 text-emerald-600" />
+										Mark done
+									</DropdownMenu.Item>
+								{/if}
+
+								<DropdownMenu.Separator />
+								<DropdownMenu.Item onclick={() => onChangeTime(item)}>
+									<Clock class="size-4" />
+									{item.time ? 'Change time...' : 'Set time for today...'}
+								</DropdownMenu.Item>
+								<DropdownMenu.Item onclick={() => onPostponeTomorrow(item)}>
+									<CalendarArrowUp class="size-4" />
+									Postpone to tomorrow
+								</DropdownMenu.Item>
+								<DropdownMenu.Item onclick={() => onPostponeDate(item)}>
+									<CalendarDays class="size-4" />
+									Postpone until date...
+								</DropdownMenu.Item>
+								{#if item.kind === 'ROUTINE'}
+									<DropdownMenu.Item onclick={() => onSkipRoutine(item)}>
+										<FastForward class="size-4" />
+										{m.routines_skip_occurrence()}
+									</DropdownMenu.Item>
+								{/if}
+
+								{#if detailHref}
+									<DropdownMenu.Separator />
+									<DropdownMenu.Item onclick={() => goto(detailHref!)}>
+										<ExternalLink class="size-4" />
+										Open details
+									</DropdownMenu.Item>
+								{/if}
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					</div>
+				</div>
+
+				{#if checklistOpen && item.checklistItems.length > 0}
+					<div class="mt-2.5 ml-8 space-y-1.5 border-l-2 border-muted pl-3">
+						{#each item.checklistItems as step (step.id)}
+							<label class="flex items-center gap-2 text-xs">
+								<Checkbox
+									checked={Boolean(checkedSteps[step.id])}
+									onCheckedChange={(v) => {
+										checkedSteps = { ...checkedSteps, [step.id]: Boolean(v) };
+									}}
+								/>
+								<span class={checkedSteps[step.id] ? 'text-muted-foreground line-through' : ''}>
+									{step.label}
+								</span>
+							</label>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/snippet}
+	</ContextMenu.Trigger>
+
+	<ContextMenu.Content>
+		{#if item.kind === 'ROUTINE'}
+			<ContextMenu.Item onclick={() => onCompleteItem(item)}>
+				<Check class="size-4 text-emerald-600" />
+				{m.routines_quick_complete()}
+			</ContextMenu.Item>
+			<ContextMenu.Item onclick={() => onLogDuration(item)}>
+				<Clock class="size-4" />
+				Complete with duration...
+			</ContextMenu.Item>
+			<ContextMenu.Item onclick={() => onOpenRoutineTimer(item)}>
+				<Timer class="size-4" />
+				{m.routines_timer()}
+			</ContextMenu.Item>
+			{#each item.groups as grp (grp.id)}
+				<ContextMenu.Item onclick={() => onRunGroup(grp.id)}>
+					<Layers class="size-4 text-indigo-500" />
+					Run group "{grp.name}"
+				</ContextMenu.Item>
+			{/each}
+		{:else}
+			{#if item.activityId}
+				<ContextMenu.Item onclick={startActivityTimer}>
+					<Play class="size-4" />
+					Start Timer
+				</ContextMenu.Item>
+			{/if}
+			<ContextMenu.Item onclick={() => onCompleteItem(item)}>
+				<Check class="size-4 text-emerald-600" />
+				Mark done
+			</ContextMenu.Item>
+		{/if}
+
+		<ContextMenu.Separator />
+		<ContextMenu.Item onclick={() => onChangeTime(item)}>
+			<Clock class="size-4" />
+			{item.time ? 'Change time...' : 'Set time for today...'}
+		</ContextMenu.Item>
+		<ContextMenu.Item onclick={() => onPostponeTomorrow(item)}>
+			<CalendarArrowUp class="size-4" />
+			Postpone to tomorrow
+		</ContextMenu.Item>
+		<ContextMenu.Item onclick={() => onPostponeDate(item)}>
+			<CalendarDays class="size-4" />
+			Postpone until date...
+		</ContextMenu.Item>
+		{#if item.kind === 'ROUTINE'}
+			<ContextMenu.Item onclick={() => onSkipRoutine(item)}>
+				<FastForward class="size-4" />
+				{m.routines_skip_occurrence()}
+			</ContextMenu.Item>
+		{/if}
+
+		{#if detailHref}
+			<ContextMenu.Separator />
+			<ContextMenu.Item onclick={() => goto(detailHref!)}>
+				<ExternalLink class="size-4" />
+				Open details
+			</ContextMenu.Item>
+		{/if}
+	</ContextMenu.Content>
+</ContextMenu.Root>

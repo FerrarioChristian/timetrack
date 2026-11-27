@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, or } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
@@ -45,22 +45,43 @@ import { getSleepSummary, type SleepSummary } from './sleep.service.js';
 import { listTagsForActivities, type TagRef } from './tag.service.js';
 import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 
-export interface TodayTimelineItem {
+export interface TodayCategoryRef {
+	id: string;
+	name: string;
+	color: string;
+}
+
+export interface TodayAgendaItem {
 	id: string;
 	kind: 'ROUTINE' | 'TODO' | 'PLAN';
-	time: string; // 'HH:MM'
-	dayOffsetMinutes: number;
+	time: string | null; // 'HH:MM' or null for anytime/flexible
+	dayOffsetMinutes: number | null;
 	isAfterMidnight: boolean;
+	timeSlot: TimeSlot;
 	title: string;
 	subtitle: string | null;
-	estimatedMinutes: number | null;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryColor: string;
 	focusLevel: FocusLevel;
+	estimatedMinutes: number | null;
+	trackedSeconds: number;
 	completed: boolean;
+	isOverdue: boolean;
+	daysOverdue: number;
+	isPulledEarly: boolean;
+	plannedDate: string | null;
 	tagIds: string[];
-	activityId?: string | null;
+	tags: TagRef[];
+	groups: Array<{ id: string; name: string; preferredTime: string | null }>;
+	checklistItems: Array<{ id: string; label: string; sortOrder: number }>;
+	recurrenceLabel: string | null;
+	activityId: string | null;
+	activityName: string | null;
 	routineId?: string;
 	todoId?: string;
 	planItemId?: string;
+	routine?: RoutineView;
 }
 
 export interface TodayPlanItemView {
@@ -72,6 +93,9 @@ export interface TodayPlanItemView {
 	completed: boolean;
 	activityId: string | null;
 	activityName: string | null;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryColor: string;
 	focusLevel: FocusLevel;
 	notes: string | null;
 }
@@ -79,9 +103,11 @@ export interface TodayPlanItemView {
 export interface QuickStartActivityView {
 	id: string;
 	name: string;
+	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
 	focusLevel: FocusLevel;
+	isFavorite: boolean;
 	isRunning: boolean;
 	openTodos: CompactTodoRef[];
 	tags: TagRef[];
@@ -98,6 +124,7 @@ export interface TodayCommandCenterData {
 		isAfterMidnightNow: boolean;
 		currentDayOffsetMinutes: number;
 	};
+	categories: TodayCategoryRef[];
 	tags: TagRef[];
 	activityTagsById: Record<string, TagRef[]>;
 	schedule: {
@@ -108,7 +135,8 @@ export interface TodayCommandCenterData {
 	sleep: SleepSummary;
 	budget: DailyBudgetResult;
 	activeSessions: ActiveSessionView[];
-	scheduledTimeline: TodayTimelineItem[];
+	agendaScheduled: TodayAgendaItem[];
+	agendaFlexible: TodayAgendaItem[];
 	dueSessionGroups: RoutineSessionSummary[];
 	standaloneDueRoutines: RoutineView[];
 	standaloneUpcomingSoonRoutines: RoutineView[];
@@ -119,7 +147,15 @@ export interface TodayCommandCenterData {
 	completedTodosToday: ActivityTodoView[];
 	planItems: TodayPlanItemView[];
 	quickActivities: QuickStartActivityView[];
+	hasFavoriteActivities: boolean;
 }
+
+const SLOT_ORDER: Record<TimeSlot, number> = {
+	MORNING: 0,
+	AFTERNOON: 1,
+	EVENING: 2,
+	FLEXIBLE: 3
+};
 
 export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCommandCenterData> {
 	if (user.username === DEMO_USERNAME) {
@@ -146,6 +182,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		planRows,
 		sleep,
 		userActivities,
+		userCategories,
 		openTodosMap
 	] = await Promise.all([
 		db
@@ -184,10 +221,14 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				activityId: dailyPlanItems.activityId,
 				activityName: activities.name,
 				activityFocus: activities.focusLevel,
+				categoryId: activities.categoryId,
+				categoryName: categories.name,
+				categoryColor: categories.color,
 				notes: dailyPlanItems.notes
 			})
 			.from(dailyPlanItems)
 			.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
+			.leftJoin(categories, eq(activities.categoryId, categories.id))
 			.where(and(eq(dailyPlanItems.userId, user.id), eq(dailyPlanItems.date, todayStr)))
 			.orderBy(asc(dailyPlanItems.sortOrder), asc(dailyPlanItems.createdAt)),
 		getSleepSummary(user.id, user.timezone, todayStr),
@@ -195,15 +236,25 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			.select({
 				id: activities.id,
 				name: activities.name,
+				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
-				focusLevel: activities.focusLevel
+				focusLevel: activities.focusLevel,
+				isFavorite: activities.isFavorite
 			})
 			.from(activities)
 			.leftJoin(categories, eq(activities.categoryId, categories.id))
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
-			.orderBy(asc(activities.name))
-			.limit(8),
+			.orderBy(desc(activities.isFavorite), asc(activities.name)),
+		db
+			.select({
+				id: categories.id,
+				name: categories.name,
+				color: categories.color
+			})
+			.from(categories)
+			.where(eq(categories.userId, user.id))
+			.orderBy(asc(categories.name)),
 		listOpenTodosByActivity(user.id)
 	]);
 
@@ -225,7 +276,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		(r) => r.status === 'COMPLETED_TODAY'
 	);
 
-	// Merge completed todos from today (including overdue or unscheduled todos completed today)
+	// Merge completed todos from today
 	const completedTodoMap = new Map<string, ActivityTodoView>();
 	for (const t of completedTodosInWindow) {
 		completedTodoMap.set(t.id, t);
@@ -246,9 +297,14 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		completed: p.completed,
 		activityId: p.activityId,
 		activityName: p.activityName,
+		categoryId: p.categoryId,
+		categoryName: p.categoryName,
+		categoryColor: p.categoryColor ?? 'slate',
 		focusLevel: p.activityFocus ?? (p.itemType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
 		notes: p.notes
 	}));
+
+	const activityCategoryMap = new Map(userActivities.map((a) => [a.id, a.categoryId]));
 
 	// Build committed daily workload items for budget calculator
 	const committedItems: CommittedBudgetItem[] = [];
@@ -308,8 +364,6 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		activityTagsById[aid] = list;
 	}
 
-	// If user's default schedule is pre-midnight, still adapt timeline ordering
-	// when today's logged sleep shows an overnight schedule (e.g. woke at 13:00 after bed at 04:00).
 	const loggedRolloverMinutes =
 		sleep.todayLog?.wakeTimeLabel && sleep.todayLog?.bedTimeLabel
 			? computeDayRolloverMinutes(sleep.todayLog.wakeTimeLabel, sleep.todayLog.bedTimeLabel)
@@ -322,79 +376,176 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		timelineRolloverMinutes
 	);
 
-	// Build chronological time-anchored timeline ordered by the user's waking day cycle
-	const scheduledTimeline: TodayTimelineItem[] = [];
-	for (const r of [...routinesData.dueRoutines, ...completedRoutinesToday]) {
-		if (r.preferredTime) {
-			scheduledTimeline.push({
-				id: `routine:${r.id}`,
-				kind: 'ROUTINE',
-				time: r.preferredTime,
-				dayOffsetMinutes: getDayCycleOffsetMinutes(r.preferredTime, timelineRolloverMinutes),
-				isAfterMidnight: isAfterMidnightInDayCycle(r.preferredTime, timelineRolloverMinutes),
-				title: r.name,
-				subtitle: r.sessionGroup,
-				estimatedMinutes: r.estimatedMinutes,
-				focusLevel: r.focusLevel,
-				completed: r.status === 'COMPLETED_TODAY',
-				tagIds: r.tags.map((t) => t.id),
-				routineId: r.id
-			});
+	// Build unified, deduplicated Today Agenda (every open item appears ONCE, either Scheduled or Flexible)
+	const agendaScheduled: TodayAgendaItem[] = [];
+	const agendaFlexible: TodayAgendaItem[] = [];
+
+	const pushAgendaItem = (item: TodayAgendaItem) => {
+		if (item.time) {
+			agendaScheduled.push(item);
+		} else {
+			agendaFlexible.push(item);
 		}
+	};
+
+	for (const r of routinesData.dueRoutines) {
+		const time = r.preferredTime;
+		pushAgendaItem({
+			id: `routine:${r.id}`,
+			kind: 'ROUTINE',
+			time,
+			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, timelineRolloverMinutes) : null,
+			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, timelineRolloverMinutes) : false,
+			timeSlot: r.timeSlot,
+			title: r.name,
+			subtitle: r.activityName,
+			categoryId: r.categoryId,
+			categoryName: r.categoryName,
+			categoryColor: r.categoryColor,
+			focusLevel: r.focusLevel,
+			estimatedMinutes: r.estimatedMinutes,
+			trackedSeconds: 0,
+			completed: false,
+			isOverdue: r.status === 'OVERDUE',
+			daysOverdue: r.daysOverdue,
+			isPulledEarly: r.isPulledEarly,
+			plannedDate: todayStr,
+			tagIds: r.tags.map((t) => t.id),
+			tags: r.tags,
+			groups: r.groups.map((g) => ({
+				id: g.id,
+				name: g.name,
+				preferredTime: g.preferredTime
+			})),
+			checklistItems: r.checklistItems,
+			recurrenceLabel: r.recurrenceLabel,
+			activityId: r.activityId,
+			activityName: r.activityName,
+			routineId: r.id,
+			routine: r
+		});
 	}
+
 	for (const t of plannedTodos) {
-		if (t.preferredTime) {
-			scheduledTimeline.push({
-				id: `todo:${t.id}`,
-				kind: 'TODO',
-				time: t.preferredTime,
-				dayOffsetMinutes: getDayCycleOffsetMinutes(t.preferredTime, timelineRolloverMinutes),
-				isAfterMidnight: isAfterMidnightInDayCycle(t.preferredTime, timelineRolloverMinutes),
-				title: t.title,
-				subtitle: t.activityName,
-				estimatedMinutes: t.estimatedMinutes,
-				focusLevel: t.focusLevel,
-				completed: t.status === 'DONE',
-				tagIds: (actTagsMap.get(t.activityId) ?? []).map((tag) => tag.id),
-				activityId: t.activityId,
-				todoId: t.id
-			});
-		}
+		if (t.status === 'DONE') continue;
+		const time = t.preferredTime;
+		const actTags = actTagsMap.get(t.activityId) ?? [];
+		const isOverdue = t.plannedDate !== null && t.plannedDate < todayStr;
+		pushAgendaItem({
+			id: `todo:${t.id}`,
+			kind: 'TODO',
+			time,
+			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, timelineRolloverMinutes) : null,
+			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, timelineRolloverMinutes) : false,
+			timeSlot: t.timeSlot,
+			title: t.title,
+			subtitle: t.activityName,
+			categoryId: activityCategoryMap.get(t.activityId) ?? null,
+			categoryName: t.categoryName,
+			categoryColor: t.categoryColor,
+			focusLevel: t.focusLevel,
+			estimatedMinutes: t.estimatedMinutes,
+			trackedSeconds: t.trackedSeconds,
+			completed: false,
+			isOverdue,
+			daysOverdue: 0,
+			isPulledEarly: false,
+			plannedDate: t.plannedDate,
+			tagIds: actTags.map((tag) => tag.id),
+			tags: actTags,
+			groups: [],
+			checklistItems: [],
+			recurrenceLabel: null,
+			activityId: t.activityId,
+			activityName: t.activityName,
+			todoId: t.id
+		});
 	}
+
 	for (const p of planItems) {
-		if (p.startTime) {
-			scheduledTimeline.push({
-				id: `plan:${p.id}`,
-				kind: 'PLAN',
-				time: p.startTime,
-				dayOffsetMinutes: getDayCycleOffsetMinutes(p.startTime, timelineRolloverMinutes),
-				isAfterMidnight: isAfterMidnightInDayCycle(p.startTime, timelineRolloverMinutes),
-				title: p.title,
-				subtitle: p.activityName ?? p.itemType,
-				estimatedMinutes: p.plannedMinutes,
-				focusLevel: p.focusLevel,
-				completed: p.completed,
-				tagIds: p.activityId ? (actTagsMap.get(p.activityId) ?? []).map((tag) => tag.id) : [],
-				activityId: p.activityId,
-				planItemId: p.id
-			});
-		}
+		if (p.completed) continue;
+		const time = p.startTime;
+		const actTags = p.activityId ? (actTagsMap.get(p.activityId) ?? []) : [];
+		pushAgendaItem({
+			id: `plan:${p.id}`,
+			kind: 'PLAN',
+			time,
+			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, timelineRolloverMinutes) : null,
+			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, timelineRolloverMinutes) : false,
+			timeSlot: 'FLEXIBLE',
+			title: p.title,
+			subtitle: p.activityName ?? (p.itemType === 'EVENT' ? 'Event' : 'Plan'),
+			categoryId: p.categoryId,
+			categoryName: p.categoryName,
+			categoryColor: p.categoryColor,
+			focusLevel: p.focusLevel,
+			estimatedMinutes: p.plannedMinutes,
+			trackedSeconds: 0,
+			completed: false,
+			isOverdue: false,
+			daysOverdue: 0,
+			isPulledEarly: false,
+			plannedDate: todayStr,
+			tagIds: actTags.map((tag) => tag.id),
+			tags: actTags,
+			groups: [],
+			checklistItems: [],
+			recurrenceLabel: null,
+			activityId: p.activityId,
+			activityName: p.activityName,
+			planItemId: p.id
+		});
 	}
-	scheduledTimeline.sort(
-		(a, b) => a.dayOffsetMinutes - b.dayOffsetMinutes || a.title.localeCompare(b.title)
+
+	agendaScheduled.sort(
+		(a, b) =>
+			(a.dayOffsetMinutes ?? 9999) - (b.dayOffsetMinutes ?? 9999) || a.title.localeCompare(b.title)
+	);
+	agendaFlexible.sort(
+		(a, b) =>
+			Number(b.isOverdue) - Number(a.isOverdue) ||
+			SLOT_ORDER[a.timeSlot] - SLOT_ORDER[b.timeSlot] ||
+			a.title.localeCompare(b.title)
 	);
 
 	const activeIds = new Set(activeSessions.map((s) => s.activityId));
-	const dueSessionGroups = routinesData.sessionSummaries.filter((s) => s.dueTasks > 0);
+	const dueSessionGroups = routinesData.sessionSummaries.filter(
+		(s) => s.dueTasks > 0 || s.upcomingSoonRoutines.length > 0
+	);
 
-	// Order groups by timeSlot affinity
-	const slotOrder: Record<TimeSlot, number> = {
-		MORNING: 0,
-		AFTERNOON: 1,
-		EVENING: 2,
-		FLEXIBLE: 3
-	};
-	dueSessionGroups.sort((a, b) => slotOrder[a.defaultTimeSlot] - slotOrder[b.defaultTimeSlot]);
+	// Order routine groups by suggested start time (within day cycle), then timeSlot, then name
+	dueSessionGroups.sort((a, b) => {
+		const aDue = a.dueTasks > 0 ? 0 : 1;
+		const bDue = b.dueTasks > 0 ? 0 : 1;
+		if (aDue !== bDue) return aDue - bDue;
+		if (a.preferredTime && b.preferredTime) {
+			const diff =
+				getDayCycleOffsetMinutes(a.preferredTime, timelineRolloverMinutes) -
+				getDayCycleOffsetMinutes(b.preferredTime, timelineRolloverMinutes);
+			if (diff !== 0) return diff;
+		} else if (a.preferredTime) {
+			return -1;
+		} else if (b.preferredTime) {
+			return 1;
+		}
+		return (
+			SLOT_ORDER[a.defaultTimeSlot] - SLOT_ORDER[b.defaultTimeSlot] ||
+			a.sessionGroup.localeCompare(b.sessionGroup)
+		);
+	});
+
+	const quickActivities: QuickStartActivityView[] = userActivities.map((a) => ({
+		id: a.id,
+		name: a.name,
+		categoryId: a.categoryId,
+		categoryName: a.categoryName,
+		categoryColor: a.categoryColor ?? 'slate',
+		focusLevel: a.focusLevel,
+		isFavorite: a.isFavorite,
+		isRunning: activeIds.has(a.id),
+		openTodos: openTodosMap.get(a.id) ?? [],
+		tags: actTagsMap.get(a.id) ?? []
+	}));
 
 	return {
 		todayStr,
@@ -407,6 +558,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			isAfterMidnightNow: dayCycle.isAfterMidnightNow,
 			currentDayOffsetMinutes
 		},
+		categories: userCategories,
 		tags: routinesData.tags,
 		activityTagsById,
 		schedule: {
@@ -417,7 +569,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		sleep,
 		budget,
 		activeSessions,
-		scheduledTimeline,
+		agendaScheduled,
+		agendaFlexible,
 		dueSessionGroups,
 		standaloneDueRoutines: routinesData.standaloneDueRoutines,
 		standaloneUpcomingSoonRoutines: routinesData.standaloneUpcomingSoonRoutines,
@@ -427,15 +580,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		plannedTodos,
 		completedTodosToday,
 		planItems,
-		quickActivities: userActivities.map((a) => ({
-			id: a.id,
-			name: a.name,
-			categoryName: a.categoryName,
-			categoryColor: a.categoryColor ?? 'slate',
-			focusLevel: a.focusLevel,
-			isRunning: activeIds.has(a.id),
-			openTodos: openTodosMap.get(a.id) ?? [],
-			tags: actTagsMap.get(a.id) ?? []
-		}))
+		quickActivities,
+		hasFavoriteActivities: quickActivities.some((a) => a.isFavorite)
 	};
 }

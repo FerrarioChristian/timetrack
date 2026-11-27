@@ -3,14 +3,13 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
-	import CalendarDays from '@lucide/svelte/icons/calendar-days';
-	import BarChart3 from '@lucide/svelte/icons/bar-chart-3';
-	import Clock from '@lucide/svelte/icons/clock';
+	import Timer from '@lucide/svelte/icons/timer';
+	import Star from '@lucide/svelte/icons/star';
+	import Search from '@lucide/svelte/icons/search';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
-	import Check from '@lucide/svelte/icons/check';
-	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Layers from '@lucide/svelte/icons/layers';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Moon from '@lucide/svelte/icons/moon';
@@ -24,39 +23,46 @@
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
 	import ActiveSessionsStrip from '#lib/components/dashboard/ActiveSessionsStrip.svelte';
-	import RoutineSessionGroup from '#lib/components/routines/RoutineSessionGroup.svelte';
-	import RoutineRow from '#lib/components/routines/RoutineRow.svelte';
+	import TodayAgendaRow from '#lib/components/dashboard/TodayAgendaRow.svelte';
 	import RoutineTimerDialog from '#lib/components/routines/RoutineTimerDialog.svelte';
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import SleepLogDialog from '#lib/components/sleep/SleepLogDialog.svelte';
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { addDays } from '#lib/utils/date.js';
 	import {
 		FOCUS_LEVELS,
 		FOCUS_LEVEL_META,
 		getFocusMeta,
-		getTimeSlotMeta,
 		type FocusLevel
 	} from '#lib/utils/focus.js';
-	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
-	import type { ActivityTodoView } from '#lib/server/services/todo.service.js';
+	import type {
+		QuickStartActivityView,
+		TodayAgendaItem
+	} from '#lib/server/services/today.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
+	let searchQuery = $state('');
+	let selectedCategoryId = $state<string>('all');
 	let selectedFocus = $state<'all' | FocusLevel>('all');
 	let selectedTagId = $state<string>('all');
+	let selectedGroupFilterId = $state<string | null>(null);
+
 	let sleepDialogOpen = $state(false);
 	let scheduleDialogOpen = $state(false);
 	let timerRoutine = $state<RoutineView | null>(null);
@@ -64,59 +70,341 @@
 	let runnerSession = $state<RoutineSessionSummary | null>(null);
 	let runnerOpen = $state(false);
 	let completedOpen = $state(false);
+	let expandedGroupIds = $state<Record<string, boolean>>({});
+
+	// Interactive action dialogs
+	let logDurationTarget = $state<TodayAgendaItem | null>(null);
+	let logDurationMinutes = $state(10);
+	let logDurationNotes = $state('');
+
+	let changeTimeTarget = $state<TodayAgendaItem | null>(null);
+	let changeTimeValue = $state('');
+
+	let postponeDateTarget = $state<TodayAgendaItem | null>(null);
+	let postponeDateValue = $state('');
+
+	// Hidden progressive-enhancement forms
+	let completeRoutineForm: HTMLFormElement | undefined = $state();
+	let completeRoutineId = $state('');
+	let completeRoutineTitle = $state('');
+	let completeRoutineDurationSec = $state('');
+	let completeRoutineNotes = $state('');
+
+	let postponeRoutineForm: HTMLFormElement | undefined = $state();
+	let postponeRoutineId = $state('');
+	let postponeRoutineTitle = $state('');
+	let postponeRoutineUntilDate = $state('');
+
+	let skipRoutineForm: HTMLFormElement | undefined = $state();
+	let skipRoutineId = $state('');
+	let skipRoutineTitle = $state('');
 
 	let toggleTodoForm: HTMLFormElement | undefined = $state();
 	let toggleTodoId = $state('');
 	let toggleTodoTitle = $state('');
 	let toggleTodoWasDone = $state(false);
 
-	let postponeTodoForm: HTMLFormElement | undefined = $state();
-	let postponeTodoId = $state('');
-	let postponeTodoTitle = $state('');
-	let postponeTodoPrevDate = $state<string | null>(null);
-	let postponeTodoDialogTarget = $state<ActivityTodoView | null>(null);
-	let postponeTodoDialogDate = $state('');
-
-	async function rescheduleTodoToDate(todo: ActivityTodoView, targetDate: string) {
-		const prevDate = todo.plannedDate;
-		const ok = await postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: targetDate });
-		if (ok) {
-			postponeTodoDialogTarget = null;
-			await invalidateAll();
-			toastWithUndo(
-				`Scheduled "${todo.title}" for ${targetDate}`,
-				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: prevDate }),
-				{ undoSuccessMessage: `Restored schedule for "${todo.title}"` }
-			);
-		} else {
-			toast.error('Could not reschedule todo');
-		}
-	}
-
 	let togglePlanForm: HTMLFormElement | undefined = $state();
 	let togglePlanId = $state('');
 	let togglePlanTitle = $state('');
 	let togglePlanWasDone = $state(false);
 
-	function triggerToggleTodo(todo: ActivityTodoView) {
-		toggleTodoId = todo.id;
-		toggleTodoTitle = todo.title;
-		toggleTodoWasDone = todo.status === 'DONE';
-		queueMicrotask(() => toggleTodoForm?.requestSubmit());
+	let formattedToday = $derived(
+		new Intl.DateTimeFormat('en-US', {
+			weekday: 'long',
+			month: 'long',
+			day: 'numeric'
+		}).format(new Date(`${data.today.todayStr}T12:00:00Z`))
+	);
+
+	let categoryFilterOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All categories' },
+		...data.today.categories.map((c) => ({
+			value: c.id,
+			label: c.name,
+			dotClass: getCategoryColor(c.color).dotClass
+		}))
+	]);
+
+	let tagFilterOptions = $derived<ComboboxOption[]>([
+		{ value: 'all', label: 'All tags' },
+		...data.today.tags.map((t) => ({
+			value: t.id,
+			label: `#${t.name}`,
+			dotClass: getCategoryColor(t.color).dotClass,
+			keywords: [t.name]
+		}))
+	]);
+
+	function matchesAgendaFilters(item: TodayAgendaItem): boolean {
+		if (selectedFocus !== 'all' && item.focusLevel !== selectedFocus) return false;
+		if (selectedCategoryId !== 'all' && item.categoryId !== selectedCategoryId) return false;
+		if (selectedTagId !== 'all' && !item.tagIds.includes(selectedTagId)) return false;
+		if (selectedGroupFilterId !== null) {
+			if (item.kind !== 'ROUTINE' || !item.groups.some((g) => g.id === selectedGroupFilterId)) {
+				return false;
+			}
+		}
+		const q = searchQuery.trim().toLowerCase();
+		if (q) {
+			const hay = [
+				item.title,
+				item.subtitle ?? '',
+				item.categoryName ?? '',
+				item.activityName ?? '',
+				...item.groups.map((g) => g.name),
+				...item.tags.map((t) => t.name)
+			]
+				.join(' ')
+				.toLowerCase();
+			if (!hay.includes(q)) return false;
+		}
+		return true;
 	}
 
-	function triggerPostponeTodo(todo: ActivityTodoView) {
-		postponeTodoId = todo.id;
-		postponeTodoTitle = todo.title;
-		postponeTodoPrevDate = todo.plannedDate;
-		queueMicrotask(() => postponeTodoForm?.requestSubmit());
+	let filteredScheduled = $derived(data.today.agendaScheduled.filter(matchesAgendaFilters));
+	let filteredFlexible = $derived(data.today.agendaFlexible.filter(matchesAgendaFilters));
+
+	let nextScheduledId = $derived(
+		filteredScheduled.find(
+			(i) =>
+				!i.completed &&
+				i.dayOffsetMinutes !== null &&
+				i.dayOffsetMinutes >= data.today.dayCycle.currentDayOffsetMinutes
+		)?.id ??
+			filteredScheduled[0]?.id ??
+			null
+	);
+
+	let hasActiveFilters = $derived(
+		searchQuery.trim() !== '' ||
+			selectedCategoryId !== 'all' ||
+			selectedFocus !== 'all' ||
+			selectedTagId !== 'all' ||
+			selectedGroupFilterId !== null
+	);
+
+	function clearFilters() {
+		searchQuery = '';
+		selectedCategoryId = 'all';
+		selectedFocus = 'all';
+		selectedTagId = 'all';
+		selectedGroupFilterId = null;
 	}
 
-	function triggerTogglePlan(plan: { id: string; title: string; completed: boolean }) {
-		togglePlanId = plan.id;
-		togglePlanTitle = plan.title;
-		togglePlanWasDone = plan.completed;
-		queueMicrotask(() => togglePlanForm?.requestSubmit());
+	// Quick Start: show favorites if user has starred any, otherwise top 5 activities
+	let displayedQuickActivities = $derived.by(() => {
+		const base = data.today.hasFavoriteActivities
+			? data.today.quickActivities.filter((a) => a.isFavorite)
+			: data.today.quickActivities.slice(0, 5);
+		const q = searchQuery.trim().toLowerCase();
+		return base.filter((a) => {
+			if (selectedFocus !== 'all' && a.focusLevel !== selectedFocus) return false;
+			if (selectedCategoryId !== 'all' && a.categoryId !== selectedCategoryId) return false;
+			if (selectedTagId !== 'all' && !a.tags.some((t) => t.id === selectedTagId)) return false;
+			if (q) {
+				const hay =
+					`${a.name} ${a.categoryName ?? ''} ${a.tags.map((t) => t.name).join(' ')}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
+			return true;
+		});
+	});
+
+	let filteredRoutineGroups = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		return data.today.dueSessionGroups.filter((g) => {
+			if (selectedCategoryId !== 'all' && g.categoryId !== selectedCategoryId) return false;
+			if (q) {
+				const hay =
+					`${g.sessionGroup} ${g.categoryName ?? ''} ${g.dueRoutines.map((r) => r.name).join(' ')}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
+			return true;
+		});
+	});
+
+	let activeGroupFilterName = $derived(
+		selectedGroupFilterId
+			? (data.today.dueSessionGroups.find((g) => g.groupId === selectedGroupFilterId)
+					?.sessionGroup ?? null)
+			: null
+	);
+
+	let totalCompletedCount = $derived(
+		data.today.completedTodosToday.length + data.today.completedRoutinesToday.length
+	);
+
+	// Handlers
+	function handleCompleteItem(item: TodayAgendaItem) {
+		if (item.kind === 'ROUTINE' && item.routineId) {
+			completeRoutineId = item.routineId;
+			completeRoutineTitle = item.title;
+			completeRoutineDurationSec = '';
+			completeRoutineNotes = '';
+			queueMicrotask(() => completeRoutineForm?.requestSubmit());
+		} else if (item.kind === 'TODO' && item.todoId) {
+			toggleTodoId = item.todoId;
+			toggleTodoTitle = item.title;
+			toggleTodoWasDone = item.completed;
+			queueMicrotask(() => toggleTodoForm?.requestSubmit());
+		} else if (item.kind === 'PLAN' && item.planItemId) {
+			togglePlanId = item.planItemId;
+			togglePlanTitle = item.title;
+			togglePlanWasDone = item.completed;
+			queueMicrotask(() => togglePlanForm?.requestSubmit());
+		}
+	}
+
+	function handleOpenLogDuration(item: TodayAgendaItem) {
+		logDurationTarget = item;
+		logDurationMinutes = item.estimatedMinutes ?? 10;
+		logDurationNotes = '';
+	}
+
+	function submitLogDuration() {
+		if (!logDurationTarget?.routineId) return;
+		completeRoutineId = logDurationTarget.routineId;
+		completeRoutineTitle = logDurationTarget.title;
+		completeRoutineDurationSec = String(Math.max(1, Math.round(logDurationMinutes)) * 60);
+		completeRoutineNotes = logDurationNotes.trim();
+		logDurationTarget = null;
+		queueMicrotask(() => completeRoutineForm?.requestSubmit());
+	}
+
+	function handleOpenRoutineTimer(item: TodayAgendaItem) {
+		if (!item.routine) return;
+		timerRoutine = item.routine;
+		timerOpen = true;
+	}
+
+	function handleRunGroup(groupId: string) {
+		const summary = data.today.dueSessionGroups.find((g) => g.groupId === groupId);
+		if (!summary || summary.dueRoutines.length === 0) {
+			toast('No due routines in this group');
+			return;
+		}
+		runnerSession = summary;
+		runnerOpen = true;
+	}
+
+	function handleOpenChangeTime(item: TodayAgendaItem) {
+		changeTimeTarget = item;
+		changeTimeValue = item.time ?? '';
+	}
+
+	async function submitChangeTime() {
+		if (!changeTimeTarget) return;
+		const target = changeTimeTarget;
+		const prevTime = target.time;
+		const nextTime = changeTimeValue.trim() || null;
+
+		let ok = false;
+		if (target.kind === 'ROUTINE' && target.routineId) {
+			ok = await postJson(`/api/routines/${target.routineId}/reschedule-time`, {
+				preferredTime: nextTime
+			});
+		} else if (target.kind === 'TODO' && target.todoId) {
+			ok = await postJson(`/api/todos/${target.todoId}/reschedule`, {
+				preferredTime: nextTime
+			});
+		} else if (target.kind === 'PLAN' && target.planItemId) {
+			ok = await postJson(`/api/plan-items/${target.planItemId}/reschedule`, {
+				startTime: nextTime
+			});
+		}
+
+		if (ok) {
+			changeTimeTarget = null;
+			await invalidateAll();
+			toastWithUndo(
+				nextTime
+					? `Moved "${target.title}" to ${nextTime}`
+					: `Removed fixed time for "${target.title}"`,
+				() => {
+					if (target.kind === 'ROUTINE' && target.routineId) {
+						return postJson(`/api/routines/${target.routineId}/reschedule-time`, {
+							preferredTime: prevTime
+						});
+					}
+					if (target.kind === 'TODO' && target.todoId) {
+						return postJson(`/api/todos/${target.todoId}/reschedule`, {
+							preferredTime: prevTime
+						});
+					}
+					return postJson(`/api/plan-items/${target.planItemId}/reschedule`, {
+						startTime: prevTime
+					});
+				},
+				{ undoSuccessMessage: `Restored time for "${target.title}"` }
+			);
+		} else {
+			toast.error('Could not update time');
+		}
+	}
+
+	async function rescheduleItemToDate(item: TodayAgendaItem, targetDate: string, label: string) {
+		if (item.kind === 'ROUTINE' && item.routineId) {
+			postponeRoutineId = item.routineId;
+			postponeRoutineTitle = item.title;
+			postponeRoutineUntilDate = targetDate;
+			postponeDateTarget = null;
+			queueMicrotask(() => postponeRoutineForm?.requestSubmit());
+			return;
+		}
+
+		if (item.kind === 'TODO' && item.todoId) {
+			const prevDate = item.plannedDate;
+			const ok = await postJson(`/api/todos/${item.todoId}/reschedule`, {
+				plannedDate: targetDate
+			});
+			if (ok) {
+				postponeDateTarget = null;
+				await invalidateAll();
+				toastWithUndo(
+					`Moved "${item.title}" to ${label}`,
+					() => postJson(`/api/todos/${item.todoId}/reschedule`, { plannedDate: prevDate }),
+					{ undoSuccessMessage: `Restored "${item.title}"` }
+				);
+			} else {
+				toast.error('Could not reschedule todo');
+			}
+			return;
+		}
+
+		if (item.kind === 'PLAN' && item.planItemId) {
+			const prevDate = item.plannedDate ?? data.today.todayStr;
+			const ok = await postJson(`/api/plan-items/${item.planItemId}/reschedule`, {
+				date: targetDate
+			});
+			if (ok) {
+				postponeDateTarget = null;
+				await invalidateAll();
+				toastWithUndo(
+					`Moved "${item.title}" to ${label}`,
+					() => postJson(`/api/plan-items/${item.planItemId}/reschedule`, { date: prevDate }),
+					{ undoSuccessMessage: `Restored "${item.title}"` }
+				);
+			} else {
+				toast.error('Could not reschedule item');
+			}
+		}
+	}
+
+	function handlePostponeTomorrow(item: TodayAgendaItem) {
+		rescheduleItemToDate(item, addDays(data.today.todayStr, 1), 'tomorrow');
+	}
+
+	function handleOpenPostponeDate(item: TodayAgendaItem) {
+		postponeDateTarget = item;
+		postponeDateValue = '';
+	}
+
+	function handleSkipRoutine(item: TodayAgendaItem) {
+		if (!item.routineId) return;
+		skipRoutineId = item.routineId;
+		skipRoutineTitle = item.title;
+		queueMicrotask(() => skipRoutineForm?.requestSubmit());
 	}
 
 	async function undoRoutineCompletion(routineId: string, routineName: string) {
@@ -129,98 +417,114 @@
 		}
 	}
 
-	let formattedToday = $derived(
-		new Intl.DateTimeFormat('en-US', {
-			weekday: 'long',
-			month: 'long',
-			day: 'numeric'
-		}).format(new Date(`${data.today.todayStr}T12:00:00Z`))
-	);
+	async function reopenTodo(todoId: string, todoTitle: string) {
+		const ok = await postJson(`/api/todos/${todoId}/toggle`);
+		if (ok) {
+			await invalidateAll();
+			toast(`Reopened "${todoTitle}"`);
+		} else {
+			toast.error('Could not reopen todo');
+		}
+	}
 
-	let tagFilterOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All tags' },
-		...data.today.tags.map((t) => ({
-			value: t.id,
-			label: `#${t.name}`,
-			dotClass: getCategoryColor(t.color).dotClass,
-			keywords: [t.name]
-		}))
-	]);
-
-	let filteredTimeline = $derived(
-		data.today.scheduledTimeline.filter((i) => {
-			if (selectedFocus !== 'all' && i.focusLevel !== selectedFocus) return false;
-			if (selectedTagId !== 'all' && !i.tagIds.includes(selectedTagId)) return false;
-			return true;
-		})
-	);
-
-	let nextTimelineId = $derived(
-		filteredTimeline.find(
-			(i) => !i.completed && i.dayOffsetMinutes >= data.today.dayCycle.currentDayOffsetMinutes
-		)?.id ??
-			filteredTimeline.find((i) => !i.completed)?.id ??
-			null
-	);
-
-	let openPlannedTodos = $derived.by(() => {
-		return data.today.plannedTodos.filter((t) => {
-			if (t.status === 'DONE') return false;
-			if (selectedFocus !== 'all' && t.focusLevel !== selectedFocus) return false;
-			if (selectedTagId !== 'all') {
-				const actTags = data.today.activityTagsById[t.activityId] ?? [];
-				if (!actTags.some((tag) => tag.id === selectedTagId)) return false;
-			}
-			return true;
-		});
-	});
-
-	let filteredRoutineGroups = $derived.by(() => {
-		if (selectedFocus === 'all' && selectedTagId === 'all') return data.today.dueSessionGroups;
-		const matches = (r: RoutineView) => {
-			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
-			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
-			return true;
-		};
-		return data.today.dueSessionGroups
-			.map((s) => {
-				const dueRoutines = s.dueRoutines.filter(matches);
-				const upcomingSoonRoutines = s.upcomingSoonRoutines.filter(matches);
-				return {
-					...s,
-					dueTasks: dueRoutines.length,
-					totalEstimatedMinutesDue: dueRoutines.reduce((acc, r) => acc + r.estimatedMinutes, 0),
-					dueRoutines,
-					upcomingSoonRoutines
-				};
-			})
-			.filter((s) => s.dueTasks > 0);
-	});
-
-	let filteredStandaloneDue = $derived(
-		data.today.standaloneDueRoutines.filter((r) => {
-			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
-			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
-			return true;
-		})
-	);
-
-	let filteredQuickActivities = $derived(
-		data.today.quickActivities.filter((a) => {
-			if (selectedFocus !== 'all' && a.focusLevel !== selectedFocus) return false;
-			if (selectedTagId !== 'all' && !a.tags.some((t) => t.id === selectedTagId)) return false;
-			return true;
-		})
-	);
-
-	let totalCompletedCount = $derived(
-		data.today.completedTodosToday.length + data.today.completedRoutinesToday.length
-	);
+	async function toggleQuickFavorite(act: QuickStartActivityView) {
+		const res = await fetch(`/api/activities/${act.id}/favorite`, { method: 'POST' });
+		if (res.ok) {
+			const json = await res.json().catch(() => ({}));
+			toast(
+				json.isFavorite
+					? `Pinned "${act.name}" to Quick Start`
+					: `Removed "${act.name}" from Quick Start`
+			);
+			await invalidateAll();
+		} else {
+			toast.error('Could not update favorite');
+		}
+	}
 </script>
 
 <svelte:head>
 	<title>{m.today_title()} · {m.app_name()}</title>
 </svelte:head>
+
+<form
+	bind:this={completeRoutineForm}
+	method="POST"
+	action="?/complete"
+	class="hidden"
+	use:enhance={() => {
+		const id = completeRoutineId;
+		const title = completeRoutineTitle;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toastWithUndo(`Completed "${title}"`, () => postJson(`/api/routines/${id}/undo`), {
+					undoSuccessMessage: `Undid "${title}"`
+				});
+			}
+			await update();
+		};
+	}}
+>
+	<input type="hidden" name="id" value={completeRoutineId} />
+	{#if completeRoutineDurationSec}
+		<input type="hidden" name="actualDurationSeconds" value={completeRoutineDurationSec} />
+	{/if}
+	{#if completeRoutineNotes}
+		<input type="hidden" name="notes" value={completeRoutineNotes} />
+	{/if}
+</form>
+
+<form
+	bind:this={postponeRoutineForm}
+	method="POST"
+	action="?/postpone"
+	class="hidden"
+	use:enhance={() => {
+		const id = postponeRoutineId;
+		const title = postponeRoutineTitle;
+		const untilDate = postponeRoutineUntilDate;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toastWithUndo(
+					untilDate
+						? `Postponed "${title}" until ${untilDate}`
+						: `Postponed "${title}" to tomorrow`,
+					() => postJson(`/api/routines/${id}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${title}" to today` }
+				);
+			}
+			await update();
+		};
+	}}
+>
+	<input type="hidden" name="id" value={postponeRoutineId} />
+	{#if postponeRoutineUntilDate}
+		<input type="hidden" name="untilDate" value={postponeRoutineUntilDate} />
+	{/if}
+</form>
+
+<form
+	bind:this={skipRoutineForm}
+	method="POST"
+	action="?/skip"
+	class="hidden"
+	use:enhance={() => {
+		const id = skipRoutineId;
+		const title = skipRoutineTitle;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				toastWithUndo(
+					`Skipped occurrence of "${title}"`,
+					() => postJson(`/api/routines/${id}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${title}"` }
+				);
+			}
+			await update();
+		};
+	}}
+>
+	<input type="hidden" name="id" value={skipRoutineId} />
+</form>
 
 <form
 	bind:this={toggleTodoForm}
@@ -247,30 +551,6 @@
 </form>
 
 <form
-	bind:this={postponeTodoForm}
-	method="POST"
-	action="?/postponeTodo"
-	class="hidden"
-	use:enhance={() => {
-		const id = postponeTodoId;
-		const title = postponeTodoTitle;
-		const prevDate = postponeTodoPrevDate;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(
-					`Moved "${title}" to tomorrow`,
-					() => postJson(`/api/todos/${id}/reschedule`, { plannedDate: prevDate }),
-					{ undoSuccessMessage: `Restored "${title}" to today` }
-				);
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="todoId" value={postponeTodoId} />
-</form>
-
-<form
 	bind:this={togglePlanForm}
 	method="POST"
 	action="?/togglePlanItem"
@@ -294,31 +574,17 @@
 	<input type="hidden" name="id" value={togglePlanId} />
 </form>
 
-<div class="space-y-7">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div>
-			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="text-2xl font-semibold tracking-tight">{m.today_title()}</h1>
-				{#if data.today.dayCycle.isAfterMidnightNow}
-					<Badge variant="outline" class="gap-1 font-normal text-muted-foreground">
-						<Moon class="size-3 text-indigo-500" />
-						Late night · resets {data.today.dayCycle.rolloverHHMM}
-					</Badge>
-				{/if}
-			</div>
-			<p class="text-sm text-muted-foreground">{formattedToday}</p>
-		</div>
-		<div class="flex flex-wrap items-center gap-2">
-			<Button href="/stats" variant="outline" size="sm">
-				<BarChart3 class="size-4" />
-				{m.nav_stats()}
-			</Button>
-			<Button href="/calendar" variant="outline" size="sm">
-				<CalendarDays class="size-4" />
-				{m.nav_calendar()}
-			</Button>
-		</div>
-	</div>
+<div class="space-y-5">
+	<DailyBudgetCard
+		formattedDate={formattedToday}
+		isAfterMidnightNow={data.today.dayCycle.isAfterMidnightNow}
+		rolloverHHMM={data.today.dayCycle.rolloverHHMM}
+		budget={data.today.budget}
+		wakeTime={data.today.schedule.wakeTime}
+		bedTime={data.today.schedule.bedTime}
+		onOpenSchedule={() => (scheduleDialogOpen = true)}
+		onOpenSleep={() => (sleepDialogOpen = true)}
+	/>
 
 	{#if !data.today.sleep.todayLog}
 		<Alert.Root class="pr-28">
@@ -336,286 +602,301 @@
 		</Alert.Root>
 	{/if}
 
-	<DailyBudgetCard
-		budget={data.today.budget}
-		wakeTime={data.today.schedule.wakeTime}
-		bedTime={data.today.schedule.bedTime}
-		onOpenSchedule={() => (scheduleDialogOpen = true)}
-		onOpenSleep={() => (sleepDialogOpen = true)}
-	/>
-
 	<ActiveSessionsStrip sessions={data.today.activeSessions} />
 
-	<div class="flex flex-wrap items-center justify-between gap-2.5">
-		<div class="flex flex-wrap items-center gap-1.5">
-			<Button
-				size="sm"
-				variant={selectedFocus === 'all' ? 'default' : 'outline'}
-				onclick={() => (selectedFocus = 'all')}
-			>
-				{m.common_all()}
-			</Button>
-			{#each FOCUS_LEVELS as lvl (lvl)}
-				<Button
-					size="sm"
-					variant={selectedFocus === lvl ? 'default' : 'outline'}
-					onclick={() => (selectedFocus = lvl)}
-					class="gap-1.5"
-				>
-					<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-					{FOCUS_LEVEL_META[lvl].label}
-				</Button>
-			{/each}
+	<!-- Unified Search & Filter Bar -->
+	<div class="flex flex-wrap items-center gap-2">
+		<div class="relative min-w-48 flex-1 sm:max-w-xs">
+			<Search
+				class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
+			/>
+			<Input
+				bind:value={searchQuery}
+				placeholder="Search tasks, routines, groups..."
+				class="h-8 pl-8 text-sm"
+				aria-label="Search today"
+			/>
 		</div>
+
+		{#if data.today.categories.length > 0}
+			<Combobox
+				bind:value={selectedCategoryId}
+				options={categoryFilterOptions}
+				placeholder="All categories"
+				searchPlaceholder="Filter by category..."
+				class="h-8 min-w-36"
+				ariaLabel="Filter today by category"
+			/>
+		{/if}
 
 		{#if data.today.tags.length > 0}
 			<Combobox
 				bind:value={selectedTagId}
 				options={tagFilterOptions}
 				placeholder="All tags"
-				searchPlaceholder="Filter by tag (e.g. train)..."
-				class="min-w-44"
+				searchPlaceholder="Filter by tag..."
+				class="h-8 min-w-32"
 				ariaLabel="Filter today by tag"
 			/>
+		{/if}
+
+		<div class="flex flex-wrap items-center gap-1">
+			<Button
+				size="xs"
+				variant={selectedFocus === 'all' ? 'default' : 'outline'}
+				onclick={() => (selectedFocus = 'all')}
+			>
+				All
+			</Button>
+			{#each FOCUS_LEVELS as lvl (lvl)}
+				<Button
+					size="xs"
+					variant={selectedFocus === lvl ? 'default' : 'outline'}
+					onclick={() => (selectedFocus = lvl)}
+				>
+					<span class="size-1.5 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+					{FOCUS_LEVEL_META[lvl].label}
+				</Button>
+			{/each}
+		</div>
+
+		{#if activeGroupFilterName}
+			<Badge variant="secondary" class="gap-1.5">
+				<Layers class="size-3" />
+				{activeGroupFilterName}
+				<button
+					type="button"
+					onclick={() => (selectedGroupFilterId = null)}
+					class="ml-0.5 hover:text-foreground"
+					aria-label="Clear group filter"
+				>
+					×
+				</button>
+			</Badge>
+		{/if}
+
+		{#if hasActiveFilters}
+			<Button variant="ghost" size="xs" onclick={clearFilters}>Reset</Button>
 		{/if}
 	</div>
 
 	<div class="grid gap-8 lg:grid-cols-3">
-		<div class="space-y-8 lg:col-span-2">
-			{#if filteredTimeline.length > 0}
-				<section class="space-y-3">
-					<div>
-						<h2 class="text-base font-semibold tracking-tight">Scheduled for Today</h2>
-						<p class="text-xs text-muted-foreground">Time-anchored routines, todos, and events</p>
-					</div>
+		<!-- Main Column: Unified deduplicated Today Agenda -->
+		<div class="space-y-6 lg:col-span-2">
+			{#if filteredScheduled.length === 0 && filteredFlexible.length === 0}
+				<div
+					class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-12 text-center"
+				>
+					<CheckCircle2 class="size-7 text-emerald-500" />
+					<p class="text-sm font-medium">
+						{hasActiveFilters
+							? 'No items match the current filters.'
+							: m.dashboard_today_routines_empty()}
+					</p>
+					{#if hasActiveFilters}
+						<Button variant="outline" size="xs" onclick={clearFilters}>Clear filters</Button>
+					{/if}
+				</div>
+			{:else}
+				{#if filteredScheduled.length > 0}
+					<section class="space-y-2">
+						<div class="flex items-center justify-between">
+							<h2 class="text-sm font-semibold tracking-tight">
+								Scheduled ({filteredScheduled.length})
+							</h2>
+							<span class="text-xs text-muted-foreground">Ordered by your day cycle</span>
+						</div>
 
-					<div class="divide-y border-t">
-						{#each filteredTimeline as item (item.id)}
-							{@const focus = getFocusMeta(item.focusLevel)}
-							{@const isNext = item.id === nextTimelineId}
-							<div
-								class="flex flex-wrap items-center justify-between gap-3 py-3 {item.completed
-									? 'opacity-55'
-									: ''}"
-							>
-								<div class="flex min-w-0 flex-1 items-center gap-3">
-									<span
-										class="w-12 shrink-0 font-mono text-sm font-medium tabular-nums {isNext
-											? 'text-foreground'
-											: 'text-muted-foreground'}"
-									>
-										{item.time}
-									</span>
-									<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
-									></span>
-									<div class="min-w-0 flex-1">
-										<div class="flex flex-wrap items-center gap-2">
-											{#if item.kind === 'ROUTINE' && item.routineId}
-												<a
-													href="/routines/{item.routineId}"
-													class="truncate text-sm font-medium hover:underline {item.completed
-														? 'line-through'
-														: ''}"
-												>
-													{item.title}
-												</a>
-											{:else if item.kind === 'TODO' && item.todoId && item.activityId}
-												<a
-													href="/activities/{item.activityId}/todos/{item.todoId}"
-													class="truncate text-sm font-medium hover:underline {item.completed
-														? 'line-through'
-														: ''}"
-												>
-													{item.title}
-												</a>
-											{:else}
-												<span
-													class="truncate text-sm font-medium {item.completed
-														? 'line-through'
-														: ''}"
-												>
-													{item.title}
-												</span>
-											{/if}
-											{#if item.isAfterMidnight}
-												<Badge
-													variant="outline"
-													class="px-1.5 py-0 text-[11px] font-normal text-muted-foreground"
-												>
-													After midnight
-												</Badge>
-											{/if}
-											{#if isNext}
-												<Badge variant="default">Up next</Badge>
-											{/if}
-											{#if item.completed}
-												<Badge variant="secondary">Done</Badge>
-											{/if}
-										</div>
-										{#if item.subtitle}
-											<p class="truncate text-xs text-muted-foreground">{item.subtitle}</p>
-										{/if}
-									</div>
-								</div>
+						<div class="divide-y border-t">
+							{#each filteredScheduled as item (item.id)}
+								<TodayAgendaRow
+									{item}
+									isNext={item.id === nextScheduledId}
+									showTimeColumn={true}
+									onCompleteItem={handleCompleteItem}
+									onLogDuration={handleOpenLogDuration}
+									onOpenRoutineTimer={handleOpenRoutineTimer}
+									onRunGroup={handleRunGroup}
+									onChangeTime={handleOpenChangeTime}
+									onPostponeTomorrow={handlePostponeTomorrow}
+									onPostponeDate={handleOpenPostponeDate}
+									onSkipRoutine={handleSkipRoutine}
+								/>
+							{/each}
+						</div>
+					</section>
+				{/if}
 
-								<div class="flex shrink-0 items-center gap-2">
-									{#if item.estimatedMinutes}
-										<span class="font-mono text-xs text-muted-foreground tabular-nums">
-											~{item.estimatedMinutes}m
-										</span>
-									{/if}
-									{#if !item.completed && item.kind === 'ROUTINE' && item.routineId}
-										<form
-											method="POST"
-											action="?/complete"
-											use:enhance={() => {
-												const rId = item.routineId!;
-												const rTitle = item.title;
-												return async ({ result, update }) => {
-													if (result.type === 'success') {
-														toastWithUndo(
-															`Completed "${rTitle}"`,
-															() => postJson(`/api/routines/${rId}/undo`),
-															{ undoSuccessMessage: `Undid "${rTitle}"` }
-														);
-													}
-													await update();
-												};
-											}}
-										>
-											<input type="hidden" name="id" value={item.routineId} />
-											<Button type="submit" variant="outline" size="xs">Done</Button>
-										</form>
-									{:else if !item.completed && item.kind === 'TODO' && item.todoId && item.activityId}
-										<Button
-											variant="outline"
-											size="xs"
-											disabled={timerFlow.busy}
-											onclick={() =>
-												timerFlow.requestStart({
-													activityId: item.activityId!,
-													activityName: item.subtitle ?? item.title,
-													focusLevel: item.focusLevel,
-													preselectedTodoId: item.todoId
-												})}
-										>
-											<Play class="size-3" />
-											Start
-										</Button>
-									{:else if !item.completed && item.kind === 'PLAN' && item.planItemId}
-										<Button
-											variant="outline"
-											size="xs"
-											onclick={() =>
-												triggerTogglePlan({
-													id: item.planItemId!,
-													title: item.title,
-													completed: false
-												})}
-										>
-											Done
-										</Button>
-									{/if}
-								</div>
-							</div>
-						{/each}
-					</div>
-				</section>
+				{#if filteredFlexible.length > 0}
+					<section class="space-y-2">
+						<div class="flex items-center justify-between">
+							<h2 class="text-sm font-semibold tracking-tight">
+								Anytime Today ({filteredFlexible.length})
+							</h2>
+							<span class="text-xs text-muted-foreground">
+								Flexible routines, todos &amp; plan items
+							</span>
+						</div>
+
+						<div class="divide-y border-t">
+							{#each filteredFlexible as item (item.id)}
+								<TodayAgendaRow
+									{item}
+									showTimeColumn={false}
+									onCompleteItem={handleCompleteItem}
+									onLogDuration={handleOpenLogDuration}
+									onOpenRoutineTimer={handleOpenRoutineTimer}
+									onRunGroup={handleRunGroup}
+									onChangeTime={handleOpenChangeTime}
+									onPostponeTomorrow={handlePostponeTomorrow}
+									onPostponeDate={handleOpenPostponeDate}
+									onSkipRoutine={handleSkipRoutine}
+								/>
+							{/each}
+						</div>
+					</section>
+				{/if}
 			{/if}
 
-			{#if openPlannedTodos.length > 0}
-				<section class="space-y-3">
-					<div class="flex items-center justify-between gap-2">
-						<div>
-							<h2 class="text-base font-semibold tracking-tight">Planned Project Todos</h2>
-							<p class="text-xs text-muted-foreground">Tasks scheduled for today (plus overdue)</p>
-						</div>
-						<Button href="/activities" variant="ghost" size="sm">Activities</Button>
-					</div>
+			{#if totalCompletedCount > 0}
+				<section class="border-t pt-3">
+					<Collapsible.Root bind:open={completedOpen}>
+						<Collapsible.Trigger
+							class="flex w-full items-center justify-between py-1 text-left text-xs font-medium text-muted-foreground hover:text-foreground"
+						>
+							<span class="inline-flex items-center gap-2">
+								<CheckCircle2 class="size-3.5 text-emerald-500" />
+								Completed today ({totalCompletedCount})
+							</span>
+							<ChevronDown
+								class="size-3.5 transition-transform {completedOpen ? 'rotate-180' : ''}"
+							/>
+						</Collapsible.Trigger>
+						<Collapsible.Content class="mt-2 divide-y border-t">
+							{#each data.today.completedRoutinesToday as r (r.id)}
+								<div class="flex items-center justify-between gap-2 py-2 text-sm">
+									<a
+										href="/routines/{r.id}"
+										class="truncate text-muted-foreground line-through hover:text-foreground"
+									>
+										{r.name}
+									</a>
+									<Button
+										variant="ghost"
+										size="xs"
+										onclick={() => undoRoutineCompletion(r.id, r.name)}
+									>
+										<Undo2 class="size-3.5" />
+										Undo
+									</Button>
+								</div>
+							{/each}
+							{#each data.today.completedTodosToday as t (t.id)}
+								<div class="flex items-center justify-between gap-2 py-2 text-sm">
+									<a
+										href="/activities/{t.activityId}/todos/{t.id}"
+										class="truncate text-muted-foreground line-through hover:text-foreground"
+									>
+										{t.title}
+										<span class="text-xs opacity-70">· {t.activityName}</span>
+									</a>
+									<Button variant="ghost" size="xs" onclick={() => reopenTodo(t.id, t.title)}>
+										<Undo2 class="size-3.5" />
+										Undo
+									</Button>
+								</div>
+							{/each}
+						</Collapsible.Content>
+					</Collapsible.Root>
+				</section>
+			{/if}
+		</div>
 
+		<!-- Right Sidebar: Customizable Quick Start + Routine Groups -->
+		<aside class="space-y-6">
+			<!-- 1. Quick Start (Favorites) -->
+			<section class="space-y-2.5">
+				<div class="flex items-center justify-between">
+					<div class="flex items-center gap-1.5">
+						<Star class="size-3.5 fill-amber-400 text-amber-400" />
+						<h2 class="text-sm font-semibold tracking-tight">Quick Start</h2>
+					</div>
+					<Button href="/activities" variant="ghost" size="xs">All activities</Button>
+				</div>
+
+				{#if !data.today.hasFavoriteActivities && data.today.quickActivities.length > 0}
+					<p class="text-xs text-muted-foreground">
+						Star your go-to activities to customize this list.
+					</p>
+				{/if}
+
+				{#if displayedQuickActivities.length === 0}
+					<p class="py-3 text-xs text-muted-foreground">No matching activities.</p>
+				{:else}
 					<div class="divide-y border-t">
-						{#each openPlannedTodos as todo (todo.id)}
-							{@const focus = getFocusMeta(todo.focusLevel)}
-							{@const color = getCategoryColor(todo.categoryColor)}
-							{@const isOverdue =
-								todo.plannedDate !== null && todo.plannedDate < data.today.todayStr}
+						{#each displayedQuickActivities as act (act.id)}
+							{@const focus = getFocusMeta(act.focusLevel)}
+							{@const color = getCategoryColor(act.categoryColor)}
 							<ContextMenu.Root>
 								<ContextMenu.Trigger>
 									{#snippet child({ props })}
-										<div {...props} class="flex flex-wrap items-center justify-between gap-3 py-3">
-											<div class="flex min-w-0 flex-1 items-start gap-2.5">
-												<Checkbox
-													checked={false}
-													onCheckedChange={() => triggerToggleTodo(todo)}
-													class="mt-0.5"
-												/>
-												<div class="min-w-0 flex-1 space-y-1">
-													<div class="flex flex-wrap items-center gap-2">
-														<span
-															class="size-2 shrink-0 rounded-full {focus.dotClass}"
-															title={focus.label}
-														></span>
-														<a
-															href="/activities/{todo.activityId}/todos/{todo.id}"
-															class="text-sm font-medium hover:underline"
-														>
-															{todo.title}
-														</a>
-														{#if isOverdue}
-															<Badge
-																variant="outline"
-																class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-															>
-																Overdue
-															</Badge>
-														{/if}
-													</div>
-
-													<div
-														class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+										<div {...props} class="flex items-center justify-between gap-2 py-2.5">
+											<div class="min-w-0 flex-1">
+												<div class="flex items-center gap-1.5">
+													<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+													<a
+														href="/activities/{act.id}"
+														class="truncate text-sm font-medium hover:underline"
 													>
-														<a
-															href="/activities/{todo.activityId}"
-															class="inline-flex items-center gap-1 hover:text-foreground hover:underline"
-														>
+														{act.name}
+													</a>
+												</div>
+												<div
+													class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+												>
+													{#if act.categoryName}
+														<span class="inline-flex items-center gap-1">
 															<span class="size-1.5 rounded-full {color.dotClass}"></span>
-															{todo.activityName}
-														</a>
-														{#if todo.estimatedMinutes}
-															<span class="font-mono tabular-nums">
-																· ~{todo.estimatedMinutes}m
-															</span>
-														{/if}
-														{#if todo.trackedSeconds > 0}
-															<span class="font-mono text-foreground tabular-nums">
-																· Tracked {formatDuration(todo.trackedSeconds)}
-															</span>
-														{/if}
-														{#if todo.preferredTime}
-															<span class="font-mono tabular-nums">· {todo.preferredTime}</span>
-														{:else if todo.timeSlot !== 'FLEXIBLE'}
-															<span>· {getTimeSlotMeta(todo.timeSlot).label}</span>
-														{/if}
-													</div>
+															{act.categoryName}
+														</span>
+													{/if}
+													{#each act.tags as tag (tag.id)}
+														<span class="inline-flex items-center gap-0.5">
+															<Hash class="size-2.5 opacity-70" />{tag.name}
+														</span>
+													{/each}
 												</div>
 											</div>
 
 											<div class="flex shrink-0 items-center gap-1">
-												<Button
-													variant="outline"
-													size="xs"
-													disabled={timerFlow.busy}
-													onclick={() =>
-														timerFlow.requestStart({
-															activityId: todo.activityId,
-															activityName: todo.activityName,
-															focusLevel: todo.focusLevel,
-															preselectedTodoId: todo.id
-														})}
-												>
-													<Play class="size-3" />
-													Start
-												</Button>
+												{#if act.isRunning}
+													<Button
+														variant="destructive"
+														size="xs"
+														disabled={timerFlow.busy}
+														onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
+													>
+														<Square class="size-3 fill-current" />
+														Stop
+													</Button>
+												{:else}
+													<Button
+														variant="outline"
+														size="xs"
+														disabled={timerFlow.busy}
+														onclick={() =>
+															timerFlow.requestStart({
+																activityId: act.id,
+																activityName: act.name,
+																focusLevel: act.focusLevel,
+																openTodos: act.openTodos
+															})}
+													>
+														<Play class="size-3" />
+														Start
+													</Button>
+												{/if}
+
 												<DropdownMenu.Root>
 													<DropdownMenu.Trigger>
 														{#snippet child({ props })}
@@ -623,36 +904,30 @@
 																{...props}
 																variant="ghost"
 																size="icon-sm"
-																class="text-muted-foreground"
+																class="size-7 text-muted-foreground"
 																aria-label={m.common_actions()}
 															>
-																<MoreHorizontal class="size-4" />
+																<MoreHorizontal class="size-3.5" />
 															</Button>
 														{/snippet}
 													</DropdownMenu.Trigger>
 													<DropdownMenu.Content align="end">
-														<DropdownMenu.Item onclick={() => triggerToggleTodo(todo)}>
-															<Check class="size-4 text-emerald-600" />
-															Mark done
-														</DropdownMenu.Item>
-														<DropdownMenu.Item onclick={() => triggerPostponeTodo(todo)}>
-															<CalendarArrowUp class="size-4" />
-															Postpone to tomorrow
-														</DropdownMenu.Item>
 														<DropdownMenu.Item
-															onclick={() => {
-																postponeTodoDialogTarget = todo;
-																postponeTodoDialogDate = todo.plannedDate ?? '';
-															}}
+															onclick={() => pomodoro.openForActivity(act.id, act.name)}
 														>
-															<CalendarDays class="size-4" />
-															Postpone until date...
+															<Timer class="size-4 text-amber-500" />
+															{m.activities_pomodoro()}
+														</DropdownMenu.Item>
+														<DropdownMenu.Item onclick={() => toggleQuickFavorite(act)}>
+															<Star
+																class="size-4 {act.isFavorite
+																	? 'fill-amber-400 text-amber-400'
+																	: ''}"
+															/>
+															{act.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
 														</DropdownMenu.Item>
 														<DropdownMenu.Separator />
-														<DropdownMenu.Item
-															onclick={() =>
-																goto(`/activities/${todo.activityId}/todos/${todo.id}`)}
-														>
+														<DropdownMenu.Item onclick={() => goto(`/activities/${act.id}`)}>
 															<ExternalLink class="size-4" />
 															Open details
 														</DropdownMenu.Item>
@@ -662,42 +937,38 @@
 										</div>
 									{/snippet}
 								</ContextMenu.Trigger>
-
 								<ContextMenu.Content>
-									<ContextMenu.Item
-										onclick={() =>
-											timerFlow.requestStart({
-												activityId: todo.activityId,
-												activityName: todo.activityName,
-												focusLevel: todo.focusLevel,
-												preselectedTodoId: todo.id
-											})}
-									>
-										<Play class="size-4" />
-										Start Timer
+									{#if act.isRunning}
+										<ContextMenu.Item
+											onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
+										>
+											<Square class="size-4 fill-current text-destructive" />
+											Stop
+										</ContextMenu.Item>
+									{:else}
+										<ContextMenu.Item
+											onclick={() =>
+												timerFlow.requestStart({
+													activityId: act.id,
+													activityName: act.name,
+													focusLevel: act.focusLevel,
+													openTodos: act.openTodos
+												})}
+										>
+											<Play class="size-4" />
+											Start
+										</ContextMenu.Item>
+									{/if}
+									<ContextMenu.Item onclick={() => pomodoro.openForActivity(act.id, act.name)}>
+										<Timer class="size-4 text-amber-500" />
+										{m.activities_pomodoro()}
 									</ContextMenu.Item>
-									<ContextMenu.Item onclick={() => triggerToggleTodo(todo)}>
-										<Check class="size-4 text-emerald-600" />
-										Mark done
+									<ContextMenu.Item onclick={() => toggleQuickFavorite(act)}>
+										<Star class="size-4 {act.isFavorite ? 'fill-amber-400 text-amber-400' : ''}" />
+										{act.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
 									</ContextMenu.Item>
 									<ContextMenu.Separator />
-									<ContextMenu.Item onclick={() => triggerPostponeTodo(todo)}>
-										<CalendarArrowUp class="size-4" />
-										Postpone to tomorrow
-									</ContextMenu.Item>
-									<ContextMenu.Item
-										onclick={() => {
-											postponeTodoDialogTarget = todo;
-											postponeTodoDialogDate = todo.plannedDate ?? '';
-										}}
-									>
-										<CalendarDays class="size-4" />
-										Postpone until date...
-									</ContextMenu.Item>
-									<ContextMenu.Separator />
-									<ContextMenu.Item
-										onclick={() => goto(`/activities/${todo.activityId}/todos/${todo.id}`)}
-									>
+									<ContextMenu.Item onclick={() => goto(`/activities/${act.id}`)}>
 										<ExternalLink class="size-4" />
 										Open details
 									</ContextMenu.Item>
@@ -705,271 +976,188 @@
 							</ContextMenu.Root>
 						{/each}
 					</div>
-				</section>
-			{/if}
-
-			<section class="space-y-4">
-				<div class="flex items-center justify-between">
-					<h2 class="text-base font-semibold tracking-tight">Routines Due Today</h2>
-					<Button href="/routines" variant="ghost" size="sm">Manage all</Button>
-				</div>
-
-				{#if filteredRoutineGroups.length === 0 && filteredStandaloneDue.length === 0}
-					<div
-						class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-10 text-center"
-					>
-						<CheckCircle2 class="size-7 text-emerald-500" />
-						<p class="text-sm font-medium">{m.dashboard_today_routines_empty()}</p>
-					</div>
-				{:else}
-					{#each filteredRoutineGroups as summary (summary.groupId)}
-						<RoutineSessionGroup
-							{summary}
-							onStartSession={(s) => {
-								runnerSession = s;
-								runnerOpen = true;
-							}}
-							onOpenTimer={(r) => {
-								timerRoutine = r;
-								timerOpen = true;
-							}}
-							onEdit={() => goto('/routines?tab=all')}
-						/>
-					{/each}
-
-					{#if filteredStandaloneDue.length > 0}
-						<div class="space-y-2 pt-1">
-							{#if filteredRoutineGroups.length > 0}
-								<p class="text-xs font-medium text-muted-foreground">Standalone Routines</p>
-							{/if}
-							<div class="divide-y border-t">
-								{#each filteredStandaloneDue as routine (routine.id)}
-									<RoutineRow
-										{routine}
-										showCategoryBadge={true}
-										onOpenTimer={(r) => {
-											timerRoutine = r;
-											timerOpen = true;
-										}}
-										onEdit={() => goto('/routines?tab=all')}
-									/>
-								{/each}
-							</div>
-						</div>
-					{/if}
 				{/if}
 			</section>
 
-			{#if totalCompletedCount > 0 || data.today.postponedRoutines.length > 0}
-				<section class="border-t pt-4">
-					<Collapsible.Root bind:open={completedOpen}>
-						<Collapsible.Trigger
-							class="flex w-full items-center justify-between py-1 text-sm font-medium text-muted-foreground hover:text-foreground"
-						>
-							<span>
-								Completed ({totalCompletedCount}) & Postponed ({data.today.postponedRoutines
-									.length})
-							</span>
-							<ChevronDown
-								class="size-4 transition-transform {completedOpen ? 'rotate-180' : ''}"
-							/>
-						</Collapsible.Trigger>
+			<Separator />
 
-						<Collapsible.Content class="mt-3 divide-y border-t">
-							{#each data.today.completedTodosToday as ct (ct.id)}
-								<div class="flex items-center justify-between gap-3 py-2.5 text-sm">
-									<div class="flex min-w-0 flex-1 items-center gap-2.5">
-										<Checkbox
-											checked={true}
-											onCheckedChange={() => triggerToggleTodo(ct)}
-											aria-label={`Reopen ${ct.title}`}
-										/>
-										<div class="min-w-0">
-											<a
-												href="/activities/{ct.activityId}/todos/{ct.id}"
-												class="block truncate text-muted-foreground line-through hover:text-foreground hover:underline"
-											>
-												{ct.title}
-											</a>
-											<span class="text-xs text-muted-foreground">{ct.activityName}</span>
-										</div>
-									</div>
-									<Badge variant="secondary">Todo</Badge>
-								</div>
-							{/each}
-
-							{#each data.today.completedRoutinesToday as cr (cr.id)}
-								<div
-									class="flex items-center justify-between gap-2 py-2.5 text-sm text-muted-foreground"
-								>
-									<a
-										href="/routines/{cr.id}"
-										class="truncate line-through hover:text-foreground hover:underline"
-									>
-										{cr.name}
-									</a>
-									<div class="flex shrink-0 items-center gap-1.5">
-										<Badge variant="secondary">Routine</Badge>
-										<Button
-											variant="ghost"
-											size="xs"
-											onclick={() => undoRoutineCompletion(cr.id, cr.name)}
-										>
-											<Undo2 class="size-3.5" />
-											Undo
-										</Button>
-									</div>
-								</div>
-							{/each}
-
-							{#each data.today.postponedRoutines as pr (pr.id)}
-								<div class="flex items-center justify-between gap-2 py-2.5 text-sm">
-									<div class="min-w-0 truncate">
-										<a
-											href="/routines/{pr.id}"
-											class="text-muted-foreground hover:text-foreground hover:underline"
-										>
-											{pr.name}
-										</a>
-										<span class="text-xs text-muted-foreground"> · until {pr.nextDueDate}</span>
-									</div>
-									<form
-										method="POST"
-										action="?/pullToToday"
-										use:enhance={() => {
-											const prId = pr.id;
-											const prName = pr.name;
-											return async ({ result, update }) => {
-												if (result.type === 'success') {
-													toastWithUndo(
-														`Brought "${prName}" back to today`,
-														() => postJson(`/api/routines/${prId}/clear-schedule`),
-														{ undoSuccessMessage: `Restored "${prName}" schedule` }
-													);
-												}
-												await update();
-											};
-										}}
-									>
-										<input type="hidden" name="id" value={pr.id} />
-										<Button type="submit" variant="outline" size="xs">
-											<CalendarPlus class="size-3.5" />
-											{m.routines_pull_today()}
-										</Button>
-									</form>
-								</div>
-							{/each}
-						</Collapsible.Content>
-					</Collapsible.Root>
-				</section>
-			{/if}
-		</div>
-
-		<aside class="space-y-6 lg:border-l lg:pl-6">
-			{#if data.today.planItems.length > 0}
-				<section class="space-y-3">
-					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-sm font-semibold tracking-tight">Today's Plans</h2>
-						<Button href="/calendar" variant="ghost" size="xs">Calendar</Button>
+			<!-- 2. Routine Groups (batch launchers) -->
+			<section class="space-y-2.5">
+				<div class="flex items-center justify-between">
+					<div class="flex items-center gap-1.5">
+						<Layers class="size-3.5 text-indigo-500" />
+						<h2 class="text-sm font-semibold tracking-tight">Routine Groups</h2>
 					</div>
-					<div class="divide-y border-t">
-						{#each data.today.planItems as item (item.id)}
-							<div class="flex items-start gap-2.5 py-2.5">
-								<Checkbox
-									checked={item.completed}
-									onCheckedChange={() => triggerTogglePlan(item)}
-									class="mt-0.5"
-								/>
-								<div class="min-w-0 flex-1">
-									<p
-										class="truncate text-sm font-medium {item.completed
-											? 'text-muted-foreground line-through'
-											: ''}"
+					<Button href="/routines" variant="ghost" size="xs">Manage</Button>
+				</div>
+
+				{#if filteredRoutineGroups.length === 0}
+					<p class="py-2 text-xs text-muted-foreground">No routine groups due today.</p>
+				{:else}
+					<div class="space-y-2">
+						{#each filteredRoutineGroups as grp (grp.groupId)}
+							{@const color = getCategoryColor(grp.categoryColor)}
+							{@const isFiltered = selectedGroupFilterId === grp.groupId}
+							{@const isExpanded = Boolean(expandedGroupIds[grp.groupId])}
+							<div
+								class="rounded-xl border px-3 py-2.5 transition-colors {isFiltered
+									? 'border-indigo-500/50 bg-indigo-500/5'
+									: 'bg-card'}"
+							>
+								<div class="flex items-start justify-between gap-2">
+									<button
+										type="button"
+										onclick={() => (selectedGroupFilterId = isFiltered ? null : grp.groupId)}
+										class="min-w-0 flex-1 text-left"
+										title="Click to filter agenda by this group"
 									>
-										{item.title}
-									</p>
-									<div class="flex items-center gap-2 text-xs text-muted-foreground">
-										{#if item.startTime}
-											<span class="inline-flex items-center gap-1 font-mono tabular-nums">
-												<Clock class="size-3" />
-												{item.startTime}
-											</span>
+										<div class="flex flex-wrap items-center gap-1.5">
+											<span class="size-2 shrink-0 rounded-full {color.dotClass}"></span>
+											<span class="truncate text-sm font-medium">{grp.sessionGroup}</span>
+											{#if grp.preferredTime}
+												<Badge
+													variant="outline"
+													class="h-4.5 px-1.5 font-mono text-[11px] font-normal tabular-nums"
+												>
+													{grp.preferredTime}
+												</Badge>
+											{/if}
+										</div>
+										<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+											{#if grp.dueTasks > 0}
+												<span class="font-medium text-foreground">{grp.dueTasks} due</span>
+												<span class="font-mono tabular-nums">~{grp.totalEstimatedMinutesDue}m</span>
+											{:else}
+												<span>0 due today</span>
+											{/if}
+											{#if grp.upcomingSoonRoutines.length > 0}
+												<span>· +{grp.upcomingSoonRoutines.length} soon</span>
+											{/if}
+										</div>
+									</button>
+
+									<div class="flex shrink-0 items-center gap-1">
+										{#if grp.dueTasks > 0}
+											<Button
+												size="xs"
+												class="bg-emerald-600 text-white hover:bg-emerald-700"
+												onclick={() => handleRunGroup(grp.groupId)}
+											>
+												<Play class="size-3 fill-current" />
+												Run
+											</Button>
 										{/if}
-										{#if item.plannedMinutes}
-											<span class="font-mono tabular-nums">
-												{formatDuration(item.plannedMinutes * 60)}
-											</span>
+										{#if grp.upcomingSoonRoutines.length > 0}
+											<Button
+												variant="ghost"
+												size="icon-sm"
+												class="size-7 text-muted-foreground"
+												onclick={() =>
+													(expandedGroupIds = {
+														...expandedGroupIds,
+														[grp.groupId]: !isExpanded
+													})}
+												aria-label="Toggle upcoming routines"
+											>
+												<ChevronDown
+													class="size-3.5 transition-transform {isExpanded ? 'rotate-180' : ''}"
+												/>
+											</Button>
 										{/if}
 									</div>
 								</div>
+
+								{#if isExpanded && grp.upcomingSoonRoutines.length > 0}
+									<div class="mt-2 space-y-1.5 border-t pt-2">
+										<p class="text-[11px] font-medium text-muted-foreground">
+											Upcoming soon (pull into today):
+										</p>
+										{#each grp.upcomingSoonRoutines as up (up.id)}
+											<div class="flex items-center justify-between gap-2 text-xs">
+												<span class="truncate text-muted-foreground">
+													{up.name}
+													<span class="opacity-70">
+														({up.daysUntilDue === 1 ? 'tomorrow' : `in ${up.daysUntilDue}d`})
+													</span>
+												</span>
+												<form
+													method="POST"
+													action="?/pullToToday"
+													use:enhance={() => {
+														const upId = up.id;
+														const upName = up.name;
+														return async ({ result, update }) => {
+															if (result.type === 'success') {
+																toastWithUndo(
+																	`Pulled "${upName}" into today`,
+																	() => postJson(`/api/routines/${upId}/clear-schedule`),
+																	{ undoSuccessMessage: `Restored "${upName}" schedule` }
+																);
+															}
+															await update();
+														};
+													}}
+												>
+													<input type="hidden" name="id" value={up.id} />
+													<Button
+														type="submit"
+														variant="outline"
+														size="xs"
+														class="h-6 px-1.5 text-[11px]"
+													>
+														<CalendarPlus class="size-3" />
+														Pull
+													</Button>
+												</form>
+											</div>
+										{/each}
+									</div>
+								{/if}
 							</div>
 						{/each}
 					</div>
-				</section>
-			{/if}
+				{/if}
+			</section>
 
-			{#if data.today.planItems.length > 0 && filteredQuickActivities.length > 0}
+			{#if data.today.standaloneUpcomingSoonRoutines.length > 0}
 				<Separator />
-			{/if}
-
-			{#if filteredQuickActivities.length > 0}
-				<section class="space-y-3">
-					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-sm font-semibold tracking-tight">{m.dashboard_quick_start()}</h2>
-						<Button href="/activities" variant="ghost" size="xs">View all</Button>
-					</div>
-					<div class="space-y-1">
-						{#each filteredQuickActivities as act (act.id)}
-							{@const focus = getFocusMeta(act.focusLevel)}
-							<div
-								class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-muted/40"
-							>
-								<div class="min-w-0 flex-1">
-									<a
-										href="/activities/{act.id}"
-										class="flex min-w-0 items-center gap-2 text-sm font-medium hover:underline"
-									>
-										<span class="size-2 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
-										></span>
-										<span class="truncate">{act.name}</span>
-									</a>
-									{#if act.tags.length > 0}
-										<div class="mt-0.5 flex flex-wrap gap-1.5 pl-4 text-xs text-muted-foreground">
-											{#each act.tags as tag (tag.id)}
-												<span class="inline-flex items-center gap-0.5">
-													<Hash class="size-2.5 opacity-70" />{tag.name}
-												</span>
-											{/each}
-										</div>
-									{/if}
-								</div>
-								{#if act.isRunning}
-									<Button
-										size="xs"
-										variant="destructive"
-										disabled={timerFlow.busy}
-										onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
-									>
-										<Square class="size-3 fill-current" />
-										{m.activities_stop()}
+				<section class="space-y-2">
+					<h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+						Upcoming Standalone
+					</h3>
+					<div class="space-y-1.5">
+						{#each data.today.standaloneUpcomingSoonRoutines as up (up.id)}
+							<div class="flex items-center justify-between gap-2 text-xs">
+								<a href="/routines/{up.id}" class="truncate font-medium hover:underline">
+									{up.name}
+									<span class="font-normal text-muted-foreground">
+										· {up.daysUntilDue === 1 ? 'tomorrow' : `in ${up.daysUntilDue}d`}
+									</span>
+								</a>
+								<form
+									method="POST"
+									action="?/pullToToday"
+									use:enhance={() => {
+										const upId = up.id;
+										const upName = up.name;
+										return async ({ result, update }) => {
+											if (result.type === 'success') {
+												toastWithUndo(
+													`Pulled "${upName}" into today`,
+													() => postJson(`/api/routines/${upId}/clear-schedule`),
+													{ undoSuccessMessage: `Restored "${upName}" schedule` }
+												);
+											}
+											await update();
+										};
+									}}
+								>
+									<input type="hidden" name="id" value={up.id} />
+									<Button type="submit" variant="outline" size="xs" class="h-6 px-1.5 text-[11px]">
+										<CalendarPlus class="size-3" />
+										Pull
 									</Button>
-								{:else}
-									<Button
-										size="xs"
-										variant="outline"
-										disabled={timerFlow.busy}
-										onclick={() =>
-											timerFlow.requestStart({
-												activityId: act.id,
-												activityName: act.name,
-												focusLevel: act.focusLevel,
-												openTodos: act.openTodos
-											})}
-									>
-										<Play class="size-3" />
-										{m.activities_start()}
-									</Button>
-								{/if}
+								</form>
 							</div>
 						{/each}
 					</div>
@@ -978,6 +1166,106 @@
 		</aside>
 	</div>
 </div>
+
+<!-- Dialog: Complete Routine with actual duration -->
+<Dialog.Root
+	open={logDurationTarget !== null}
+	onOpenChange={(isOpen) => {
+		if (!isOpen) logDurationTarget = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Complete "{logDurationTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Description>
+				Log how long this routine actually took so your stats and estimates stay accurate.
+			</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-3 py-2">
+			<div class="space-y-1.5">
+				<Label for="log-dur-min">Actual duration (minutes)</Label>
+				<Input id="log-dur-min" type="number" min={1} max={720} bind:value={logDurationMinutes} />
+			</div>
+			<div class="space-y-1.5">
+				<Label for="log-dur-notes">Notes ({m.common_optional()})</Label>
+				<Input
+					id="log-dur-notes"
+					maxlength={300}
+					placeholder="Optional note..."
+					bind:value={logDurationNotes}
+				/>
+			</div>
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (logDurationTarget = null)}>
+				{m.common_cancel()}
+			</Button>
+			<Button type="button" onclick={submitLogDuration}>Complete &amp; Log</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
+<!-- Dialog: Change time today -->
+<Dialog.Root
+	open={changeTimeTarget !== null}
+	onOpenChange={(isOpen) => {
+		if (!isOpen) changeTimeTarget = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Set time for "{changeTimeTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Description>
+				Move this item to another time today, or clear the time to make it flexible.
+			</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-2 py-2">
+			<Label>Time</Label>
+			<TimePicker bind:value={changeTimeValue} placeholder="HH:MM (optional)" class="w-full" />
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (changeTimeTarget = null)}>
+				{m.common_cancel()}
+			</Button>
+			<Button type="button" onclick={submitChangeTime}>Save time</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
+<!-- Dialog: Postpone until date -->
+<Dialog.Root
+	open={postponeDateTarget !== null}
+	onOpenChange={(isOpen) => {
+		if (!isOpen) postponeDateTarget = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Postpone "{postponeDateTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Description>Choose the date when this item should next appear.</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-2 py-2">
+			<Label>Target date</Label>
+			<DatePicker bind:value={postponeDateValue} placeholder="Pick a date..." class="w-full" />
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (postponeDateTarget = null)}>
+				{m.common_cancel()}
+			</Button>
+			<Button
+				type="button"
+				disabled={!postponeDateTarget || !postponeDateValue}
+				onclick={() => {
+					if (postponeDateTarget && postponeDateValue) {
+						rescheduleItemToDate(postponeDateTarget, postponeDateValue, postponeDateValue);
+					}
+				}}
+			>
+				Save date
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 <RoutineTimerDialog
 	bind:open={timerOpen}
@@ -1013,37 +1301,3 @@
 	currentSleepTargetMinutes={data.today.schedule.sleepTargetMinutes}
 	onClose={() => (scheduleDialogOpen = false)}
 />
-
-<Dialog.Root
-	open={postponeTodoDialogTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) postponeTodoDialogTarget = null;
-	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Reschedule "{postponeTodoDialogTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>Choose the planned date for this todo.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Planned date</Label>
-			<DatePicker bind:value={postponeTodoDialogDate} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeTodoDialogTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeTodoDialogTarget || !postponeTodoDialogDate}
-				onclick={() => {
-					if (postponeTodoDialogTarget && postponeTodoDialogDate) {
-						rescheduleTodoToDate(postponeTodoDialogTarget, postponeTodoDialogDate);
-					}
-				}}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
