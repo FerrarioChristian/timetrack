@@ -7,12 +7,16 @@
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Hash from '@lucide/svelte/icons/hash';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
@@ -43,6 +47,13 @@
 
 	let postponeForm: HTMLFormElement | undefined = $state();
 	let skipForm: HTMLFormElement | undefined = $state();
+	let postponeUntilDate = $state('');
+	let postponeDialogOpen = $state(false);
+
+	function submitPostpone(untilDate = '') {
+		postponeUntilDate = untilDate;
+		queueMicrotask(() => postponeForm?.requestSubmit());
+	}
 </script>
 
 <div class="flex flex-wrap items-start justify-between gap-3 py-3.5">
@@ -171,10 +182,14 @@
 			use:enhance={() => {
 				const routineId = routine.id;
 				const routineName = routine.name;
+				const targetDate = postponeUntilDate;
 				return async ({ result, update }) => {
 					if (result.type === 'success') {
+						postponeDialogOpen = false;
 						toastWithUndo(
-							`Postponed "${routineName}" to tomorrow`,
+							targetDate
+								? `Postponed "${routineName}" until ${targetDate}`
+								: `Postponed "${routineName}" to tomorrow`,
 							() => postJson(`/api/routines/${routineId}/clear-schedule`),
 							{ undoSuccessMessage: `Restored "${routineName}" to today` }
 						);
@@ -184,6 +199,9 @@
 			}}
 		>
 			<input type="hidden" name="id" value={routine.id} />
+			{#if postponeUntilDate}
+				<input type="hidden" name="untilDate" value={postponeUntilDate} />
+			{/if}
 		</form>
 
 		<form
@@ -224,9 +242,18 @@
 				{/snippet}
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Content align="end">
-				<DropdownMenu.Item onclick={() => postponeForm?.requestSubmit()}>
+				<DropdownMenu.Item onclick={() => submitPostpone('')}>
 					<CalendarArrowUp class="size-4" />
 					{m.routines_postpone_tomorrow()}
+				</DropdownMenu.Item>
+				<DropdownMenu.Item
+					onclick={() => {
+						postponeUntilDate = '';
+						postponeDialogOpen = true;
+					}}
+				>
+					<CalendarDays class="size-4" />
+					Postpone until date...
 				</DropdownMenu.Item>
 				<DropdownMenu.Item onclick={() => skipForm?.requestSubmit()}>
 					<FastForward class="size-4" />
@@ -247,3 +274,31 @@
 		</DropdownMenu.Root>
 	</div>
 </div>
+
+<Dialog.Root bind:open={postponeDialogOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Postpone "{routine.name}"</Dialog.Title>
+			<Dialog.Description>
+				Choose the date when this routine should next become due. Once completed on that day, its
+				cycle will continue from there.
+			</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-2 py-2">
+			<Label>Next due date</Label>
+			<DatePicker bind:value={postponeUntilDate} placeholder="Pick a date..." class="w-full" />
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (postponeDialogOpen = false)}>
+				{m.common_cancel()}
+			</Button>
+			<Button
+				type="button"
+				disabled={!postponeUntilDate}
+				onclick={() => submitPostpone(postponeUntilDate)}
+			>
+				Save date
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

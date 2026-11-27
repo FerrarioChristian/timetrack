@@ -8,17 +8,21 @@
 	import Search from '@lucide/svelte/icons/search';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import {
 		FOCUS_LEVELS,
@@ -95,14 +99,19 @@
 	let actionType = $state<'undo' | 'postpone' | 'skip' | 'pullToToday'>('postpone');
 	let actionRoutineId = $state('');
 	let actionRoutineName = $state('');
+	let actionUntilDate = $state('');
+	let postponeTarget = $state<RoutineView | null>(null);
+	let postponeDialogDate = $state('');
 
 	function triggerRowAction(
 		type: 'undo' | 'postpone' | 'skip' | 'pullToToday',
-		routine: RoutineView
+		routine: RoutineView,
+		untilDate = ''
 	) {
 		actionType = type;
 		actionRoutineId = routine.id;
 		actionRoutineName = routine.name;
+		actionUntilDate = untilDate;
 		queueMicrotask(() => actionForm?.requestSubmit());
 	}
 </script>
@@ -116,13 +125,17 @@
 		const currentType = actionType;
 		const currentId = actionRoutineId;
 		const currentName = actionRoutineName;
+		const currentUntilDate = actionUntilDate;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				if (currentType === 'undo') {
 					toast(`Undid completion: ${currentName}`);
 				} else if (currentType === 'postpone') {
+					postponeTarget = null;
 					toastWithUndo(
-						`Postponed "${currentName}" to tomorrow`,
+						currentUntilDate
+							? `Postponed "${currentName}" until ${currentUntilDate}`
+							: `Postponed "${currentName}" to tomorrow`,
 						() => postJson(`/api/routines/${currentId}/clear-schedule`),
 						{ undoSuccessMessage: `Restored "${currentName}" to today` }
 					);
@@ -145,6 +158,9 @@
 	}}
 >
 	<input type="hidden" name="id" value={actionRoutineId} />
+	{#if actionUntilDate}
+		<input type="hidden" name="untilDate" value={actionUntilDate} />
+	{/if}
 </form>
 
 <div class="space-y-4">
@@ -357,6 +373,15 @@
 													<CalendarArrowUp class="size-4" />
 													{m.routines_postpone_tomorrow()}
 												</DropdownMenu.Item>
+												<DropdownMenu.Item
+													onclick={() => {
+														postponeTarget = r;
+														postponeDialogDate = '';
+													}}
+												>
+													<CalendarDays class="size-4" />
+													Postpone until date...
+												</DropdownMenu.Item>
 												<DropdownMenu.Item onclick={() => triggerRowAction('skip', r)}>
 													<FastForward class="size-4" />
 													{m.routines_skip_occurrence()}
@@ -388,3 +413,40 @@
 		{/if}
 	</div>
 </div>
+
+<Dialog.Root
+	open={postponeTarget !== null}
+	onOpenChange={(isOpen) => {
+		if (!isOpen) postponeTarget = null;
+	}}
+>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Postpone "{postponeTarget?.name ?? ''}"</Dialog.Title>
+			<Dialog.Description>
+				Choose the date when this routine should next become due. Once completed on that day, its
+				cycle will continue from there.
+			</Dialog.Description>
+		</Dialog.Header>
+		<div class="space-y-2 py-2">
+			<Label>Next due date</Label>
+			<DatePicker bind:value={postponeDialogDate} placeholder="Pick a date..." class="w-full" />
+		</div>
+		<Dialog.Footer>
+			<Button type="button" variant="ghost" onclick={() => (postponeTarget = null)}>
+				{m.common_cancel()}
+			</Button>
+			<Button
+				type="button"
+				disabled={!postponeTarget || !postponeDialogDate}
+				onclick={() => {
+					if (postponeTarget && postponeDialogDate) {
+						triggerRowAction('postpone', postponeTarget, postponeDialogDate);
+					}
+				}}
+			>
+				Save date
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

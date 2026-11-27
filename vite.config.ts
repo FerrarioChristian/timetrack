@@ -13,6 +13,12 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
+			inspector: {
+				toggleKeyCombo: 'meta-shift',
+				holdMode: true,
+				showToggleButton: 'active',
+				toggleButtonPos: 'bottom-right'
+			},
 			adapter: adapter()
 		}),
 
