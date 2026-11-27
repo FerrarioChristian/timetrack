@@ -21,6 +21,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -58,7 +59,7 @@
 
 	let searchQuery = $state('');
 	let selectedCategoryId = $state<string>('all');
-	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedFocusLevels = $state<FocusLevel[]>([]);
 	let selectedTagId = $state<string>('all');
 	let selectedGroupFilterId = $state<string | null>(null);
 
@@ -135,8 +136,20 @@
 		}))
 	]);
 
+	let focusTriggerLabel = $derived.by(() => {
+		if (selectedFocusLevels.length === 0 || selectedFocusLevels.length === FOCUS_LEVELS.length) {
+			return 'All focus levels';
+		}
+		if (selectedFocusLevels.length === 1) {
+			return FOCUS_LEVEL_META[selectedFocusLevels[0]].label;
+		}
+		return `${selectedFocusLevels.length} focus levels`;
+	});
+
 	function matchesAgendaFilters(item: TodayAgendaItem): boolean {
-		if (selectedFocus !== 'all' && item.focusLevel !== selectedFocus) return false;
+		if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(item.focusLevel)) {
+			return false;
+		}
 		if (selectedCategoryId !== 'all' && item.categoryId !== selectedCategoryId) return false;
 		if (selectedTagId !== 'all' && !item.tagIds.includes(selectedTagId)) return false;
 		if (selectedGroupFilterId !== null) {
@@ -178,7 +191,7 @@
 	let hasActiveFilters = $derived(
 		searchQuery.trim() !== '' ||
 			selectedCategoryId !== 'all' ||
-			selectedFocus !== 'all' ||
+			selectedFocusLevels.length > 0 ||
 			selectedTagId !== 'all' ||
 			selectedGroupFilterId !== null
 	);
@@ -186,7 +199,7 @@
 	function clearFilters() {
 		searchQuery = '';
 		selectedCategoryId = 'all';
-		selectedFocus = 'all';
+		selectedFocusLevels = [];
 		selectedTagId = 'all';
 		selectedGroupFilterId = null;
 	}
@@ -198,7 +211,9 @@
 			: data.today.quickActivities.slice(0, 5);
 		const q = searchQuery.trim().toLowerCase();
 		return base.filter((a) => {
-			if (selectedFocus !== 'all' && a.focusLevel !== selectedFocus) return false;
+			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(a.focusLevel)) {
+				return false;
+			}
 			if (selectedCategoryId !== 'all' && a.categoryId !== selectedCategoryId) return false;
 			if (selectedTagId !== 'all' && !a.tags.some((t) => t.id === selectedTagId)) return false;
 			if (q) {
@@ -639,25 +654,30 @@
 			/>
 		{/if}
 
-		<div class="flex flex-wrap items-center gap-1">
-			<Button
-				size="xs"
-				variant={selectedFocus === 'all' ? 'default' : 'outline'}
-				onclick={() => (selectedFocus = 'all')}
-			>
-				All
-			</Button>
-			{#each FOCUS_LEVELS as lvl (lvl)}
-				<Button
-					size="xs"
-					variant={selectedFocus === lvl ? 'default' : 'outline'}
-					onclick={() => (selectedFocus = lvl)}
-				>
-					<span class="size-1.5 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-					{FOCUS_LEVEL_META[lvl].label}
-				</Button>
-			{/each}
-		</div>
+		<Select.Root type="multiple" bind:value={selectedFocusLevels}>
+			<Select.Trigger size="sm" class="min-w-40" aria-label="Filter today by focus level">
+				<span data-slot="select-value" class="flex items-center gap-1.5 truncate">
+					{#if selectedFocusLevels.length > 0 && selectedFocusLevels.length < FOCUS_LEVELS.length}
+						<span class="flex items-center gap-1">
+							{#each selectedFocusLevels as lvl (lvl)}
+								<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+							{/each}
+						</span>
+					{/if}
+					{focusTriggerLabel}
+				</span>
+			</Select.Trigger>
+			<Select.Content>
+				{#each FOCUS_LEVELS as lvl (lvl)}
+					<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
+						<span class="flex items-center gap-2">
+							<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
+							{FOCUS_LEVEL_META[lvl].label}
+						</span>
+					</Select.Item>
+				{/each}
+			</Select.Content>
+		</Select.Root>
 
 		{#if activeGroupFilterName}
 			<Badge variant="secondary" class="gap-1.5">
