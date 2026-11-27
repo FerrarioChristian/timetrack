@@ -20,7 +20,7 @@ import { getSleepSummary, type SleepSummary } from './sleep.service.js';
 import { listRoutineTimeEntriesInRange } from './time-entries.service.js';
 import type { HeatmapCompletionInput } from '#lib/domain/heatmap.js';
 
-export type StatsPeriod = 'today' | 'week' | 'month';
+export type StatsPeriod = 'today' | 'week' | 'month' | 'custom';
 
 export interface FocusBreakdownItem {
 	level: FocusLevel;
@@ -51,6 +51,8 @@ export interface TopTodoStat {
 
 export interface StatisticsPageData {
 	period: StatsPeriod;
+	rangeStartStr: string;
+	rangeEndStr: string;
 	todayStr: string;
 	sleepTargetMinutes: number;
 	wallClockSeconds: number;
@@ -66,16 +68,33 @@ export interface StatisticsPageData {
 	sleep: SleepSummary;
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export async function getStatisticsPageData(
 	user: SessionUser,
-	period: StatsPeriod
+	period: StatsPeriod,
+	customRange?: { from?: string | null; to?: string | null }
 ): Promise<StatisticsPageData> {
 	const now = new Date();
 	const todayStr = toLocalDateString(now, user.timezone);
-	const tomorrowStr = addDays(todayStr, 1);
 
 	let rangeStartStr: string;
-	if (period === 'today') {
+	let rangeEndStr: string = todayStr;
+	if (
+		period === 'custom' &&
+		customRange?.from &&
+		customRange?.to &&
+		ISO_DATE_RE.test(customRange.from) &&
+		ISO_DATE_RE.test(customRange.to)
+	) {
+		if (customRange.from <= customRange.to) {
+			rangeStartStr = customRange.from;
+			rangeEndStr = customRange.to;
+		} else {
+			rangeStartStr = customRange.to;
+			rangeEndStr = customRange.from;
+		}
+	} else if (period === 'today') {
 		rangeStartStr = todayStr;
 	} else if (period === 'month') {
 		rangeStartStr = addDays(todayStr, -29);
@@ -84,7 +103,7 @@ export async function getStatisticsPageData(
 	}
 
 	const rangeStartUtc = zonedDateTimeToUtc(rangeStartStr, 0, 0, 0, user.timezone);
-	const rangeEndUtc = zonedDateTimeToUtc(tomorrowStr, 0, 0, 0, user.timezone);
+	const rangeEndUtc = zonedDateTimeToUtc(addDays(rangeEndStr, 1), 0, 0, 0, user.timezone);
 
 	const [sessionRows, routineEntries, routinesData, sleep] = await Promise.all([
 		db
@@ -249,6 +268,8 @@ export async function getStatisticsPageData(
 
 	return {
 		period,
+		rangeStartStr,
+		rangeEndStr,
 		todayStr,
 		sleepTargetMinutes: user.sleepTargetMinutes,
 		wallClockSeconds,

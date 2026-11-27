@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Repeat from '@lucide/svelte/icons/repeat';
@@ -7,6 +8,7 @@
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import DateRangePicker from '#lib/components/shared/DateRangePicker.svelte';
 	import WeeklyCategoryChart from '#lib/components/dashboard/WeeklyCategoryChart.svelte';
 	import FocusBreakdownCard from '#lib/components/stats/FocusBreakdownCard.svelte';
 	import SleepTrendChart from '#lib/components/stats/SleepTrendChart.svelte';
@@ -21,13 +23,16 @@
 	let { data }: PageProps = $props();
 	let sleepDialogOpen = $state(false);
 
-	let periodLabel = $derived(
-		data.stats.period === 'today'
-			? 'Today'
-			: data.stats.period === 'month'
-				? 'Last 30 Days'
-				: 'This Week'
-	);
+	let periodLabel = $derived.by(() => {
+		if (data.stats.period === 'today') return 'Today';
+		if (data.stats.period === 'month') return 'Last 30 Days';
+		if (data.stats.period === 'custom') {
+			return data.stats.rangeStartStr === data.stats.rangeEndStr
+				? data.stats.rangeStartStr
+				: `${data.stats.rangeStartStr} → ${data.stats.rangeEndStr}`;
+		}
+		return 'This Week';
+	});
 </script>
 
 <svelte:head>
@@ -41,7 +46,7 @@
 			<p class="text-sm text-muted-foreground">{m.stats_subtitle()}</p>
 		</div>
 
-		<div class="flex items-center gap-1.5">
+		<div class="flex flex-wrap items-center gap-1.5">
 			<Button
 				href="/stats?period=today"
 				size="sm"
@@ -63,6 +68,14 @@
 			>
 				Last 30 Days
 			</Button>
+			<DateRangePicker
+				from={data.stats.rangeStartStr}
+				to={data.stats.rangeEndStr}
+				isActive={data.stats.period === 'custom'}
+				onRangeSelect={(from, to) => {
+					goto(`/stats?period=custom&from=${from}&to=${to}`);
+				}}
+			/>
 		</div>
 	</div>
 
