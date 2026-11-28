@@ -1,7 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { startSessionApiSchema } from '#lib/schemas/todo.js';
-import { startActivitySession } from '#lib/server/services/session.service.js';
+import {
+	startActivitySession,
+	startPlanItemSession
+} from '#lib/server/services/session.service.js';
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.user) {
@@ -20,12 +23,17 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		return json({ error: parsed.error.issues[0]?.message ?? 'Invalid input' }, { status: 400 });
 	}
 
-	const result = await startActivitySession(locals.user.id, parsed.data.activityId, {
-		todoId: parsed.data.todoId ?? null,
-		newTodoTitle: parsed.data.newTodoTitle ?? null,
-		stopActivityIds: parsed.data.stopActivityIds,
-		pomodoroMinutes: parsed.data.pomodoroMinutes ?? null
-	});
+	const result = parsed.data.activityId
+		? await startActivitySession(locals.user.id, parsed.data.activityId, {
+				todoId: parsed.data.todoId ?? null,
+				newTodoTitle: parsed.data.newTodoTitle ?? null,
+				stopActivityIds: parsed.data.stopActivityIds,
+				pomodoroMinutes: parsed.data.pomodoroMinutes ?? null
+			})
+		: await startPlanItemSession(locals.user.id, parsed.data.planItemId!, {
+				stopActivityIds: parsed.data.stopActivityIds,
+				pomodoroMinutes: parsed.data.pomodoroMinutes ?? null
+			});
 
 	if (!result.ok) {
 		return json({ error: result.error }, { status: result.error === 'NOT_FOUND' ? 404 : 409 });

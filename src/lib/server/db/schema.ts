@@ -160,9 +160,8 @@ export const activitySessions = pgTable(
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
-		activityId: uuid('activity_id')
-			.notNull()
-			.references(() => activities.id, { onDelete: 'cascade' }),
+		activityId: uuid('activity_id').references(() => activities.id, { onDelete: 'cascade' }),
+		planItemId: uuid('plan_item_id').references(() => dailyPlanItems.id, { onDelete: 'set null' }),
 		todoId: uuid('todo_id').references(() => activityTodos.id, { onDelete: 'set null' }),
 		startAt: timestamp('start_at', { withTimezone: true }).notNull(),
 		endAt: timestamp('end_at', { withTimezone: true }),
@@ -175,13 +174,17 @@ export const activitySessions = pgTable(
 		uniqueIndex('activity_sessions_active_activity_uidx')
 			.on(t.activityId)
 			.where(sql`${t.endAt} IS NULL`),
+		uniqueIndex('activity_sessions_active_plan_item_uidx')
+			.on(t.planItemId)
+			.where(sql`${t.endAt} IS NULL AND ${t.planItemId} IS NOT NULL`),
 		check(
 			'activity_sessions_valid_range_chk',
 			sql`${t.endAt} IS NULL OR ${t.endAt} >= ${t.startAt}`
 		),
 		index('activity_sessions_user_start_idx').on(t.userId, t.startAt),
 		index('activity_sessions_activity_start_idx').on(t.activityId, t.startAt),
-		index('activity_sessions_todo_id_idx').on(t.todoId)
+		index('activity_sessions_todo_id_idx').on(t.todoId),
+		index('activity_sessions_plan_item_id_idx').on(t.planItemId)
 	]
 );
 
@@ -391,6 +394,7 @@ export const dailyPlanItems = pgTable(
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
 		activityId: uuid('activity_id').references(() => activities.id, { onDelete: 'set null' }),
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'set null' }),
 		date: date('date', { mode: 'string' }).notNull(),
 		title: text('title').notNull(),
 		itemType: dailyPlanTypeEnum('item_type').notNull().default('EVENT'),

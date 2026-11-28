@@ -1,16 +1,19 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
 	activitySessions,
 	activityTodos,
 	categories,
+	dailyPlanItems,
 	type FocusLevel
 } from '#lib/server/db/schema.js';
 
 export interface ActiveSessionView {
 	id: string;
-	activityId: string;
+	activityId: string | null;
+	planItemId: string | null;
 	activityName: string;
 	categoryName: string | null;
 	categoryColor: string;
@@ -22,15 +25,22 @@ export interface ActiveSessionView {
 	pomodoroEndAt: string | null;
 }
 
+const planCategories = alias(categories, 'plan_categories');
+
 export async function listActiveSessions(userId: string): Promise<ActiveSessionView[]> {
 	const rows = await db
 		.select({
 			id: activitySessions.id,
 			activityId: activitySessions.activityId,
+			planItemId: activitySessions.planItemId,
 			activityName: activities.name,
 			activityFocus: activities.focusLevel,
 			categoryName: categories.name,
 			categoryColor: categories.color,
+			planTitle: dailyPlanItems.title,
+			planType: dailyPlanItems.itemType,
+			planCategoryName: planCategories.name,
+			planCategoryColor: planCategories.color,
 			todoId: activitySessions.todoId,
 			todoTitle: activityTodos.title,
 			todoFocusOverride: activityTodos.focusLevelOverride,
@@ -39,8 +49,10 @@ export async function listActiveSessions(userId: string): Promise<ActiveSessionV
 			pomodoroEndAt: activitySessions.pomodoroEndAt
 		})
 		.from(activitySessions)
-		.innerJoin(activities, eq(activitySessions.activityId, activities.id))
+		.leftJoin(activities, eq(activitySessions.activityId, activities.id))
 		.leftJoin(categories, eq(activities.categoryId, categories.id))
+		.leftJoin(dailyPlanItems, eq(activitySessions.planItemId, dailyPlanItems.id))
+		.leftJoin(planCategories, eq(dailyPlanItems.categoryId, planCategories.id))
 		.leftJoin(activityTodos, eq(activitySessions.todoId, activityTodos.id))
 		.where(and(eq(activitySessions.userId, userId), isNull(activitySessions.endAt)))
 		.orderBy(desc(activitySessions.startAt));
@@ -48,10 +60,12 @@ export async function listActiveSessions(userId: string): Promise<ActiveSessionV
 	return rows.map((r) => ({
 		id: r.id,
 		activityId: r.activityId,
-		activityName: r.activityName,
-		categoryName: r.categoryName,
-		categoryColor: r.categoryColor ?? 'slate',
-		focusLevel: r.todoFocusOverride ?? r.activityFocus,
+		planItemId: r.planItemId,
+		activityName: r.activityName ?? r.planTitle ?? 'Event',
+		categoryName: r.categoryName ?? r.planCategoryName ?? null,
+		categoryColor: r.categoryColor ?? r.planCategoryColor ?? 'slate',
+		focusLevel:
+			r.todoFocusOverride ?? r.activityFocus ?? (r.planType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
 		todoId: r.todoId,
 		todoTitle: r.todoTitle ?? null,
 		startAt: r.startAt.toISOString(),
@@ -171,10 +185,84 @@ export async function startActivitySession(
 	});
 }
 
-/** Updates, extends, or clears the Pomodoro countdown attached to a live activity session. */
+export async function startPlanItemSession(
+	userId: string,
+	planItemId: string,
+	opts?: {
+		stopActivityIds?: string[];
+		pomodoroMinutes?: number | null;
+	}
+): Promise<
+	| { ok: true; sessionId: string; todoId: null }
+	| { ok: false; error: 'NOT_FOUND' | 'ALREADY_ACTIVE' }
+> {
+	return db.transaction(async (tx) => {
+		const [planItem] = await tx
+			.select({ id: dailyPlanItems.id, activityId: dailyPlanItems.activityId })
+			.from(dailyPlanItems)
+			.where(and(eq(dailyPlanItems.id, planItemId), eq(dailyPlanItems.userId, userId)))
+			.limit(1);
+
+		if (!planItem) return { ok: false, error: 'NOT_FOUND' };
+
+		const toStop = (opts?.stopActivityIds ?? []).filter((id) => id !== planItemId);
+		if (toStop.length > 0) {
+			const now = new Date();
+			await tx
+				.update(activitySessions)
+				.set({ endAt: now })
+				.where(
+					and(
+						eq(activitySessions.userId, userId),
+						or(
+							inArray(activitySessions.activityId, toStop),
+							inArray(activitySessions.planItemId, toStop)
+						),
+						isNull(activitySessions.endAt)
+					)
+				);
+		}
+
+		const [existing] = await tx
+			.select({ id: activitySessions.id })
+			.from(activitySessions)
+			.where(
+				and(
+					eq(activitySessions.userId, userId),
+					eq(activitySessions.planItemId, planItemId),
+					isNull(activitySessions.endAt)
+				)
+			)
+			.limit(1);
+
+		if (existing) return { ok: false, error: 'ALREADY_ACTIVE' };
+
+		const now = new Date();
+		const pomoMins =
+			opts?.pomodoroMinutes && opts.pomodoroMinutes > 0 ? Math.round(opts.pomodoroMinutes) : null;
+		const pomoEndAt = pomoMins ? new Date(now.getTime() + pomoMins * 60_000) : null;
+
+		const [created] = await tx
+			.insert(activitySessions)
+			.values({
+				userId,
+				activityId: planItem.activityId ?? null,
+				planItemId,
+				todoId: null,
+				startAt: now,
+				pomodoroDurationMinutes: pomoMins,
+				pomodoroEndAt: pomoEndAt
+			})
+			.returning({ id: activitySessions.id });
+
+		return { ok: true, sessionId: created.id, todoId: null };
+	});
+}
+
+/** Updates, extends, or clears the Pomodoro countdown attached to a live activity or event session. */
 export async function updateSessionPomodoro(
 	userId: string,
-	activityId: string,
+	targetId: string,
 	input: { durationMinutes?: number; extendMinutes?: number; clear?: boolean }
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_ACTIVE' }> {
 	const [active] = await db
@@ -187,7 +275,7 @@ export async function updateSessionPomodoro(
 		.where(
 			and(
 				eq(activitySessions.userId, userId),
-				eq(activitySessions.activityId, activityId),
+				or(eq(activitySessions.activityId, targetId), eq(activitySessions.planItemId, targetId)),
 				isNull(activitySessions.endAt)
 			)
 		)
@@ -232,7 +320,7 @@ export async function updateSessionPomodoro(
 
 export async function stopActivitySession(
 	userId: string,
-	activityId: string,
+	targetId: string,
 	opts?: {
 		notes?: string | null;
 		markTodoDone?: boolean;
@@ -245,6 +333,7 @@ export async function stopActivitySession(
 		const [active] = await tx
 			.select({
 				id: activitySessions.id,
+				activityId: activitySessions.activityId,
 				startAt: activitySessions.startAt,
 				todoId: activitySessions.todoId
 			})
@@ -252,7 +341,7 @@ export async function stopActivitySession(
 			.where(
 				and(
 					eq(activitySessions.userId, userId),
-					eq(activitySessions.activityId, activityId),
+					or(eq(activitySessions.activityId, targetId), eq(activitySessions.planItemId, targetId)),
 					isNull(activitySessions.endAt)
 				)
 			)
@@ -291,10 +380,10 @@ export async function stopActivitySession(
 			}
 		}
 
-		if (opts?.nextTodoTitle && opts.nextTodoTitle.trim().length > 0) {
+		if (active.activityId && opts?.nextTodoTitle && opts.nextTodoTitle.trim().length > 0) {
 			await tx.insert(activityTodos).values({
 				userId,
-				activityId,
+				activityId: active.activityId,
 				title: opts.nextTodoTitle.trim(),
 				plannedDate: opts.nextTodoPlannedDate?.trim() || null,
 				estimatedMinutes: opts.nextTodoEstimatedMinutes ?? null,
@@ -383,7 +472,7 @@ export async function updateSession(
 
 	let safeTodoId: string | null | undefined = undefined;
 	if (input.todoId !== undefined) {
-		if (!input.todoId) {
+		if (!input.todoId || !existing.activityId) {
 			safeTodoId = null;
 		} else {
 			const [ownedTodo] = await db

@@ -39,7 +39,7 @@
 			const key = `${s.id}:${s.pomodoroEndAt}`;
 			if (endMs <= now && !notifiedKeys[key]) {
 				notifiedKeys[key] = true;
-				if (now - endMs < 5000) {
+				if (now - endMs < 5000 && s.activityId) {
 					toast.success(`Pomodoro block finished: ${s.activityName}`);
 					pomodoro.openForActivity(s.activityId, s.activityName);
 				}

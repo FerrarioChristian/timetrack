@@ -1,10 +1,12 @@
 import { and, eq, gte, isNull, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
 	activitySessions,
 	activityTodos,
 	categories,
+	dailyPlanItems,
 	type FocusLevel,
 	type TodoStatus
 } from '#lib/server/db/schema.js';
@@ -105,6 +107,8 @@ export async function getStatisticsPageData(
 	const rangeStartUtc = zonedDateTimeToUtc(rangeStartStr, 0, 0, 0, user.timezone);
 	const rangeEndUtc = zonedDateTimeToUtc(addDays(rangeEndStr, 1), 0, 0, 0, user.timezone);
 
+	const planCategories = alias(categories, 'plan_categories');
+
 	const [sessionRows, routineEntries, routinesData, sleep] = await Promise.all([
 		db
 			.select({
@@ -115,6 +119,12 @@ export async function getStatisticsPageData(
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				planItemId: activitySessions.planItemId,
+				planTitle: dailyPlanItems.title,
+				planType: dailyPlanItems.itemType,
+				planCategoryId: dailyPlanItems.categoryId,
+				planCategoryName: planCategories.name,
+				planCategoryColor: planCategories.color,
 				todoId: activitySessions.todoId,
 				todoTitle: activityTodos.title,
 				todoStatus: activityTodos.status,
@@ -123,8 +133,10 @@ export async function getStatisticsPageData(
 				endAt: activitySessions.endAt
 			})
 			.from(activitySessions)
-			.innerJoin(activities, eq(activitySessions.activityId, activities.id))
+			.leftJoin(activities, eq(activitySessions.activityId, activities.id))
 			.leftJoin(categories, eq(activities.categoryId, categories.id))
+			.leftJoin(dailyPlanItems, eq(activitySessions.planItemId, dailyPlanItems.id))
+			.leftJoin(planCategories, eq(dailyPlanItems.categoryId, planCategories.id))
 			.leftJoin(activityTodos, eq(activitySessions.todoId, activityTodos.id))
 			.where(
 				and(
@@ -157,54 +169,61 @@ export async function getStatisticsPageData(
 		const sec = clipSessionSecondsToRange(s, rangeStartUtc, rangeEndUtc, now);
 		if (sec <= 0) continue;
 
+		const effCategoryId = s.categoryId ?? s.planCategoryId ?? null;
+		const effCategoryName = s.categoryName ?? s.planCategoryName ?? null;
+		const effCategoryColor = s.categoryColor ?? s.planCategoryColor ?? 'slate';
+		const effFocus: FocusLevel =
+			s.todoFocusOverride ?? s.activityFocus ?? (s.planType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM');
+
 		rawAttributedSeconds += sec;
-		const effFocus = s.todoFocusOverride ?? s.activityFocus;
 		byFocus[effFocus] += sec;
 
-		const catKey = s.categoryId ?? '__uncategorized__';
+		const catKey = effCategoryId ?? '__uncategorized__';
 		const catEntry = byCategory.get(catKey);
 		if (catEntry) {
 			catEntry.seconds += sec;
 		} else {
 			byCategory.set(catKey, {
-				categoryId: s.categoryId,
-				categoryName: s.categoryName ?? 'Uncategorized',
-				color: s.categoryColor ?? 'slate',
+				categoryId: effCategoryId,
+				categoryName: effCategoryName ?? 'Uncategorized',
+				color: effCategoryColor,
 				seconds: sec
 			});
 		}
 
-		const itemKey = `act:${s.activityId}`;
-		const actEntry = byItem.get(itemKey);
-		if (actEntry) {
-			actEntry.seconds += sec;
-			actEntry.sessionCount += 1;
-		} else {
-			byItem.set(itemKey, {
-				id: s.activityId,
-				kind: 'ACTIVITY',
-				name: s.activityName,
-				categoryName: s.categoryName,
-				categoryColor: s.categoryColor ?? 'slate',
-				focusLevel: s.activityFocus,
-				seconds: sec,
-				sessionCount: 1
-			});
-		}
-
-		if (s.todoId && s.todoTitle) {
-			const todoEntry = byTodo.get(s.todoId);
-			if (todoEntry) {
-				todoEntry.seconds += sec;
+		if (s.activityId && s.activityName) {
+			const itemKey = `act:${s.activityId}`;
+			const actEntry = byItem.get(itemKey);
+			if (actEntry) {
+				actEntry.seconds += sec;
+				actEntry.sessionCount += 1;
 			} else {
-				byTodo.set(s.todoId, {
-					id: s.todoId,
-					title: s.todoTitle,
-					activityId: s.activityId,
-					activityName: s.activityName,
-					status: s.todoStatus ?? 'OPEN',
-					seconds: sec
+				byItem.set(itemKey, {
+					id: s.activityId,
+					kind: 'ACTIVITY',
+					name: s.activityName,
+					categoryName: effCategoryName,
+					categoryColor: effCategoryColor,
+					focusLevel: effFocus,
+					seconds: sec,
+					sessionCount: 1
 				});
+			}
+
+			if (s.todoId && s.todoTitle) {
+				const todoEntry = byTodo.get(s.todoId);
+				if (todoEntry) {
+					todoEntry.seconds += sec;
+				} else {
+					byTodo.set(s.todoId, {
+						id: s.todoId,
+						title: s.todoTitle,
+						activityId: s.activityId,
+						activityName: s.activityName,
+						status: s.todoStatus ?? 'OPEN',
+						seconds: sec
+					});
+				}
 			}
 		}
 	}

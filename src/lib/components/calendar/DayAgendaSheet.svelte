@@ -243,21 +243,38 @@
 								<p class="text-xs font-medium text-muted-foreground">Tracked Sessions</p>
 								{#each day.trackedSessions as s (s.id)}
 									{@const token = getCategoryColor(s.categoryColor)}
-									<a
-										href="/activities/{s.activityId}"
-										class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors hover:bg-muted/35"
-									>
-										<div class="flex min-w-0 items-center gap-2">
-											<span class="size-2 shrink-0 rounded-full {token.dotClass}"></span>
-											<span class="truncate font-medium">{s.activityName}</span>
-											<span class="font-mono text-xs text-muted-foreground">
-												{s.startTimeLabel}
+									{#if s.activityId}
+										<a
+											href="/activities/{s.activityId}"
+											class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors hover:bg-muted/35"
+										>
+											<div class="flex min-w-0 items-center gap-2">
+												<span class="size-2 shrink-0 rounded-full {token.dotClass}"></span>
+												<span class="truncate font-medium">{s.activityName}</span>
+												<span class="font-mono text-xs text-muted-foreground">
+													{s.startTimeLabel}
+												</span>
+											</div>
+											<span class="shrink-0 font-mono font-medium tabular-nums">
+												{formatDuration(s.durationSeconds)}
+											</span>
+										</a>
+									{:else}
+										<div
+											class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm"
+										>
+											<div class="flex min-w-0 items-center gap-2">
+												<span class="size-2 shrink-0 rounded-full {token.dotClass}"></span>
+												<span class="truncate font-medium">{s.activityName}</span>
+												<span class="font-mono text-xs text-muted-foreground">
+													{s.startTimeLabel}
+												</span>
+											</div>
+											<span class="shrink-0 font-mono font-medium tabular-nums">
+												{formatDuration(s.durationSeconds)}
 											</span>
 										</div>
-										<span class="shrink-0 font-mono font-medium tabular-nums">
-											{formatDuration(s.durationSeconds)}
-										</span>
-									</a>
+									{/if}
 								{/each}
 							</div>
 						{/if}
@@ -423,6 +440,12 @@
 												{#if ev.plannedMinutes}
 													<Badge variant="outline" class="font-mono font-normal tabular-nums">
 														{formatMinutes(ev.plannedMinutes)}
+													</Badge>
+												{/if}
+												{#if ev.categoryName}
+													{@const evCat = getCategoryColor(ev.categoryColor)}
+													<Badge variant="outline" class="font-normal {evCat.badgeClass}">
+														{ev.categoryName}
 													</Badge>
 												{/if}
 												<Badge variant="outline" class="font-normal">Event</Badge>

@@ -114,15 +114,6 @@
 									</Badge>
 								{/if}
 
-								{#if item.isAfterMidnight}
-									<Badge
-										variant="outline"
-										class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
-									>
-										After midnight
-									</Badge>
-								{/if}
-
 								{#if item.isPulledEarly}
 									<Badge variant="secondary" class="h-5 px-1.5 text-[11px]">Pulled early</Badge>
 								{/if}

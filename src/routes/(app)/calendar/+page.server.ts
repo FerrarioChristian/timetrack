@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const view: 'month' | 'week' = viewParam === 'week' ? 'week' : 'month';
 	const dateParam = url.searchParams.get('date');
 
-	const [calendar, userActivities] = await Promise.all([
+	const [calendar, userActivities, userCategories] = await Promise.all([
 		getCalendarRangeView({
 			userId: user.id,
 			timeZone: user.timezone,
@@ -39,7 +39,12 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			.from(activities)
 			.leftJoin(categories, eq(activities.categoryId, categories.id))
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
-			.orderBy(asc(activities.name))
+			.orderBy(asc(activities.name)),
+		db
+			.select({ id: categories.id, name: categories.name, color: categories.color })
+			.from(categories)
+			.where(eq(categories.userId, user.id))
+			.orderBy(asc(categories.name))
 	]);
 
 	return {
@@ -47,7 +52,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		activities: userActivities.map((a) => ({
 			...a,
 			categoryColor: a.categoryColor ?? 'slate'
-		}))
+		})),
+		categories: userCategories
 	};
 };
 
@@ -61,6 +67,7 @@ export const actions: Actions = {
 			plannedHours: fd.get('plannedHours') || null,
 			plannedMinutes: fd.get('plannedMinutes') || null,
 			activityId: fd.get('activityId') || null,
+			categoryId: fd.get('categoryId') || null,
 			startTime: fd.get('startTime') || null,
 			notes: fd.get('notes') || null
 		});
@@ -84,6 +91,7 @@ export const actions: Actions = {
 			itemType: parsed.data.itemType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT',
 			plannedMinutes,
 			activityId: parsed.data.activityId,
+			categoryId: parsed.data.categoryId,
 			startTime: parsed.data.startTime || null,
 			notes: parsed.data.notes
 		});
@@ -126,6 +134,7 @@ export const actions: Actions = {
 			plannedHours: fd.get('plannedHours') || null,
 			plannedMinutes: fd.get('plannedMinutes') || null,
 			activityId: fd.get('activityId') || null,
+			categoryId: fd.get('categoryId') || null,
 			startTime: fd.get('startTime') || null,
 			notes: fd.get('notes') || null
 		});
@@ -149,6 +158,7 @@ export const actions: Actions = {
 			itemType: parsed.data.itemType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT',
 			plannedMinutes,
 			activityId: parsed.data.activityId,
+			categoryId: parsed.data.categoryId,
 			startTime: parsed.data.startTime || null,
 			notes: parsed.data.notes
 		});

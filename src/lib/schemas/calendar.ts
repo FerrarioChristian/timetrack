@@ -8,6 +8,7 @@ export const dailyPlanItemSchema = z
 		plannedHours: z.coerce.number().min(0).max(24).optional().nullable(),
 		plannedMinutes: z.coerce.number().int().min(0).max(1440).optional().nullable(),
 		activityId: z.string().uuid().optional().nullable(),
+		categoryId: z.string().uuid().optional().nullable(),
 		startTime: z
 			.string()
 			.trim()

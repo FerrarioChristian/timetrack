@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gte, isNull, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
@@ -172,6 +173,8 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	const dayStartUtc = dayCycle.activeWindowStartUtc;
 	const dayEndUtc = dayCycle.activeWindowEndUtc;
 
+	const planCategories = alias(categories, 'plan_categories');
+
 	const [
 		todaySessions,
 		todayRoutineEntries,
@@ -187,6 +190,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 	] = await Promise.all([
 		db
 			.select({
+				planItemId: activitySessions.planItemId,
 				startAt: activitySessions.startAt,
 				endAt: activitySessions.endAt
 			})
@@ -224,11 +228,15 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				planCategoryId: dailyPlanItems.categoryId,
+				planCategoryName: planCategories.name,
+				planCategoryColor: planCategories.color,
 				notes: dailyPlanItems.notes
 			})
 			.from(dailyPlanItems)
 			.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
 			.leftJoin(categories, eq(activities.categoryId, categories.id))
+			.leftJoin(planCategories, eq(dailyPlanItems.categoryId, planCategories.id))
 			.where(and(eq(dailyPlanItems.userId, user.id), eq(dailyPlanItems.date, todayStr)))
 			.orderBy(asc(dailyPlanItems.sortOrder), asc(dailyPlanItems.createdAt)),
 		getSleepSummary(user.id, user.timezone, todayStr),
@@ -297,12 +305,25 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		completed: p.completed,
 		activityId: p.activityId,
 		activityName: p.activityName,
-		categoryId: p.categoryId,
-		categoryName: p.categoryName,
-		categoryColor: p.categoryColor ?? 'slate',
+		categoryId: p.categoryId ?? p.planCategoryId ?? null,
+		categoryName: p.categoryName ?? p.planCategoryName ?? null,
+		categoryColor: p.categoryColor ?? p.planCategoryColor ?? 'slate',
 		focusLevel: p.activityFocus ?? (p.itemType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
 		notes: p.notes
 	}));
+
+	const planItemTrackedSecondsMap = new Map<string, number>();
+	for (const s of todaySessions) {
+		if (!s.planItemId) continue;
+		const startMs = Math.max(s.startAt.getTime(), dayStartUtc.getTime());
+		const endMs = Math.min((s.endAt ?? now).getTime(), dayEndUtc.getTime());
+		if (endMs > startMs) {
+			planItemTrackedSecondsMap.set(
+				s.planItemId,
+				(planItemTrackedSecondsMap.get(s.planItemId) ?? 0) + Math.floor((endMs - startMs) / 1000)
+			);
+		}
+	}
 
 	const activityCategoryMap = new Map(userActivities.map((a) => [a.id, a.categoryId]));
 
@@ -483,7 +504,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			categoryColor: p.categoryColor,
 			focusLevel: p.focusLevel,
 			estimatedMinutes: p.plannedMinutes,
-			trackedSeconds: 0,
+			trackedSeconds: planItemTrackedSecondsMap.get(p.id) ?? 0,
 			completed: false,
 			isOverdue: false,
 			daysOverdue: 0,

@@ -4,6 +4,7 @@ import {
 	activities,
 	activitySessions,
 	categories,
+	dailyPlanItems,
 	goals,
 	type GoalPeriod,
 	type GoalType
@@ -72,11 +73,13 @@ export async function listGoalsWithProgress(
 			.select({
 				activityId: activitySessions.activityId,
 				categoryId: activities.categoryId,
+				planCategoryId: dailyPlanItems.categoryId,
 				startAt: activitySessions.startAt,
 				endAt: activitySessions.endAt
 			})
 			.from(activitySessions)
-			.innerJoin(activities, eq(activitySessions.activityId, activities.id))
+			.leftJoin(activities, eq(activitySessions.activityId, activities.id))
+			.leftJoin(dailyPlanItems, eq(activitySessions.planItemId, dailyPlanItems.id))
 			.where(
 				and(
 					eq(activitySessions.userId, userId),
@@ -87,7 +90,12 @@ export async function listGoalsWithProgress(
 	]);
 
 	const unifiedSessions = [
-		...sessionRows,
+		...sessionRows.map((s) => ({
+			activityId: s.activityId ?? '',
+			categoryId: s.categoryId ?? s.planCategoryId ?? null,
+			startAt: s.startAt,
+			endAt: s.endAt
+		})),
 		...routineEntries.map((r) => ({
 			activityId: '',
 			categoryId: r.categoryId,

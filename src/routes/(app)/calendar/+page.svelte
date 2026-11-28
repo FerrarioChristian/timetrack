@@ -100,6 +100,7 @@
 			title: ev.title,
 			itemType: 'EVENT',
 			plannedMinutes: ev.plannedMinutes,
+			categoryId: ev.categoryId,
 			startTime: ev.startTime,
 			notes: ev.notes
 		};
@@ -112,6 +113,7 @@
 	bind:open={planDialogOpen}
 	defaultDate={planDefaultDate || data.calendar.todayStr}
 	activities={data.activities}
+	categories={data.categories}
 	editing={editingPlan}
 	onClose={() => {
 		planDialogOpen = false;

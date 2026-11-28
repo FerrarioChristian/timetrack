@@ -25,6 +25,7 @@
 		itemType: DailyPlanType;
 		plannedMinutes?: number | null;
 		activityId?: string | null;
+		categoryId?: string | null;
 		startTime?: string | null;
 		notes?: string | null;
 	}
@@ -41,17 +42,30 @@
 			categoryColor?: string;
 			defaultEstimatedMinutes?: number | null;
 		}>;
+		categories: Array<{
+			id: string;
+			name: string;
+			color: string;
+		}>;
 		editing?: PlanItemFormData | null;
 		onClose: () => void;
 	}
 
-	let { open = $bindable(), defaultDate, activities, editing = null, onClose }: Props = $props();
+	let {
+		open = $bindable(),
+		defaultDate,
+		activities,
+		categories,
+		editing = null,
+		onClose
+	}: Props = $props();
 
 	let date = $state('');
 	let mode = $state<DialogMode>('WORK_BLOCK');
 	let title = $state('');
 	let durationMinutes = $state('60');
 	let activityId = $state('');
+	let categoryId = $state('__none__');
 	let startTime = $state('');
 	let timeSlot = $state<TimeSlot>('FLEXIBLE');
 	let notes = $state('');
@@ -66,6 +80,15 @@
 		}))
 	);
 
+	let categoryOptions = $derived<ComboboxOption[]>([
+		{ value: '__none__', label: m.common_none() },
+		...categories.map((c) => ({
+			value: c.id,
+			label: c.name,
+			dotClass: getCategoryColor(c.color).dotClass
+		}))
+	]);
+
 	function defaultDurationForActivity(id: string, fallback: string): string {
 		const found = activities.find((a) => a.id === id);
 		return found?.defaultEstimatedMinutes ? String(found.defaultEstimatedMinutes) : fallback;
@@ -79,6 +102,7 @@
 				title = editing.title;
 				durationMinutes = editing.plannedMinutes ? String(editing.plannedMinutes) : '';
 				activityId = editing.activityId || activities[0]?.id || '';
+				categoryId = editing.categoryId || '__none__';
 				startTime = editing.startTime ?? '';
 				timeSlot = 'FLEXIBLE';
 				notes = editing.notes ?? '';
@@ -88,6 +112,7 @@
 				mode = 'WORK_BLOCK';
 				title = '';
 				activityId = firstId;
+				categoryId = '__none__';
 				durationMinutes = defaultDurationForActivity(firstId, '60');
 				startTime = '';
 				timeSlot = 'FLEXIBLE';
@@ -144,6 +169,11 @@
 				value={mode === 'WORK_BLOCK' ? 'WORK_TARGET' : 'EVENT'}
 			/>
 			<input type="hidden" name="activityId" value={mode === 'EVENT' ? '' : activityId} />
+			<input
+				type="hidden"
+				name="categoryId"
+				value={mode === 'EVENT' && categoryId !== '__none__' ? categoryId : ''}
+			/>
 			<input type="hidden" name="timeSlot" value={timeSlot} />
 
 			<div class="grid gap-2 {editing?.id ? 'grid-cols-2' : 'grid-cols-3'}">
@@ -229,6 +259,20 @@
 						placeholder={mode === 'TODO'
 							? 'e.g. Build Calendar dialog'
 							: 'e.g. Dentist appointment / Team sync'}
+					/>
+				</div>
+			{/if}
+
+			{#if mode === 'EVENT' && categories.length > 0}
+				<div class="space-y-1.5">
+					<Label for="plan-cat">Category ({m.common_optional()})</Label>
+					<Combobox
+						id="plan-cat"
+						bind:value={categoryId}
+						options={categoryOptions}
+						placeholder={m.common_none()}
+						searchPlaceholder="Search categories..."
+						class="w-full"
 					/>
 				</div>
 			{/if}

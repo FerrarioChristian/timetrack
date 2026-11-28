@@ -83,6 +83,7 @@ export const actions: Actions = {
 
 		const rawTime = String(fd.get('startTime') ?? '').trim();
 		const startTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : null;
+		const categoryId = String(fd.get('categoryId') ?? '').trim() || null;
 		const notes = String(fd.get('notes') ?? '').trim() || null;
 
 		await createPlanItem(user.id, {
@@ -91,6 +92,7 @@ export const actions: Actions = {
 			itemType,
 			plannedMinutes,
 			activityId: itemType === 'WORK_TARGET' ? activityId : null,
+			categoryId: itemType === 'EVENT' ? categoryId : null,
 			startTime,
 			notes
 		});

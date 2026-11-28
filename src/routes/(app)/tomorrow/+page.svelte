@@ -2,8 +2,6 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Briefcase from '@lucide/svelte/icons/briefcase';
-	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
@@ -575,25 +573,10 @@
 		onOpenSchedule={() => (scheduleDialogOpen = true)}
 	/>
 
-	<!-- Quick Add + Filter Toolbar -->
+	<!-- Filter & Add Toolbar -->
 	<div class="flex flex-wrap items-center justify-between gap-2.5">
-		<div class="flex flex-wrap items-center gap-1.5">
-			<Button size="sm" onclick={() => openQuickAdd('WORK_BLOCK')}>
-				<Briefcase class="size-3.5" />
-				Activity Block
-			</Button>
-			<Button size="sm" variant="outline" onclick={() => openQuickAdd('TODO')}>
-				<Plus class="size-4" />
-				Activity Todo
-			</Button>
-			<Button size="sm" variant="outline" onclick={() => openQuickAdd('EVENT')}>
-				<CalendarClock class="size-3.5" />
-				Event
-			</Button>
-		</div>
-
-		<div class="flex flex-wrap items-center gap-2">
-			<div class="relative w-48 sm:w-56">
+		<div class="flex flex-1 flex-wrap items-center gap-2">
+			<div class="relative min-w-48 flex-1 sm:max-w-xs">
 				<Search
 					class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
 				/>
@@ -606,7 +589,7 @@
 			</div>
 
 			<Select.Root type="single" bind:value={selectedType}>
-				<Select.Trigger size="sm" class="min-w-32" aria-label="Filter by type">
+				<Select.Trigger class="min-w-32" aria-label="Filter by type">
 					<span data-slot="select-value">{typeTriggerLabel}</span>
 				</Select.Trigger>
 				<Select.Content>
@@ -629,7 +612,7 @@
 			{/if}
 
 			<Select.Root type="multiple" bind:value={selectedFocusLevels}>
-				<Select.Trigger size="sm" class="min-w-32" aria-label="Filter by focus">
+				<Select.Trigger class="min-w-32" aria-label="Filter by focus">
 					<span data-slot="select-value" class="flex items-center gap-1.5 truncate">
 						{#if selectedFocusLevels.length > 0 && selectedFocusLevels.length < FOCUS_LEVELS.length}
 							<span class="flex items-center gap-1">
@@ -672,6 +655,11 @@
 				<Button variant="ghost" size="xs" onclick={clearFilters}>Reset</Button>
 			{/if}
 		</div>
+
+		<Button onclick={() => openQuickAdd('WORK_BLOCK')}>
+			<Plus class="size-4" />
+			{m.common_add()}
+		</Button>
 	</div>
 
 	<div class="grid gap-8 lg:grid-cols-3">
@@ -1003,6 +991,7 @@
 	initialMode={quickAddMode}
 	tomorrowStr={data.tomorrow.tomorrowStr}
 	activities={data.tomorrow.activities}
+	categories={data.tomorrow.categories}
 	onClose={() => (quickAddOpen = false)}
 />
 

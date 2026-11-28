@@ -66,9 +66,11 @@
 		activeRoutineTimer ? routineTimer.getStatus(activeRoutineTimer) : null
 	);
 	let isActivityRunning = $derived(
-		item.kind !== 'ROUTINE' && item.activityId
-			? timerFlow.activeSessions.some((s) => s.activityId === item.activityId)
-			: false
+		item.kind === 'PLAN' && item.planItemId
+			? timerFlow.activeSessions.some((s) => s.planItemId === item.planItemId)
+			: item.kind !== 'ROUTINE' && item.activityId
+				? timerFlow.activeSessions.some((s) => s.activityId === item.activityId)
+				: false
 	);
 	let completedStepCount = $derived(
 		item.checklistItems.filter((s) => Boolean(checkedSteps[s.id])).length
@@ -84,6 +86,15 @@
 	});
 
 	function startActivityTimer() {
+		if (item.kind === 'PLAN' && item.planItemId) {
+			timerFlow.requestStartPlanItem({
+				planItemId: item.planItemId,
+				activityId: item.activityId,
+				title: item.title,
+				focusLevel: item.focusLevel
+			});
+			return;
+		}
 		if (!item.activityId) return;
 		timerFlow.requestStart({
 			activityId: item.activityId,
@@ -131,7 +142,7 @@
 									<Play class="size-3.5 fill-current" />
 								{/if}
 							</Button>
-						{:else if item.activityId}
+						{:else if item.activityId || item.planItemId}
 							{#if isActivityRunning}
 								<Button
 									type="button"
@@ -139,10 +150,12 @@
 									size="icon-sm"
 									disabled={timerFlow.busy}
 									onclick={() =>
-										timerFlow.requestStopByActivityId(
-											item.activityId!,
-											item.activityName ?? item.title
-										)}
+										item.kind === 'PLAN' && item.planItemId
+											? timerFlow.requestStopByPlanItemId(item.planItemId, item.title)
+											: timerFlow.requestStopByActivityId(
+													item.activityId!,
+													item.activityName ?? item.title
+												)}
 									class="mt-0.5 shrink-0"
 									title="Stop timer"
 									aria-label="Stop timer"
@@ -201,15 +214,6 @@
 
 								{#if isNext}
 									<Badge variant="default" class="h-5 px-1.5 text-[11px]">Up next</Badge>
-								{/if}
-
-								{#if item.isAfterMidnight}
-									<Badge
-										variant="outline"
-										class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
-									>
-										After midnight
-									</Badge>
 								{/if}
 
 								{#if item.isOverdue}

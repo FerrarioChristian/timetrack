@@ -27,7 +27,8 @@ export interface FocusConflictItem {
 type PendingStartPayload =
 	| {
 			kind: 'ACTIVITY';
-			activityId: string;
+			activityId: string | null;
+			planItemId?: string | null;
 			activityName: string;
 			focusLevel: FocusLevel;
 			todoId?: string | null;
@@ -74,7 +75,7 @@ class TimerFlowStore {
 		const activityItems: FocusConflictItem[] = this.activeSessions.map((s) => ({
 			id: s.id,
 			kind: 'ACTIVITY',
-			activityId: s.activityId,
+			activityId: s.activityId ?? s.planItemId ?? s.id,
 			activityName: s.activityName,
 			focusLevel: s.focusLevel
 		}));
@@ -104,6 +105,22 @@ class TimerFlowStore {
 			focusLevel: req.focusLevel,
 			todoId: req.preselectedTodoId ?? null,
 			pomodoroMinutes: req.pomodoroMinutes ?? null
+		});
+	}
+
+	async requestStartPlanItem(req: {
+		planItemId: string;
+		activityId?: string | null;
+		title: string;
+		focusLevel: FocusLevel;
+	}) {
+		if (this.busy) return;
+		await this.proceedStart({
+			kind: 'ACTIVITY',
+			activityId: req.activityId ?? null,
+			planItemId: req.planItemId,
+			activityName: req.title,
+			focusLevel: req.focusLevel
 		});
 	}
 
@@ -159,7 +176,7 @@ class TimerFlowStore {
 		const compat = checkFocusCompatibility(
 			this.activeFocusItems,
 			payload.focusLevel,
-			payload.activityId
+			payload.activityId ?? payload.planItemId ?? undefined
 		);
 		if (!compat.compatible) {
 			this.pendingStart = payload;
@@ -233,7 +250,8 @@ class TimerFlowStore {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({
-					activityId: payload.activityId,
+					activityId: payload.planItemId ? null : payload.activityId,
+					planItemId: payload.planItemId ?? null,
 					todoId: payload.todoId ?? null,
 					newTodoTitle: payload.newTodoTitle ?? null,
 					stopActivityIds,
@@ -266,10 +284,33 @@ class TimerFlowStore {
 		this.requestStop({
 			id: activityId,
 			activityId,
+			planItemId: null,
 			activityName: fallbackName,
 			categoryName: null,
 			categoryColor: 'slate',
 			focusLevel: 'HIGH',
+			todoId: null,
+			todoTitle: null,
+			startAt: new Date().toISOString(),
+			pomodoroDurationMinutes: null,
+			pomodoroEndAt: null
+		});
+	}
+
+	requestStopByPlanItemId(planItemId: string, fallbackName: string) {
+		const found = this.activeSessions.find((s) => s.planItemId === planItemId);
+		if (found) {
+			this.requestStop(found);
+			return;
+		}
+		this.requestStop({
+			id: planItemId,
+			activityId: null,
+			planItemId,
+			activityName: fallbackName,
+			categoryName: null,
+			categoryColor: 'slate',
+			focusLevel: 'MEDIUM',
 			todoId: null,
 			todoTitle: null,
 			startAt: new Date().toISOString(),
@@ -287,9 +328,11 @@ class TimerFlowStore {
 	}) {
 		if (!this.stoppingSession || this.busy) return;
 		const session = this.stoppingSession;
+		const targetId = session.activityId ?? session.planItemId;
+		if (!targetId) return;
 		this.busy = true;
 		try {
-			const res = await fetch(`/api/sessions/${session.activityId}/stop`, {
+			const res = await fetch(`/api/sessions/${targetId}/stop`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(opts ?? {})

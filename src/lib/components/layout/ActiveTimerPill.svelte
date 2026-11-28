@@ -32,7 +32,8 @@
 		{@const nowMs = liveClock.nowMs}
 		{@const s = activeSessions[0]}
 		{@const focus = getFocusMeta(s.focusLevel)}
-		{@const pomoRem = s.pomodoroEndAt ? pomodoro.getRemainingForActivity(s.activityId, nowMs) : 0}
+		{@const pomoRem =
+			s.pomodoroEndAt && s.activityId ? pomodoro.getRemainingForActivity(s.activityId, nowMs) : 0}
 		<div
 			class="flex h-8 items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 pr-1 pl-3 text-xs text-emerald-700 dark:text-emerald-300"
 		>
@@ -42,22 +43,28 @@
 				></span>
 				<span class="relative inline-flex size-2 rounded-full {focus.dotClass}"></span>
 			</span>
-			<a
-				href="/activities/{s.activityId}"
-				class="max-w-32 truncate font-medium hover:underline sm:max-w-48"
-			>
-				{s.activityName}
-				{#if s.todoTitle}
-					<span class="font-normal opacity-80">· {s.todoTitle}</span>
-				{/if}
-			</a>
+			{#if s.activityId}
+				<a
+					href="/activities/{s.activityId}"
+					class="max-w-32 truncate font-medium hover:underline sm:max-w-48"
+				>
+					{s.activityName}
+					{#if s.todoTitle}
+						<span class="font-normal opacity-80">· {s.todoTitle}</span>
+					{/if}
+				</a>
+			{:else}
+				<span class="max-w-32 truncate font-medium sm:max-w-48">
+					{s.activityName}
+				</span>
+			{/if}
 			<span class="font-medium tabular-nums">
 				{formatClock(getElapsedSeconds(s.startAt, nowMs))}
 			</span>
-			{#if s.pomodoroEndAt}
+			{#if s.pomodoroEndAt && s.activityId}
 				<button
 					type="button"
-					onclick={() => pomodoro.openForActivity(s.activityId, s.activityName)}
+					onclick={() => pomodoro.openForActivity(s.activityId!, s.activityName)}
 					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
 					title="Open Pomodoro countdown"
 				>
@@ -156,20 +163,28 @@
 					{#each activeSessions as s (s.id)}
 						{@const nowMs = liveClock.nowMs}
 						{@const focus = getFocusMeta(s.focusLevel)}
-						{@const pomoRem = s.pomodoroEndAt
-							? pomodoro.getRemainingForActivity(s.activityId, nowMs)
-							: 0}
+						{@const pomoRem =
+							s.pomodoroEndAt && s.activityId
+								? pomodoro.getRemainingForActivity(s.activityId, nowMs)
+								: 0}
 						<div
 							class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-muted/60"
 						>
 							<div class="min-w-0 flex-1">
-								<a
-									href="/activities/{s.activityId}"
-									class="flex items-center gap-1.5 truncate text-sm font-medium hover:underline"
-								>
-									<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
-									<span class="truncate">{s.activityName}</span>
-								</a>
+								{#if s.activityId}
+									<a
+										href="/activities/{s.activityId}"
+										class="flex items-center gap-1.5 truncate text-sm font-medium hover:underline"
+									>
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+										<span class="truncate">{s.activityName}</span>
+									</a>
+								{:else}
+									<div class="flex items-center gap-1.5 truncate text-sm font-medium">
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+										<span class="truncate">{s.activityName}</span>
+									</div>
+								{/if}
 								{#if s.todoTitle}
 									<p class="truncate text-xs text-muted-foreground">{s.todoTitle}</p>
 								{/if}

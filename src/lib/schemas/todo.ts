@@ -26,13 +26,18 @@ export const todoSchema = z.object({
 	focusLevelOverride: z.enum(['LOW', 'MEDIUM', 'HIGH']).optional().nullable()
 });
 
-export const startSessionApiSchema = z.object({
-	activityId: z.string().uuid(),
-	todoId: z.string().uuid().optional().nullable(),
-	newTodoTitle: z.string().trim().max(180).optional().nullable(),
-	stopActivityIds: z.array(z.string().uuid()).max(20).optional(),
-	pomodoroMinutes: z.number().int().min(1).max(240).nullable().optional()
-});
+export const startSessionApiSchema = z
+	.object({
+		activityId: z.string().uuid().optional().nullable(),
+		planItemId: z.string().uuid().optional().nullable(),
+		todoId: z.string().uuid().optional().nullable(),
+		newTodoTitle: z.string().trim().max(180).optional().nullable(),
+		stopActivityIds: z.array(z.string().uuid()).max(20).optional(),
+		pomodoroMinutes: z.number().int().min(1).max(240).nullable().optional()
+	})
+	.refine((d) => Boolean(d.activityId || d.planItemId), {
+		message: 'Activity or plan item is required'
+	});
 
 export const updatePomodoroSchema = z.object({
 	durationMinutes: z.number().int().min(1).max(240).optional(),

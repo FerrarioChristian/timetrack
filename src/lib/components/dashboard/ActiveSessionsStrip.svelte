@@ -40,19 +40,24 @@
 				{@const color = getCategoryColor(s.categoryColor)}
 				{@const focus = getFocusMeta(s.focusLevel)}
 				{@const elapsed = Math.max(0, Math.floor((nowMs - new Date(s.startAt).getTime()) / 1000))}
-				{@const pomoRem = s.pomodoroEndAt ? pomodoro.getRemainingForActivity(s.activityId) : 0}
+				{@const pomoRem =
+					s.pomodoroEndAt && s.activityId ? pomodoro.getRemainingForActivity(s.activityId) : 0}
 				<Card.Root class="gap-0 bg-emerald-500/5 py-0 ring-emerald-500/35">
 					<Card.Content class="flex items-center justify-between gap-2.5 px-3.5 py-2">
 						<div class="min-w-0 flex-1">
 							<div class="flex items-center gap-1.5">
 								<span class="size-1.5 shrink-0 rounded-full {focus.dotClass}" title={focus.label}
 								></span>
-								<a
-									href="/activities/{s.activityId}"
-									class="truncate text-sm font-medium hover:underline"
-								>
-									{s.activityName}
-								</a>
+								{#if s.activityId}
+									<a
+										href="/activities/{s.activityId}"
+										class="truncate text-sm font-medium hover:underline"
+									>
+										{s.activityName}
+									</a>
+								{:else}
+									<span class="truncate text-sm font-medium">{s.activityName}</span>
+								{/if}
 								{#if s.categoryName}
 									<Badge
 										variant="outline"
@@ -66,10 +71,10 @@
 								<span class="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
 									{formatClock(elapsed)}
 								</span>
-								{#if s.pomodoroEndAt}
+								{#if s.pomodoroEndAt && s.activityId}
 									<button
 										type="button"
-										onclick={() => pomodoro.openForActivity(s.activityId, s.activityName)}
+										onclick={() => pomodoro.openForActivity(s.activityId!, s.activityName)}
 										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
 										title="Open Pomodoro countdown"
 									>

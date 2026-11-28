@@ -122,6 +122,7 @@ export async function listActivitiesWithSummary(
 	>();
 
 	for (const s of sessionRows) {
+		if (!s.activityId) continue;
 		let entry = agg.get(s.activityId);
 		if (!entry) {
 			entry = { activeStart: null, activeTodoTitle: null, weekSec: 0, totalSec: 0 };

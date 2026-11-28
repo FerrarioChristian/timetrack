@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
@@ -143,6 +144,8 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 	const tomorrowStr = addDays(todayStr, 1);
 	const upcomingEndStr = addDays(tomorrowStr, 4);
 
+	const planCategories = alias(categories, 'plan_categories');
+
 	const [
 		routinesData,
 		tomorrowTodos,
@@ -183,11 +186,15 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				planCategoryId: dailyPlanItems.categoryId,
+				planCategoryName: planCategories.name,
+				planCategoryColor: planCategories.color,
 				notes: dailyPlanItems.notes
 			})
 			.from(dailyPlanItems)
 			.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
 			.leftJoin(categories, eq(activities.categoryId, categories.id))
+			.leftJoin(planCategories, eq(dailyPlanItems.categoryId, planCategories.id))
 			.where(and(eq(dailyPlanItems.userId, user.id), eq(dailyPlanItems.date, tomorrowStr)))
 			.orderBy(asc(dailyPlanItems.sortOrder), asc(dailyPlanItems.createdAt)),
 		db
@@ -370,9 +377,9 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			sortOrder: p.sortOrder,
 			title: p.itemType === 'WORK_TARGET' && p.activityName ? p.activityName : p.title,
 			subtitle: p.itemType === 'WORK_TARGET' ? 'Activity Block' : 'Event',
-			categoryId: p.categoryId,
-			categoryName: p.categoryName,
-			categoryColor: p.categoryColor ?? 'slate',
+			categoryId: p.categoryId ?? p.planCategoryId ?? null,
+			categoryName: p.categoryName ?? p.planCategoryName ?? null,
+			categoryColor: p.categoryColor ?? p.planCategoryColor ?? 'slate',
 			focusLevel,
 			estimatedMinutes: p.plannedMinutes,
 			isPulledEarly: false,

@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, isNull, lte, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/index.js';
 import {
 	activities,
@@ -46,6 +47,9 @@ export interface CalendarPlanEventView {
 	itemType: DailyPlanType;
 	plannedMinutes: number | null;
 	startTime: string | null;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryColor: string;
 	completed: boolean;
 	notes: string | null;
 	sortOrder: number;
@@ -53,7 +57,7 @@ export interface CalendarPlanEventView {
 
 export interface CalendarTrackedSessionView {
 	id: string;
-	activityId: string;
+	activityId: string | null;
 	activityName: string;
 	categoryName: string | null;
 	categoryColor: string;
@@ -191,6 +195,9 @@ export async function getCalendarRangeView(params: {
 	const fetchFromUtc = zonedDateTimeToUtc(addDays(gridStart, -1), 0, 0, 0, timeZone);
 	const fetchToUtc = zonedDateTimeToUtc(addDays(gridEnd, 1), 23, 59, 59, timeZone);
 
+	const planCategories = alias(categories, 'plan_categories');
+	const sessionPlanCategories = alias(categories, 'session_plan_categories');
+
 	const [planRows, sessionRows, routineEntries, routineBundle, plannedTodoRows, sleepMap] =
 		await Promise.all([
 			db
@@ -202,6 +209,9 @@ export async function getCalendarRangeView(params: {
 					plannedMinutes: dailyPlanItems.plannedMinutes,
 					activityId: dailyPlanItems.activityId,
 					activityName: activities.name,
+					categoryId: dailyPlanItems.categoryId,
+					categoryName: planCategories.name,
+					categoryColor: planCategories.color,
 					startTime: dailyPlanItems.startTime,
 					completed: dailyPlanItems.completed,
 					sortOrder: dailyPlanItems.sortOrder,
@@ -209,6 +219,7 @@ export async function getCalendarRangeView(params: {
 				})
 				.from(dailyPlanItems)
 				.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
+				.leftJoin(planCategories, eq(dailyPlanItems.categoryId, planCategories.id))
 				.where(
 					and(
 						eq(dailyPlanItems.userId, userId),
@@ -228,12 +239,17 @@ export async function getCalendarRangeView(params: {
 					activityName: activities.name,
 					categoryName: categories.name,
 					categoryColor: categories.color,
+					planTitle: dailyPlanItems.title,
+					planCategoryName: sessionPlanCategories.name,
+					planCategoryColor: sessionPlanCategories.color,
 					startAt: activitySessions.startAt,
 					endAt: activitySessions.endAt
 				})
 				.from(activitySessions)
-				.innerJoin(activities, eq(activitySessions.activityId, activities.id))
+				.leftJoin(activities, eq(activitySessions.activityId, activities.id))
 				.leftJoin(categories, eq(activities.categoryId, categories.id))
+				.leftJoin(dailyPlanItems, eq(activitySessions.planItemId, dailyPlanItems.id))
+				.leftJoin(sessionPlanCategories, eq(dailyPlanItems.categoryId, sessionPlanCategories.id))
 				.where(
 					and(
 						eq(activitySessions.userId, userId),
@@ -292,6 +308,9 @@ export async function getCalendarRangeView(params: {
 				itemType: p.itemType,
 				plannedMinutes: p.plannedMinutes,
 				startTime: p.startTime,
+				categoryId: p.categoryId,
+				categoryName: p.categoryName,
+				categoryColor: p.categoryColor ?? 'slate',
 				completed: p.completed,
 				notes: p.notes,
 				sortOrder: p.sortOrder
@@ -310,9 +329,9 @@ export async function getCalendarRangeView(params: {
 			list.push({
 				id: `${s.id}:${slice.date}`,
 				activityId: s.activityId,
-				activityName: s.activityName,
-				categoryName: s.categoryName,
-				categoryColor: s.categoryColor ?? 'slate',
+				activityName: s.activityName ?? s.planTitle ?? 'Event',
+				categoryName: s.categoryName ?? s.planCategoryName ?? null,
+				categoryColor: s.categoryColor ?? s.planCategoryColor ?? 'slate',
 				startTimeLabel:
 					slice.date === toLocalDateString(s.startAt, timeZone)
 						? formatTimeHm(s.startAt, timeZone)
@@ -418,6 +437,19 @@ async function verifyOwnedActivity(
 	return owned ?? null;
 }
 
+async function verifyOwnedCategory(
+	userId: string,
+	categoryId: string | null | undefined
+): Promise<string | null> {
+	if (!categoryId) return null;
+	const [owned] = await db
+		.select({ id: categories.id })
+		.from(categories)
+		.where(and(eq(categories.id, categoryId), eq(categories.userId, userId)))
+		.limit(1);
+	return owned ? owned.id : null;
+}
+
 export async function createPlanItem(
 	userId: string,
 	input: {
@@ -426,12 +458,15 @@ export async function createPlanItem(
 		itemType: DailyPlanType;
 		plannedMinutes?: number | null;
 		activityId?: string | null;
+		categoryId?: string | null;
 		startTime?: string | null;
 		notes?: string | null;
 	}
 ): Promise<{ id: string }> {
 	const ownedActivity =
 		input.itemType === 'WORK_TARGET' ? await verifyOwnedActivity(userId, input.activityId) : null;
+	const safeCategoryId =
+		input.itemType !== 'WORK_TARGET' ? await verifyOwnedCategory(userId, input.categoryId) : null;
 	const resolvedTitle =
 		input.itemType === 'WORK_TARGET' && ownedActivity
 			? ownedActivity.name
@@ -458,6 +493,7 @@ export async function createPlanItem(
 					? (input.plannedMinutes ?? 60)
 					: (input.plannedMinutes ?? null),
 			activityId: ownedActivity?.id ?? null,
+			categoryId: safeCategoryId,
 			startTime: input.startTime?.trim() || null,
 			notes: input.notes?.trim() || null,
 			sortOrder: nextSort
@@ -476,12 +512,15 @@ export async function updatePlanItem(
 		itemType: DailyPlanType;
 		plannedMinutes?: number | null;
 		activityId?: string | null;
+		categoryId?: string | null;
 		startTime?: string | null;
 		notes?: string | null;
 	}
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
 	const ownedActivity =
 		input.itemType === 'WORK_TARGET' ? await verifyOwnedActivity(userId, input.activityId) : null;
+	const safeCategoryId =
+		input.itemType !== 'WORK_TARGET' ? await verifyOwnedCategory(userId, input.categoryId) : null;
 	const resolvedTitle =
 		input.itemType === 'WORK_TARGET' && ownedActivity
 			? ownedActivity.name
@@ -499,6 +538,7 @@ export async function updatePlanItem(
 					? (input.plannedMinutes ?? 60)
 					: (input.plannedMinutes ?? null),
 			activityId: ownedActivity?.id ?? null,
+			categoryId: safeCategoryId,
 			startTime: input.startTime?.trim() || null,
 			notes: input.notes?.trim() || null
 		})

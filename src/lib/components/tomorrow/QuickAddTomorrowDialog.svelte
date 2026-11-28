@@ -30,6 +30,11 @@
 			focusLevel: FocusLevel;
 			defaultEstimatedMinutes: number | null;
 		}>;
+		categories: Array<{
+			id: string;
+			name: string;
+			color: string;
+		}>;
 		onClose: () => void;
 	}
 
@@ -38,11 +43,13 @@
 		initialMode = 'TODO',
 		tomorrowStr,
 		activities,
+		categories,
 		onClose
 	}: Props = $props();
 
 	let mode = $state<QuickAddMode>('TODO');
 	let activityId = $state('');
+	let categoryId = $state('__none__');
 	let title = $state('');
 	let durationMinutes = $state('45');
 	let startTime = $state('');
@@ -59,6 +66,15 @@
 		}))
 	);
 
+	let categoryOptions = $derived<ComboboxOption[]>([
+		{ value: '__none__', label: m.common_none() },
+		...categories.map((c) => ({
+			value: c.id,
+			label: c.name,
+			dotClass: getCategoryColor(c.color).dotClass
+		}))
+	]);
+
 	function defaultDurationForActivity(id: string, fallback: string): string {
 		const found = activities.find((a) => a.id === id);
 		return found?.defaultEstimatedMinutes ? String(found.defaultEstimatedMinutes) : fallback;
@@ -69,6 +85,7 @@
 			mode = initialMode;
 			const firstId = activities[0]?.id ?? '';
 			activityId = firstId;
+			categoryId = '__none__';
 			title = '';
 			durationMinutes =
 				initialMode === 'WORK_BLOCK'
@@ -172,6 +189,11 @@
 				value={mode === 'WORK_BLOCK' ? 'WORK_TARGET' : 'EVENT'}
 			/>
 			<input type="hidden" name="activityId" value={mode === 'EVENT' ? '' : activityId} />
+			<input
+				type="hidden"
+				name="categoryId"
+				value={mode === 'EVENT' && categoryId !== '__none__' ? categoryId : ''}
+			/>
 			<input type="hidden" name="timeSlot" value={timeSlot} />
 
 			{#if mode === 'TODO' || mode === 'WORK_BLOCK'}
@@ -206,6 +228,20 @@
 						placeholder={mode === 'TODO'
 							? 'e.g. Build Tomorrow planner page'
 							: 'e.g. Dentist appointment / Call Marco'}
+					/>
+				</div>
+			{/if}
+
+			{#if mode === 'EVENT' && categories.length > 0}
+				<div class="space-y-1.5">
+					<Label for="qa-category">Category ({m.common_optional()})</Label>
+					<Combobox
+						id="qa-category"
+						bind:value={categoryId}
+						options={categoryOptions}
+						placeholder={m.common_none()}
+						searchPlaceholder="Search categories..."
+						class="w-full"
 					/>
 				</div>
 			{/if}
