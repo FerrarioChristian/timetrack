@@ -343,7 +343,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 		});
 	}
 
-	// 3. Daily plan items (Work Blocks + Events / Reminders) for tomorrow
+	// 3. Daily plan items (Activity Blocks + Events) for tomorrow
 	for (const p of tomorrowPlanRows) {
 		if (p.completed) continue;
 		const time = p.startTime;
@@ -368,14 +368,8 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, rollover) : false,
 			timeSlot: 'FLEXIBLE',
 			sortOrder: p.sortOrder,
-			title: p.title,
-			subtitle:
-				p.activityName ??
-				(p.itemType === 'WORK_TARGET'
-					? 'Work Block'
-					: p.itemType === 'EVENT'
-						? 'Event'
-						: 'Reminder'),
+			title: p.itemType === 'WORK_TARGET' && p.activityName ? p.activityName : p.title,
+			subtitle: p.itemType === 'WORK_TARGET' ? 'Activity Block' : 'Event',
 			categoryId: p.categoryId,
 			categoryName: p.categoryName,
 			categoryColor: p.categoryColor ?? 'slate',

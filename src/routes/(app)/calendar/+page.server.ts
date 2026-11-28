@@ -2,8 +2,9 @@ import { fail } from '@sveltejs/kit';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
-import { activities } from '#lib/server/db/schema.js';
+import { activities, categories } from '#lib/server/db/schema.js';
 import { dailyPlanItemSchema } from '#lib/schemas/calendar.js';
+import { todoSchema } from '#lib/schemas/todo.js';
 import {
 	createPlanItem,
 	deletePlanItem,
@@ -12,7 +13,7 @@ import {
 	updatePlanItem
 } from '#lib/server/services/calendar.service.js';
 import { completeRoutine } from '#lib/server/services/routine.service.js';
-import { toggleTodoStatus } from '#lib/server/services/todo.service.js';
+import { createTodo, toggleTodoStatus } from '#lib/server/services/todo.service.js';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = locals.user!;
@@ -28,15 +29,25 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			anchorDate: dateParam
 		}),
 		db
-			.select({ id: activities.id, name: activities.name })
+			.select({
+				id: activities.id,
+				name: activities.name,
+				categoryName: categories.name,
+				categoryColor: categories.color,
+				defaultEstimatedMinutes: activities.defaultEstimatedMinutes
+			})
 			.from(activities)
+			.leftJoin(categories, eq(activities.categoryId, categories.id))
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
 			.orderBy(asc(activities.name))
 	]);
 
 	return {
 		calendar,
-		activities: userActivities
+		activities: userActivities.map((a) => ({
+			...a,
+			categoryColor: a.categoryColor ?? 'slate'
+		}))
 	};
 };
 
@@ -45,7 +56,7 @@ export const actions: Actions = {
 		const fd = await request.formData();
 		const parsed = dailyPlanItemSchema.safeParse({
 			date: fd.get('date'),
-			title: fd.get('title'),
+			title: fd.get('title') ?? '',
 			itemType: fd.get('itemType'),
 			plannedHours: fd.get('plannedHours') || null,
 			plannedMinutes: fd.get('plannedMinutes') || null,
@@ -57,17 +68,20 @@ export const actions: Actions = {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
 		}
 
+		const resolvedMinutes =
+			parsed.data.plannedMinutes && parsed.data.plannedMinutes > 0
+				? parsed.data.plannedMinutes
+				: parsed.data.plannedHours && parsed.data.plannedHours > 0
+					? Math.round(parsed.data.plannedHours * 60)
+					: null;
+
 		const plannedMinutes =
-			parsed.data.itemType === 'WORK_TARGET'
-				? parsed.data.plannedMinutes && parsed.data.plannedMinutes > 0
-					? parsed.data.plannedMinutes
-					: Math.round((parsed.data.plannedHours ?? 1) * 60)
-				: null;
+			parsed.data.itemType === 'WORK_TARGET' ? (resolvedMinutes ?? 60) : resolvedMinutes;
 
 		await createPlanItem(locals.user!.id, {
 			date: parsed.data.date,
 			title: parsed.data.title,
-			itemType: parsed.data.itemType,
+			itemType: parsed.data.itemType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT',
 			plannedMinutes,
 			activityId: parsed.data.activityId,
 			startTime: parsed.data.startTime || null,
@@ -76,12 +90,38 @@ export const actions: Actions = {
 		return { ok: true };
 	},
 
+	createCalendarTodo: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const activityId = String(fd.get('activityId') ?? '').trim();
+		if (!activityId) return fail(400, { error: 'Select an activity' });
+		const plannedDate = String(fd.get('date') ?? '').trim();
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(plannedDate)) {
+			return fail(400, { error: 'Invalid date' });
+		}
+
+		const parsed = todoSchema.safeParse({
+			title: fd.get('title'),
+			notes: fd.get('notes') || null,
+			estimatedMinutes: fd.get('plannedMinutes') || null,
+			plannedDate,
+			timeSlot: fd.get('timeSlot') || 'FLEXIBLE',
+			preferredTime: fd.get('startTime') || null
+		});
+		if (!parsed.success) {
+			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid todo' });
+		}
+
+		const res = await createTodo(locals.user!.id, activityId, parsed.data);
+		if (!res.ok) return fail(404, { error: 'Activity not found' });
+		return { ok: true };
+	},
+
 	updatePlanItem: async ({ locals, request }) => {
 		const fd = await request.formData();
 		const id = String(fd.get('id') ?? '');
 		const parsed = dailyPlanItemSchema.safeParse({
 			date: fd.get('date'),
-			title: fd.get('title'),
+			title: fd.get('title') ?? '',
 			itemType: fd.get('itemType'),
 			plannedHours: fd.get('plannedHours') || null,
 			plannedMinutes: fd.get('plannedMinutes') || null,
@@ -93,17 +133,20 @@ export const actions: Actions = {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
 		}
 
+		const resolvedMinutes =
+			parsed.data.plannedMinutes && parsed.data.plannedMinutes > 0
+				? parsed.data.plannedMinutes
+				: parsed.data.plannedHours && parsed.data.plannedHours > 0
+					? Math.round(parsed.data.plannedHours * 60)
+					: null;
+
 		const plannedMinutes =
-			parsed.data.itemType === 'WORK_TARGET'
-				? parsed.data.plannedMinutes && parsed.data.plannedMinutes > 0
-					? parsed.data.plannedMinutes
-					: Math.round((parsed.data.plannedHours ?? 1) * 60)
-				: null;
+			parsed.data.itemType === 'WORK_TARGET' ? (resolvedMinutes ?? 60) : resolvedMinutes;
 
 		const res = await updatePlanItem(locals.user!.id, id, {
 			date: parsed.data.date,
 			title: parsed.data.title,
-			itemType: parsed.data.itemType,
+			itemType: parsed.data.itemType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT',
 			plannedMinutes,
 			activityId: parsed.data.activityId,
 			startTime: parsed.data.startTime || null,

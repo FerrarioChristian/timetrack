@@ -86,6 +86,7 @@
 			title: wt.title,
 			itemType: 'WORK_TARGET',
 			plannedMinutes: wt.plannedMinutes,
+			startTime: wt.startTime,
 			activityId: wt.activityId,
 			notes: wt.notes
 		};
@@ -97,7 +98,8 @@
 			id: ev.id,
 			date: ev.date,
 			title: ev.title,
-			itemType: ev.itemType,
+			itemType: 'EVENT',
+			plannedMinutes: ev.plannedMinutes,
 			startTime: ev.startTime,
 			notes: ev.notes
 		};

@@ -578,17 +578,17 @@
 	<!-- Quick Add + Filter Toolbar -->
 	<div class="flex flex-wrap items-center justify-between gap-2.5">
 		<div class="flex flex-wrap items-center gap-1.5">
-			<Button size="sm" onclick={() => openQuickAdd('TODO')}>
+			<Button size="sm" onclick={() => openQuickAdd('WORK_BLOCK')}>
+				<Briefcase class="size-3.5" />
+				Activity Block
+			</Button>
+			<Button size="sm" variant="outline" onclick={() => openQuickAdd('TODO')}>
 				<Plus class="size-4" />
 				Activity Todo
 			</Button>
-			<Button size="sm" variant="outline" onclick={() => openQuickAdd('WORK_BLOCK')}>
-				<Briefcase class="size-3.5" />
-				Work Block
-			</Button>
 			<Button size="sm" variant="outline" onclick={() => openQuickAdd('EVENT')}>
 				<CalendarClock class="size-3.5" />
-				Event / Reminder
+				Event
 			</Button>
 		</div>
 
@@ -1014,20 +1014,20 @@
 >
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Set time for "{changeTimeTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Title>Set start time for "{changeTimeTarget?.title ?? ''}"</Dialog.Title>
 			<Dialog.Description>
-				Assign a time block for tomorrow, or clear the time to move it to Anytime Tomorrow.
+				Assign a start time for tomorrow, or clear it to move the item to Anytime Tomorrow.
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="space-y-2 py-2">
-			<Label>Time</Label>
+			<Label>Start time</Label>
 			<TimePicker bind:value={changeTimeValue} placeholder="HH:MM (optional)" class="w-full" />
 		</div>
 		<Dialog.Footer>
 			<Button type="button" variant="ghost" onclick={() => (changeTimeTarget = null)}>
 				{m.common_cancel()}
 			</Button>
-			<Button type="button" onclick={submitChangeTime}>Save time</Button>
+			<Button type="button" onclick={submitChangeTime}>Save start time</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
@@ -1040,20 +1040,20 @@
 >
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Edit estimate for "{editEstimateTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Title>Edit duration for "{editEstimateTarget?.title ?? ''}"</Dialog.Title>
 			<Dialog.Description>
-				Adjust the estimated duration in minutes to keep tomorrow's workload realistic.
+				Adjust the duration in minutes to keep tomorrow's workload realistic.
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="space-y-2 py-2">
-			<Label for="edit-est-min">Duration (minutes)</Label>
+			<Label for="edit-est-min">Duration (min)</Label>
 			<Input id="edit-est-min" type="number" min={1} max={720} bind:value={editEstimateMinutes} />
 		</div>
 		<Dialog.Footer>
 			<Button type="button" variant="ghost" onclick={() => (editEstimateTarget = null)}>
 				{m.common_cancel()}
 			</Button>
-			<Button type="button" onclick={submitEditEstimate}>Save estimate</Button>
+			<Button type="button" onclick={submitEditEstimate}>Save duration</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

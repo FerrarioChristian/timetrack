@@ -61,12 +61,18 @@ export const actions: Actions = {
 		);
 		const tomorrowStr = addDays(activeDateStr, 1);
 
-		const title = String(fd.get('title') ?? '').trim();
-		if (!title) return fail(400, { error: 'Title is required' });
-
 		const rawType = String(fd.get('itemType') ?? 'EVENT');
 		const itemType = rawType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT';
-		const rawMinutes = String(fd.get('estimatedMinutes') ?? '').trim();
+		const activityId = String(fd.get('activityId') ?? '').trim() || null;
+		const title = String(fd.get('title') ?? '').trim();
+
+		if (itemType === 'WORK_TARGET') {
+			if (!activityId) return fail(400, { error: 'Select an activity' });
+		} else if (!title) {
+			return fail(400, { error: 'Title is required' });
+		}
+
+		const rawMinutes = String(fd.get('durationMinutes') ?? fd.get('estimatedMinutes') ?? '').trim();
 		const parsedMinutes = rawMinutes ? Math.round(Number(rawMinutes)) : null;
 		const plannedMinutes =
 			parsedMinutes && Number.isFinite(parsedMinutes) && parsedMinutes > 0
@@ -77,7 +83,6 @@ export const actions: Actions = {
 
 		const rawTime = String(fd.get('startTime') ?? '').trim();
 		const startTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : null;
-		const activityId = String(fd.get('activityId') ?? '').trim() || null;
 		const notes = String(fd.get('notes') ?? '').trim() || null;
 
 		await createPlanItem(user.id, {

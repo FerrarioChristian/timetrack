@@ -159,7 +159,7 @@
 										variant="outline"
 										class="h-5 border-blue-500/30 bg-blue-500/10 px-1.5 text-[11px] font-medium text-blue-700 dark:text-blue-300"
 									>
-										Work Block{item.activityName ? ` · ${item.activityName}` : ''}
+										Activity Block
 									</Badge>
 								{:else}
 									<Badge
@@ -182,10 +182,10 @@
 									type="button"
 									onclick={() => onEditEstimate(item)}
 									class="inline-flex items-center gap-1 rounded px-1 py-0.5 tabular-nums transition-colors hover:bg-muted hover:text-foreground"
-									title="Edit duration estimate"
+									title="Edit duration"
 								>
 									<Clock class="size-3" />
-									{item.estimatedMinutes ? `~${item.estimatedMinutes}m` : '+ Est'}
+									{item.estimatedMinutes ? `~${item.estimatedMinutes}m` : '+ Duration'}
 								</button>
 								{#if !showTimeColumn && item.timeSlot !== 'FLEXIBLE'}
 									<span>{getTimeSlotMeta(item.timeSlot).label}</span>

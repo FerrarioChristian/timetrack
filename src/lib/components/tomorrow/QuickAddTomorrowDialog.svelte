@@ -44,7 +44,7 @@
 	let mode = $state<QuickAddMode>('TODO');
 	let activityId = $state('');
 	let title = $state('');
-	let estimatedMinutes = $state('45');
+	let durationMinutes = $state('45');
 	let startTime = $state('');
 	let timeSlot = $state<TimeSlot>('FLEXIBLE');
 	let notes = $state('');
@@ -59,12 +59,23 @@
 		}))
 	);
 
+	function defaultDurationForActivity(id: string, fallback: string): string {
+		const found = activities.find((a) => a.id === id);
+		return found?.defaultEstimatedMinutes ? String(found.defaultEstimatedMinutes) : fallback;
+	}
+
 	$effect(() => {
 		if (open) {
 			mode = initialMode;
-			activityId = activities[0]?.id ?? '';
+			const firstId = activities[0]?.id ?? '';
+			activityId = firstId;
 			title = '';
-			estimatedMinutes = initialMode === 'WORK_BLOCK' ? '90' : initialMode === 'TODO' ? '45' : '30';
+			durationMinutes =
+				initialMode === 'WORK_BLOCK'
+					? defaultDurationForActivity(firstId, '60')
+					: initialMode === 'TODO'
+						? defaultDurationForActivity(firstId, '45')
+						: '30';
 			startTime = '';
 			timeSlot = 'FLEXIBLE';
 			notes = '';
@@ -79,7 +90,7 @@
 		<Dialog.Header>
 			<Dialog.Title>Add to Tomorrow</Dialog.Title>
 			<Dialog.Description>
-				Schedule an activity todo, a focused work block, or an event for {tomorrowStr}.
+				Schedule an activity block, an activity todo, or an event for {tomorrowStr}.
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -87,8 +98,23 @@
 			<button
 				type="button"
 				onclick={() => {
+					mode = 'WORK_BLOCK';
+					durationMinutes = defaultDurationForActivity(activityId, '60');
+				}}
+				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
+				'WORK_BLOCK'
+					? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+					: 'border-border hover:bg-muted/40'}"
+			>
+				<Briefcase class="size-4" />
+				<span>Activity Block</span>
+			</button>
+
+			<button
+				type="button"
+				onclick={() => {
 					mode = 'TODO';
-					if (!estimatedMinutes) estimatedMinutes = '45';
+					durationMinutes = defaultDurationForActivity(activityId, '45');
 				}}
 				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 				'TODO'
@@ -102,23 +128,8 @@
 			<button
 				type="button"
 				onclick={() => {
-					mode = 'WORK_BLOCK';
-					if (!estimatedMinutes || estimatedMinutes === '30') estimatedMinutes = '90';
-				}}
-				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
-				'WORK_BLOCK'
-					? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
-					: 'border-border hover:bg-muted/40'}"
-			>
-				<Briefcase class="size-4" />
-				<span>Work Block</span>
-			</button>
-
-			<button
-				type="button"
-				onclick={() => {
 					mode = 'EVENT';
-					estimatedMinutes = '30';
+					durationMinutes = '30';
 				}}
 				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 				'EVENT'
@@ -126,7 +137,7 @@
 					: 'border-border hover:bg-muted/40'}"
 			>
 				<CalendarClock class="size-4" />
-				<span>Event / Reminder</span>
+				<span>Event</span>
 			</button>
 		</div>
 
@@ -140,9 +151,9 @@
 					if (result.type === 'success') {
 						toast.success(
 							mode === 'TODO'
-								? 'Todo scheduled for tomorrow'
+								? 'Activity todo scheduled for tomorrow'
 								: mode === 'WORK_BLOCK'
-									? 'Work block added to tomorrow'
+									? 'Activity block added to tomorrow'
 									: 'Event added to tomorrow'
 						);
 						onClose();
@@ -183,26 +194,26 @@
 				</div>
 			{/if}
 
-			<div class="space-y-1.5">
-				<Label for="qa-title">{m.common_title()}</Label>
-				<Input
-					id="qa-title"
-					name="title"
-					required
-					maxlength={180}
-					bind:value={title}
-					placeholder={mode === 'TODO'
-						? 'e.g. Build Tomorrow planner page'
-						: mode === 'WORK_BLOCK'
-							? 'e.g. Deep work session on Portfolio'
+			{#if mode !== 'WORK_BLOCK'}
+				<div class="space-y-1.5">
+					<Label for="qa-title">{m.common_title()}</Label>
+					<Input
+						id="qa-title"
+						name="title"
+						required
+						maxlength={180}
+						bind:value={title}
+						placeholder={mode === 'TODO'
+							? 'e.g. Build Tomorrow planner page'
 							: 'e.g. Dentist appointment / Call Marco'}
-				/>
-			</div>
+					/>
+				</div>
+			{/if}
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="qa-est">
-						{mode === 'EVENT' ? 'Duration (min, optional)' : 'Estimated minutes'}
+						{mode === 'WORK_BLOCK' ? 'Duration (min)' : 'Duration (min, optional)'}
 					</Label>
 					<Input
 						id="qa-est"
@@ -212,12 +223,12 @@
 						max={720}
 						required={mode === 'WORK_BLOCK'}
 						placeholder="e.g. 60"
-						bind:value={estimatedMinutes}
+						bind:value={durationMinutes}
 					/>
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="qa-time">Time ({m.common_optional()})</Label>
+					<Label for="qa-time">{m.calendar_start_time()}</Label>
 					<TimePicker
 						id="qa-time"
 						name="startTime"

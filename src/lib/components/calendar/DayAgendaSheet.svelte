@@ -185,12 +185,17 @@
 									>
 										<div class="min-w-0 flex-1 space-y-1">
 											<div class="flex flex-wrap items-center gap-2">
+												{#if wt.startTime}
+													<span class="font-mono text-xs text-muted-foreground tabular-nums">
+														{wt.startTime}
+													</span>
+												{/if}
 												<span class="text-sm font-medium">{wt.title}</span>
 												<Badge variant="outline" class="font-mono tabular-nums">
 													{formatMinutes(wt.plannedMinutes)}
 												</Badge>
 											</div>
-											{#if wt.activityName}
+											{#if wt.activityName && wt.activityName !== wt.title}
 												<p class="text-sm text-blue-600 dark:text-blue-400">{wt.activityName}</p>
 											{/if}
 											{#if wt.notes}
@@ -212,7 +217,7 @@
 												action="?/deletePlanItem"
 												use:enhance={() => {
 													return async ({ result, update }) => {
-														if (result.type === 'success') toast.success('Work target removed');
+														if (result.type === 'success') toast.success('Activity block removed');
 														await update();
 													};
 												}}
@@ -415,9 +420,12 @@
 												>
 													{ev.title}
 												</span>
-												<Badge variant="outline" class="font-normal">
-													{ev.itemType === 'EVENT' ? 'Event' : 'Personal'}
-												</Badge>
+												{#if ev.plannedMinutes}
+													<Badge variant="outline" class="font-mono font-normal tabular-nums">
+														{formatMinutes(ev.plannedMinutes)}
+													</Badge>
+												{/if}
+												<Badge variant="outline" class="font-normal">Event</Badge>
 											</div>
 											{#if ev.notes}
 												<p class="text-sm text-muted-foreground">{ev.notes}</p>

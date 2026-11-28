@@ -32,6 +32,7 @@ export interface CalendarWorkTargetView {
 	date: string;
 	title: string;
 	plannedMinutes: number;
+	startTime: string | null;
 	activityId: string | null;
 	activityName: string | null;
 	notes: string | null;
@@ -43,6 +44,7 @@ export interface CalendarPlanEventView {
 	date: string;
 	title: string;
 	itemType: DailyPlanType;
+	plannedMinutes: number | null;
 	startTime: string | null;
 	completed: boolean;
 	notes: string | null;
@@ -272,8 +274,9 @@ export async function getCalendarRangeView(params: {
 			list.push({
 				id: p.id,
 				date: p.date,
-				title: p.title,
+				title: p.activityName ?? p.title,
 				plannedMinutes: p.plannedMinutes ?? 60,
+				startTime: p.startTime,
 				activityId: p.activityId,
 				activityName: p.activityName,
 				notes: p.notes,
@@ -287,6 +290,7 @@ export async function getCalendarRangeView(params: {
 				date: p.date,
 				title: p.title,
 				itemType: p.itemType,
+				plannedMinutes: p.plannedMinutes,
 				startTime: p.startTime,
 				completed: p.completed,
 				notes: p.notes,
@@ -404,21 +408,21 @@ export async function getCalendarRangeView(params: {
 async function verifyOwnedActivity(
 	userId: string,
 	activityId: string | null | undefined
-): Promise<string | null> {
+): Promise<{ id: string; name: string } | null> {
 	if (!activityId) return null;
 	const [owned] = await db
-		.select({ id: activities.id })
+		.select({ id: activities.id, name: activities.name })
 		.from(activities)
 		.where(and(eq(activities.id, activityId), eq(activities.userId, userId)))
 		.limit(1);
-	return owned ? owned.id : null;
+	return owned ?? null;
 }
 
 export async function createPlanItem(
 	userId: string,
 	input: {
 		date: string;
-		title: string;
+		title?: string;
 		itemType: DailyPlanType;
 		plannedMinutes?: number | null;
 		activityId?: string | null;
@@ -426,8 +430,13 @@ export async function createPlanItem(
 		notes?: string | null;
 	}
 ): Promise<{ id: string }> {
-	const safeActivityId =
+	const ownedActivity =
 		input.itemType === 'WORK_TARGET' ? await verifyOwnedActivity(userId, input.activityId) : null;
+	const resolvedTitle =
+		input.itemType === 'WORK_TARGET' && ownedActivity
+			? ownedActivity.name
+			: (input.title ?? '').trim() || 'Untitled';
+	const normalizedType: DailyPlanType = input.itemType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT';
 
 	const existingOnDay = await db
 		.select({ sortOrder: dailyPlanItems.sortOrder })
@@ -442,13 +451,13 @@ export async function createPlanItem(
 		.values({
 			userId,
 			date: input.date,
-			title: input.title.trim(),
-			itemType: input.itemType,
+			title: resolvedTitle,
+			itemType: normalizedType,
 			plannedMinutes:
-				input.itemType === 'WORK_TARGET'
+				normalizedType === 'WORK_TARGET'
 					? (input.plannedMinutes ?? 60)
 					: (input.plannedMinutes ?? null),
-			activityId: safeActivityId,
+			activityId: ownedActivity?.id ?? null,
 			startTime: input.startTime?.trim() || null,
 			notes: input.notes?.trim() || null,
 			sortOrder: nextSort
@@ -463,7 +472,7 @@ export async function updatePlanItem(
 	itemId: string,
 	input: {
 		date: string;
-		title: string;
+		title?: string;
 		itemType: DailyPlanType;
 		plannedMinutes?: number | null;
 		activityId?: string | null;
@@ -471,20 +480,25 @@ export async function updatePlanItem(
 		notes?: string | null;
 	}
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' }> {
-	const safeActivityId =
+	const ownedActivity =
 		input.itemType === 'WORK_TARGET' ? await verifyOwnedActivity(userId, input.activityId) : null;
+	const resolvedTitle =
+		input.itemType === 'WORK_TARGET' && ownedActivity
+			? ownedActivity.name
+			: (input.title ?? '').trim() || 'Untitled';
+	const normalizedType: DailyPlanType = input.itemType === 'WORK_TARGET' ? 'WORK_TARGET' : 'EVENT';
 
 	const updated = await db
 		.update(dailyPlanItems)
 		.set({
 			date: input.date,
-			title: input.title.trim(),
-			itemType: input.itemType,
+			title: resolvedTitle,
+			itemType: normalizedType,
 			plannedMinutes:
-				input.itemType === 'WORK_TARGET'
+				normalizedType === 'WORK_TARGET'
 					? (input.plannedMinutes ?? 60)
 					: (input.plannedMinutes ?? null),
-			activityId: safeActivityId,
+			activityId: ownedActivity?.id ?? null,
 			startTime: input.startTime?.trim() || null,
 			notes: input.notes?.trim() || null
 		})

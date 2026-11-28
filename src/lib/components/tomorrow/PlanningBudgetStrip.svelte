@@ -96,7 +96,7 @@
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
 				{budget.workCount}
-				{budget.workCount === 1 ? 'task' : 'tasks'} &amp; work blocks
+				{budget.workCount === 1 ? 'todo / block' : 'todos & blocks'}
 			</p>
 		</div>
 

@@ -2,9 +2,10 @@
 	import { enhance } from '$app/forms';
 	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
-	import CheckSquare from '@lucide/svelte/icons/check-square';
+	import ListTodo from '@lucide/svelte/icons/list-todo';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -12,6 +13,8 @@
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { TIME_SLOTS, TIME_SLOT_META, type TimeSlot } from '#lib/utils/focus.js';
 	import type { DailyPlanType } from '#lib/server/db/schema.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -26,10 +29,18 @@
 		notes?: string | null;
 	}
 
+	type DialogMode = 'WORK_BLOCK' | 'TODO' | 'EVENT';
+
 	interface Props {
 		open: boolean;
 		defaultDate: string;
-		activities: Array<{ id: string; name: string }>;
+		activities: Array<{
+			id: string;
+			name: string;
+			categoryName?: string | null;
+			categoryColor?: string;
+			defaultEstimatedMinutes?: number | null;
+		}>;
 		editing?: PlanItemFormData | null;
 		onClose: () => void;
 	}
@@ -37,42 +48,57 @@
 	let { open = $bindable(), defaultDate, activities, editing = null, onClose }: Props = $props();
 
 	let date = $state('');
-	let itemType = $state<DailyPlanType>('WORK_TARGET');
+	let mode = $state<DialogMode>('WORK_BLOCK');
 	let title = $state('');
-	let plannedHours = $state(2);
-	let activityId = $state('__none__');
+	let durationMinutes = $state('60');
+	let activityId = $state('');
 	let startTime = $state('');
+	let timeSlot = $state<TimeSlot>('FLEXIBLE');
 	let notes = $state('');
 	let submitting = $state(false);
 
-	let activityOptions = $derived<ComboboxOption[]>([
-		{ value: '__none__', label: m.common_none() },
-		...activities.map((act) => ({ value: act.id, label: act.name }))
-	]);
+	let activityOptions = $derived<ComboboxOption[]>(
+		activities.map((act) => ({
+			value: act.id,
+			label: act.name,
+			dotClass: act.categoryColor ? getCategoryColor(act.categoryColor).dotClass : undefined,
+			keywords: act.categoryName ? [act.categoryName] : undefined
+		}))
+	);
+
+	function defaultDurationForActivity(id: string, fallback: string): string {
+		const found = activities.find((a) => a.id === id);
+		return found?.defaultEstimatedMinutes ? String(found.defaultEstimatedMinutes) : fallback;
+	}
 
 	$effect(() => {
 		if (open) {
 			if (editing) {
 				date = editing.date;
-				itemType = editing.itemType;
+				mode = editing.itemType === 'WORK_TARGET' ? 'WORK_BLOCK' : 'EVENT';
 				title = editing.title;
-				plannedHours = editing.plannedMinutes
-					? Math.round((editing.plannedMinutes / 60) * 2) / 2
-					: 2;
-				activityId = editing.activityId || '__none__';
+				durationMinutes = editing.plannedMinutes ? String(editing.plannedMinutes) : '';
+				activityId = editing.activityId || activities[0]?.id || '';
 				startTime = editing.startTime ?? '';
+				timeSlot = 'FLEXIBLE';
 				notes = editing.notes ?? '';
 			} else {
+				const firstId = activities[0]?.id ?? '';
 				date = defaultDate;
-				itemType = 'WORK_TARGET';
+				mode = 'WORK_BLOCK';
 				title = '';
-				plannedHours = 2;
-				activityId = '__none__';
+				activityId = firstId;
+				durationMinutes = defaultDurationForActivity(firstId, '60');
 				startTime = '';
+				timeSlot = 'FLEXIBLE';
 				notes = '';
 			}
 		}
 	});
+
+	let formAction = $derived(
+		editing?.id ? '?/updatePlanItem' : mode === 'TODO' ? '?/createCalendarTodo' : '?/createPlanItem'
+	);
 </script>
 
 <Dialog.Root bind:open>
@@ -85,16 +111,24 @@
 
 		<form
 			method="POST"
-			action={editing?.id ? '?/updatePlanItem' : '?/createPlanItem'}
+			action={formAction}
 			use:enhance={() => {
 				submitting = true;
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing?.id ? 'Plan item updated' : 'Plan item added');
+						toast.success(
+							editing?.id
+								? 'Plan item updated'
+								: mode === 'TODO'
+									? 'Activity todo scheduled'
+									: mode === 'WORK_BLOCK'
+										? 'Activity block added'
+										: 'Event added'
+						);
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save plan item'));
+						toast.error(String(result.data?.error ?? 'Could not save item'));
 					}
 					await update();
 				};
@@ -104,14 +138,25 @@
 			{#if editing?.id}
 				<input type="hidden" name="id" value={editing.id} />
 			{/if}
-			<input type="hidden" name="itemType" value={itemType} />
+			<input
+				type="hidden"
+				name="itemType"
+				value={mode === 'WORK_BLOCK' ? 'WORK_TARGET' : 'EVENT'}
+			/>
+			<input type="hidden" name="activityId" value={mode === 'EVENT' ? '' : activityId} />
+			<input type="hidden" name="timeSlot" value={timeSlot} />
 
-			<div class="grid grid-cols-3 gap-2">
+			<div class="grid gap-2 {editing?.id ? 'grid-cols-2' : 'grid-cols-3'}">
 				<button
 					type="button"
-					onclick={() => (itemType = 'WORK_TARGET')}
-					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
-					'WORK_TARGET'
+					onclick={() => {
+						mode = 'WORK_BLOCK';
+						if (!durationMinutes) {
+							durationMinutes = defaultDurationForActivity(activityId, '60');
+						}
+					}}
+					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
+					'WORK_BLOCK'
 						? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
 						: 'border-border hover:bg-muted/40'}"
 				>
@@ -119,10 +164,30 @@
 					<span>{m.calendar_type_work_target()}</span>
 				</button>
 
+				{#if !editing?.id}
+					<button
+						type="button"
+						onclick={() => {
+							mode = 'TODO';
+							durationMinutes = defaultDurationForActivity(activityId, '45');
+						}}
+						class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
+						'TODO'
+							? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+							: 'border-border hover:bg-muted/40'}"
+					>
+						<ListTodo class="size-4" />
+						<span>{m.calendar_type_todo()}</span>
+					</button>
+				{/if}
+
 				<button
 					type="button"
-					onclick={() => (itemType = 'EVENT')}
-					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
+					onclick={() => {
+						mode = 'EVENT';
+						if (!editing?.id) durationMinutes = '30';
+					}}
+					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 					'EVENT'
 						? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
 						: 'border-border hover:bg-muted/40'}"
@@ -130,21 +195,45 @@
 					<CalendarClock class="size-4" />
 					<span>{m.calendar_type_event()}</span>
 				</button>
-
-				<button
-					type="button"
-					onclick={() => (itemType = 'PERSONAL')}
-					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {itemType ===
-					'PERSONAL'
-						? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-						: 'border-border hover:bg-muted/40'}"
-				>
-					<CheckSquare class="size-4" />
-					<span>{m.calendar_type_personal()}</span>
-				</button>
 			</div>
 
-			<div class="grid grid-cols-2 gap-3">
+			{#if mode === 'WORK_BLOCK' || mode === 'TODO'}
+				<div class="space-y-1.5">
+					<Label for="plan-act">Activity</Label>
+					{#if activities.length === 0}
+						<p class="text-xs text-muted-foreground">
+							Create an activity first in the Activities section.
+						</p>
+					{:else}
+						<Combobox
+							id="plan-act"
+							bind:value={activityId}
+							options={activityOptions}
+							placeholder="Select activity..."
+							searchPlaceholder="Search activities..."
+							class="w-full"
+						/>
+					{/if}
+				</div>
+			{/if}
+
+			{#if mode !== 'WORK_BLOCK'}
+				<div class="space-y-1.5">
+					<Label for="plan-title">{m.common_title()}</Label>
+					<Input
+						id="plan-title"
+						name="title"
+						required
+						maxlength={140}
+						bind:value={title}
+						placeholder={mode === 'TODO'
+							? 'e.g. Build Calendar dialog'
+							: 'e.g. Dentist appointment / Team sync'}
+					/>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-3 gap-3">
 				<div class="space-y-1.5">
 					<Label for="plan-date">{m.common_date()}</Label>
 					<DatePicker
@@ -156,64 +245,47 @@
 					/>
 				</div>
 
-				{#if itemType === 'WORK_TARGET'}
-					<div class="space-y-1.5">
-						<Label for="plan-hours">{m.calendar_planned_hours()}</Label>
-						<Input
-							id="plan-hours"
-							name="plannedHours"
-							type="number"
-							min={0.5}
-							max={24}
-							step={0.5}
-							required
-							bind:value={plannedHours}
-						/>
-					</div>
-				{:else}
-					<div class="space-y-1.5">
-						<Label for="plan-time">{m.calendar_start_time()}</Label>
-						<TimePicker
-							id="plan-time"
-							name="startTime"
-							bind:value={startTime}
-							placeholder="Optional"
-							class="w-full"
-						/>
-					</div>
-				{/if}
-			</div>
-
-			<div class="space-y-1.5">
-				<Label for="plan-title">{m.common_title()}</Label>
-				<Input
-					id="plan-title"
-					name="title"
-					required
-					maxlength={140}
-					bind:value={title}
-					placeholder={itemType === 'WORK_TARGET'
-						? '4h Deep Work — Backend API'
-						: 'Dentist appointment / Team sync'}
-				/>
-			</div>
-
-			{#if itemType === 'WORK_TARGET'}
 				<div class="space-y-1.5">
-					<Label for="plan-act">{m.routines_linked_activity()} ({m.common_optional()})</Label>
-					<input
-						type="hidden"
-						name="activityId"
-						value={activityId === '__none__' ? '' : activityId}
+					<Label for="plan-duration">
+						{mode === 'WORK_BLOCK' ? 'Duration (min)' : 'Duration (opt.)'}
+					</Label>
+					<Input
+						id="plan-duration"
+						name="plannedMinutes"
+						type="number"
+						min={1}
+						max={720}
+						required={mode === 'WORK_BLOCK'}
+						placeholder="e.g. 60"
+						bind:value={durationMinutes}
 					/>
-					<Combobox
-						id="plan-act"
-						bind:value={activityId}
-						options={activityOptions}
-						placeholder={m.common_none()}
-						searchPlaceholder="Search activities..."
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="plan-time">Start time (opt.)</Label>
+					<TimePicker
+						id="plan-time"
+						name="startTime"
+						bind:value={startTime}
+						placeholder="HH:MM"
 						class="w-full"
 					/>
+				</div>
+			</div>
+
+			{#if mode === 'TODO'}
+				<div class="space-y-1.5">
+					<Label for="plan-slot">{m.time_slot()}</Label>
+					<Select.Root type="single" bind:value={timeSlot}>
+						<Select.Trigger id="plan-slot" class="w-full">
+							<span data-slot="select-value">{TIME_SLOT_META[timeSlot].label}</span>
+						</Select.Trigger>
+						<Select.Content>
+							{#each TIME_SLOTS as slot (slot)}
+								<Select.Item value={slot} label={TIME_SLOT_META[slot].label} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
 				</div>
 			{/if}
 
@@ -224,7 +296,10 @@
 
 			<Dialog.Footer class="pt-2">
 				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
-				<Button type="submit" disabled={submitting}>
+				<Button
+					type="submit"
+					disabled={submitting || ((mode === 'WORK_BLOCK' || mode === 'TODO') && !activityId)}
+				>
 					{editing?.id ? m.common_save() : m.common_create()}
 				</Button>
 			</Dialog.Footer>
