@@ -23,7 +23,8 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const result = await startActivitySession(locals.user.id, parsed.data.activityId, {
 		todoId: parsed.data.todoId ?? null,
 		newTodoTitle: parsed.data.newTodoTitle ?? null,
-		stopActivityIds: parsed.data.stopActivityIds
+		stopActivityIds: parsed.data.stopActivityIds,
+		pomodoroMinutes: parsed.data.pomodoroMinutes ?? null
 	});
 
 	if (!result.ok) {

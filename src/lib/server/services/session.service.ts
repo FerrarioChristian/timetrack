@@ -18,6 +18,8 @@ export interface ActiveSessionView {
 	todoId: string | null;
 	todoTitle: string | null;
 	startAt: string;
+	pomodoroDurationMinutes: number | null;
+	pomodoroEndAt: string | null;
 }
 
 export async function listActiveSessions(userId: string): Promise<ActiveSessionView[]> {
@@ -32,7 +34,9 @@ export async function listActiveSessions(userId: string): Promise<ActiveSessionV
 			todoId: activitySessions.todoId,
 			todoTitle: activityTodos.title,
 			todoFocusOverride: activityTodos.focusLevelOverride,
-			startAt: activitySessions.startAt
+			startAt: activitySessions.startAt,
+			pomodoroDurationMinutes: activitySessions.pomodoroDurationMinutes,
+			pomodoroEndAt: activitySessions.pomodoroEndAt
 		})
 		.from(activitySessions)
 		.innerJoin(activities, eq(activitySessions.activityId, activities.id))
@@ -50,7 +54,9 @@ export async function listActiveSessions(userId: string): Promise<ActiveSessionV
 		focusLevel: r.todoFocusOverride ?? r.activityFocus,
 		todoId: r.todoId,
 		todoTitle: r.todoTitle ?? null,
-		startAt: r.startAt.toISOString()
+		startAt: r.startAt.toISOString(),
+		pomodoroDurationMinutes: r.pomodoroDurationMinutes ?? null,
+		pomodoroEndAt: r.pomodoroEndAt ? r.pomodoroEndAt.toISOString() : null
 	}));
 }
 
@@ -61,6 +67,7 @@ export async function startActivitySession(
 		todoId?: string | null;
 		newTodoTitle?: string | null;
 		stopActivityIds?: string[];
+		pomodoroMinutes?: number | null;
 	}
 ): Promise<
 	| { ok: true; sessionId: string; todoId: string | null }
@@ -144,19 +151,83 @@ export async function startActivitySession(
 			}
 		}
 
+		const startedAt = new Date();
+		const pomoMins =
+			opts?.pomodoroMinutes && opts.pomodoroMinutes > 0 ? Math.round(opts.pomodoroMinutes) : null;
 		const [created] = await tx
 			.insert(activitySessions)
 			.values({
 				userId,
 				activityId,
 				todoId: resolvedTodoId,
-				startAt: new Date(),
-				endAt: null
+				startAt: startedAt,
+				endAt: null,
+				pomodoroDurationMinutes: pomoMins,
+				pomodoroEndAt: pomoMins ? new Date(startedAt.getTime() + pomoMins * 60_000) : null
 			})
 			.returning({ id: activitySessions.id });
 
 		return { ok: true, sessionId: created.id, todoId: resolvedTodoId };
 	});
+}
+
+/** Updates, extends, or clears the Pomodoro countdown attached to a live activity session. */
+export async function updateSessionPomodoro(
+	userId: string,
+	activityId: string,
+	input: { durationMinutes?: number; extendMinutes?: number; clear?: boolean }
+): Promise<{ ok: true } | { ok: false; error: 'NOT_ACTIVE' }> {
+	const [active] = await db
+		.select({
+			id: activitySessions.id,
+			pomodoroDurationMinutes: activitySessions.pomodoroDurationMinutes,
+			pomodoroEndAt: activitySessions.pomodoroEndAt
+		})
+		.from(activitySessions)
+		.where(
+			and(
+				eq(activitySessions.userId, userId),
+				eq(activitySessions.activityId, activityId),
+				isNull(activitySessions.endAt)
+			)
+		)
+		.limit(1);
+
+	if (!active) return { ok: false, error: 'NOT_ACTIVE' };
+
+	const nowMs = Date.now();
+	if (input.clear) {
+		await db
+			.update(activitySessions)
+			.set({ pomodoroDurationMinutes: null, pomodoroEndAt: null })
+			.where(and(eq(activitySessions.id, active.id), eq(activitySessions.userId, userId)));
+		return { ok: true };
+	}
+
+	if (input.extendMinutes && input.extendMinutes > 0) {
+		const extra = Math.round(input.extendMinutes);
+		const baseEndMs = active.pomodoroEndAt
+			? Math.max(nowMs, active.pomodoroEndAt.getTime())
+			: nowMs;
+		const nextEndAt = new Date(baseEndMs + extra * 60_000);
+		const nextDuration = (active.pomodoroDurationMinutes ?? 25) + extra;
+		await db
+			.update(activitySessions)
+			.set({ pomodoroDurationMinutes: nextDuration, pomodoroEndAt: nextEndAt })
+			.where(and(eq(activitySessions.id, active.id), eq(activitySessions.userId, userId)));
+		return { ok: true };
+	}
+
+	const mins = Math.max(1, Math.round(input.durationMinutes ?? 25));
+	await db
+		.update(activitySessions)
+		.set({
+			pomodoroDurationMinutes: mins,
+			pomodoroEndAt: new Date(nowMs + mins * 60_000)
+		})
+		.where(and(eq(activitySessions.id, active.id), eq(activitySessions.userId, userId)));
+
+	return { ok: true };
 }
 
 export async function stopActivitySession(

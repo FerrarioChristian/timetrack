@@ -17,6 +17,7 @@
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import type { ActivitySummaryItem } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -32,18 +33,9 @@
 	let dialogOpen = $state(false);
 	let editing = $state<ActivitySummaryItem | null>(null);
 	let deleting = $state<ActivitySummaryItem | null>(null);
-	let nowMs = $state(Date.now());
 
 	let hasActiveSession = $derived(data.activities.some((a) => a.activeSessionStartAt !== null));
-
-	$effect(() => {
-		if (!hasActiveSession) return;
-		nowMs = Date.now();
-		const id = setInterval(() => {
-			nowMs = Date.now();
-		}, 1000);
-		return () => clearInterval(id);
-	});
+	let nowMs = $derived(hasActiveSession ? liveClock.nowMs : 0);
 
 	let categoryOptions = $derived<ComboboxOption[]>([
 		{ value: 'all', label: 'All categories' },

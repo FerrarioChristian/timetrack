@@ -26,6 +26,7 @@
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
+	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
@@ -40,7 +41,6 @@
 	let editingSession = $state<ActivitySessionRow | null>(null);
 	let deletingSession = $state<ActivitySessionRow | null>(null);
 	let archiveForm: HTMLFormElement | undefined = $state();
-	let nowMs = $state(Date.now());
 	let togglingFav = $state(false);
 
 	async function handleToggleFavorite() {
@@ -77,6 +77,7 @@
 				plannedDate: t.plannedDate
 			}))
 	);
+	let nowMs = $derived(isRunning ? liveClock.nowMs : 0);
 	let liveElapsed = $derived(
 		data.activity.activeSessionStartAt
 			? Math.max(
@@ -85,15 +86,6 @@
 				)
 			: 0
 	);
-
-	$effect(() => {
-		if (!isRunning) return;
-		nowMs = Date.now();
-		const id = setInterval(() => {
-			nowMs = Date.now();
-		}, 1000);
-		return () => clearInterval(id);
-	});
 </script>
 
 <svelte:head>

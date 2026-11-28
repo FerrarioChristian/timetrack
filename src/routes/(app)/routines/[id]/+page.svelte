@@ -238,7 +238,6 @@
 					const routineName = routine.name;
 					return async ({ result, update }) => {
 						if (result.type === 'success') {
-							routineTimer.discard(routineId);
 							toastWithUndo(
 								`Completed "${routineName}"`,
 								() => postJson(`/api/routines/${routineId}/undo`),

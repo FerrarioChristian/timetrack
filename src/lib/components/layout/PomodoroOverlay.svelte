@@ -2,9 +2,11 @@
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import { formatMinSec } from '#lib/utils/duration.js';
@@ -13,6 +15,7 @@
 	const PRESETS = [15, 25, 45, 50];
 	const RADIUS = 54;
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+	const notifiedKeys: Record<string, true> = {};
 
 	let dashOffset = $derived(CIRCUMFERENCE * (1 - pomodoro.progressPercent / 100));
 	let alreadyTracking = $derived(
@@ -20,6 +23,29 @@
 			? timerFlow.activeSessions.some((s) => s.activityId === pomodoro.activityId)
 			: false
 	);
+
+	// Notify once when a live Pomodoro block reaches zero while the user is active
+	$effect(() => {
+		const sessions = pomodoro.activeSessions;
+		const liveKeys = new Set(sessions.map((s) => `${s.id}:${s.pomodoroEndAt}`));
+		for (const key of Object.keys(notifiedKeys)) {
+			if (!liveKeys.has(key)) delete notifiedKeys[key];
+		}
+		if (sessions.length === 0) return;
+		const now = liveClock.nowMs;
+		for (const s of sessions) {
+			if (!s.pomodoroEndAt) continue;
+			const endMs = new Date(s.pomodoroEndAt).getTime();
+			const key = `${s.id}:${s.pomodoroEndAt}`;
+			if (endMs <= now && !notifiedKeys[key]) {
+				notifiedKeys[key] = true;
+				if (now - endMs < 5000) {
+					toast.success(`Pomodoro block finished: ${s.activityName}`);
+					pomodoro.openForActivity(s.activityId, s.activityName);
+				}
+			}
+		}
+	});
 </script>
 
 <Dialog.Root bind:open={pomodoro.open}>
@@ -90,7 +116,11 @@
 			</div>
 
 			{#if pomodoro.status === 'idle'}
-				<Button class="w-full" disabled={timerFlow.busy} onclick={() => pomodoro.start()}>
+				<Button
+					class="w-full"
+					disabled={timerFlow.busy || pomodoro.busy}
+					onclick={() => pomodoro.start()}
+				>
 					<Play class="size-4" />
 					{alreadyTracking
 						? 'Attach Pomodoro countdown'
@@ -98,14 +128,19 @@
 				</Button>
 			{:else}
 				<div class="flex w-full items-center gap-2">
-					<Button variant="outline" class="flex-1" onclick={() => pomodoro.extendMinutes(5)}>
+					<Button
+						variant="outline"
+						class="flex-1"
+						disabled={pomodoro.busy}
+						onclick={() => pomodoro.extendMinutes(5)}
+					>
 						<Plus class="size-4" />
 						+5m
 					</Button>
 					<Button
 						variant="destructive"
 						class="flex-1"
-						disabled={timerFlow.busy}
+						disabled={timerFlow.busy || pomodoro.busy}
 						onclick={() => pomodoro.stopAndWrapUp()}
 					>
 						<Square class="size-3.5 fill-current" />

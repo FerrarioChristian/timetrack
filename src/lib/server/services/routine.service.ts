@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
 import {
+	activeRoutineTimers,
 	activities,
 	activitySessions,
 	categories,
@@ -14,6 +15,7 @@ import {
 	type RecurrenceType,
 	type TimeSlot
 } from '#lib/server/db/schema.js';
+import { computeElapsedFromTimer } from './routine-timer.service.js';
 import {
 	computeSkipUntilDate,
 	describeRecurrence,
@@ -1080,12 +1082,36 @@ export async function completeRoutine(
 
 		if (!routine) return { ok: false, error: 'NOT_FOUND' };
 
+		const [activeTimer] = await tx
+			.select({
+				id: activeRoutineTimers.id,
+				accumulatedSeconds: activeRoutineTimers.accumulatedSeconds,
+				segmentStartedAt: activeRoutineTimers.segmentStartedAt
+			})
+			.from(activeRoutineTimers)
+			.where(
+				and(eq(activeRoutineTimers.routineId, routine.id), eq(activeRoutineTimers.userId, userId))
+			)
+			.limit(1);
+
 		const evaluation = evaluateRoutine(routine, todayStr);
 		const onTime = evaluation.onTimeIfCompletedToday;
-		const durSec =
+		const timerElapsed = activeTimer ? computeElapsedFromTimer(activeTimer, now.getTime()) : 0;
+		const rawDurSec =
 			input.actualDurationSeconds && input.actualDurationSeconds > 0
 				? Math.round(input.actualDurationSeconds)
-				: null;
+				: timerElapsed > 0
+					? timerElapsed
+					: null;
+		const durSec = rawDurSec;
+
+		if (activeTimer) {
+			await tx
+				.delete(activeRoutineTimers)
+				.where(
+					and(eq(activeRoutineTimers.id, activeTimer.id), eq(activeRoutineTimers.userId, userId))
+				);
+		}
 
 		let linkedActivitySessionId: string | null = null;
 		if (routine.activityId && durSec && durSec > 0) {

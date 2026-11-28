@@ -468,7 +468,6 @@
 		const title = completeRoutineTitle;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
-				routineTimer.discard(id);
 				toastWithUndo(`Completed "${title}"`, () => postJson(`/api/routines/${id}/undo`), {
 					undoSuccessMessage: `Undid "${title}"`
 				});

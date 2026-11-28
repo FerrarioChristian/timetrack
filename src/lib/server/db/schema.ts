@@ -24,6 +24,7 @@ export const dailyPlanTypeEnum = pgEnum('daily_plan_type', ['WORK_TARGET', 'EVEN
 export const focusLevelEnum = pgEnum('focus_level', ['LOW', 'MEDIUM', 'HIGH']);
 export const timeSlotEnum = pgEnum('time_slot', ['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE']);
 export const todoStatusEnum = pgEnum('todo_status', ['OPEN', 'IN_PROGRESS', 'DONE']);
+export const routineTimerModeEnum = pgEnum('routine_timer_mode', ['stopwatch', 'countdown']);
 
 // --- Tables ---
 
@@ -165,6 +166,8 @@ export const activitySessions = pgTable(
 		todoId: uuid('todo_id').references(() => activityTodos.id, { onDelete: 'set null' }),
 		startAt: timestamp('start_at', { withTimezone: true }).notNull(),
 		endAt: timestamp('end_at', { withTimezone: true }),
+		pomodoroDurationMinutes: integer('pomodoro_duration_minutes'),
+		pomodoroEndAt: timestamp('pomodoro_end_at', { withTimezone: true }),
 		notes: text('notes'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
@@ -351,6 +354,35 @@ export const routineCompletions = pgTable(
 	]
 );
 
+export const activeRoutineTimers = pgTable(
+	'active_routine_timers',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		routineId: uuid('routine_id')
+			.notNull()
+			.references(() => routines.id, { onDelete: 'cascade' }),
+		mode: routineTimerModeEnum('mode').notNull().default('stopwatch'),
+		targetSeconds: integer('target_seconds').notNull(),
+		accumulatedSeconds: integer('accumulated_seconds').notNull().default(0),
+		segmentStartedAt: timestamp('segment_started_at', { withTimezone: true }),
+		checkedItemIds: text('checked_item_ids')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [
+		uniqueIndex('active_routine_timers_routine_uidx').on(t.routineId),
+		index('active_routine_timers_user_idx').on(t.userId, t.createdAt),
+		check('active_routine_timers_target_positive_chk', sql`${t.targetSeconds} > 0`),
+		check('active_routine_timers_accum_nonneg_chk', sql`${t.accumulatedSeconds} >= 0`)
+	]
+);
+
 export const dailyPlanItems = pgTable(
 	'daily_plan_items',
 	{
@@ -420,6 +452,7 @@ export const usersRelations = relations(users, ({ many }) => ({
 	routineGroups: many(routineGroups),
 	routines: many(routines),
 	routineCompletions: many(routineCompletions),
+	activeRoutineTimers: many(activeRoutineTimers),
 	dailyPlanItems: many(dailyPlanItems),
 	sleepLogs: many(sleepLogs)
 }));
@@ -476,7 +509,8 @@ export const routinesRelations = relations(routines, ({ one, many }) => ({
 	activity: one(activities, { fields: [routines.activityId], references: [activities.id] }),
 	memberships: many(routineGroupMemberships),
 	checklistItems: many(routineChecklistItems),
-	completions: many(routineCompletions)
+	completions: many(routineCompletions),
+	activeTimers: many(activeRoutineTimers)
 }));
 
 export const routineGroupMembershipsRelations = relations(routineGroupMemberships, ({ one }) => ({
@@ -507,6 +541,11 @@ export const routineCompletionsRelations = relations(routineCompletions, ({ one 
 		fields: [routineCompletions.linkedActivitySessionId],
 		references: [activitySessions.id]
 	})
+}));
+
+export const activeRoutineTimersRelations = relations(activeRoutineTimers, ({ one }) => ({
+	user: one(users, { fields: [activeRoutineTimers.userId], references: [users.id] }),
+	routine: one(routines, { fields: [activeRoutineTimers.routineId], references: [routines.id] })
 }));
 
 export const dailyPlanItemsRelations = relations(dailyPlanItems, ({ one }) => ({
@@ -567,6 +606,8 @@ export type NewRoutine = typeof routines.$inferInsert;
 export type RecurrenceType = (typeof recurrenceTypeEnum.enumValues)[number];
 export type RoutineChecklistItem = typeof routineChecklistItems.$inferSelect;
 export type RoutineCompletion = typeof routineCompletions.$inferSelect;
+export type RoutineTimerMode = (typeof routineTimerModeEnum.enumValues)[number];
+export type ActiveRoutineTimerRow = typeof activeRoutineTimers.$inferSelect;
 export type DailyPlanItem = typeof dailyPlanItems.$inferSelect;
 export type NewDailyPlanItem = typeof dailyPlanItems.$inferInsert;
 export type DailyPlanType = (typeof dailyPlanTypeEnum.enumValues)[number];

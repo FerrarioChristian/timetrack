@@ -10,6 +10,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import { formatClock } from '#lib/utils/duration.js';
+	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 
 	let notes = $state('');
@@ -17,7 +18,6 @@
 	let nextTodoTitle = $state('');
 	let nextTodoPlannedDate = $state('');
 	let nextTodoEstimatedMinutes = $state('');
-	let nowMs = $state(Date.now());
 
 	$effect(() => {
 		if (!timerFlow.wrapUpDialogOpen) return;
@@ -26,18 +26,15 @@
 		nextTodoTitle = '';
 		nextTodoPlannedDate = '';
 		nextTodoEstimatedMinutes = '';
-		nowMs = Date.now();
-		const id = setInterval(() => {
-			nowMs = Date.now();
-		}, 1000);
-		return () => clearInterval(id);
 	});
 
 	let elapsedSeconds = $derived(
-		timerFlow.stoppingSession
+		timerFlow.wrapUpDialogOpen && timerFlow.stoppingSession
 			? Math.max(
 					0,
-					Math.floor((nowMs - new Date(timerFlow.stoppingSession.startAt).getTime()) / 1000)
+					Math.floor(
+						(liveClock.nowMs - new Date(timerFlow.stoppingSession.startAt).getTime()) / 1000
+					)
 				)
 			: 0
 	);

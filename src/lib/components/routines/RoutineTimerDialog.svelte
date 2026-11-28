@@ -5,22 +5,28 @@
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Check from '@lucide/svelte/icons/check';
 	import Link2 from '@lucide/svelte/icons/link-2';
+	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { formatClock, formatMinSec } from '#lib/utils/duration.js';
+	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	const RADIUS = 52;
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+	const notifiedCountdownKeys: Record<string, true> = {};
 
 	let routine = $derived(routineTimer.dialogRoutine);
 	let active = $derived(routineTimer.selectedActiveTimer);
+	let activeStatus = $derived(active ? routineTimer.getStatus(active) : null);
 	let mode = $derived(active ? active.mode : routineTimer.draftMode);
-	let checkedMap = $derived(active ? active.checkedMap : routineTimer.draftCheckedMap);
+	let checkedIdSet = $derived(
+		new Set(active ? active.checkedItemIds : routineTimer.draftCheckedIds)
+	);
 	let targetSeconds = $derived(
 		active ? active.targetSeconds : Math.max(1, routine?.estimatedMinutes ?? 5) * 60
 	);
@@ -35,10 +41,34 @@
 	);
 	let dashOffset = $derived(CIRCUMFERENCE * (1 - progressRatio));
 	let targetMinutesLabel = $derived(Math.max(1, Math.round(targetSeconds / 60)));
-	let submitting = $derived(routine !== null && routineTimer.completingId === routine.id);
+	let busy = $derived(routine !== null && routineTimer.busyRoutineId === routine.id);
 	let formattedClock = $derived(
 		displaySeconds >= 3600 ? formatClock(displaySeconds) : formatMinSec(displaySeconds)
 	);
+
+	// Notify once when a running routine countdown hits zero while the user is active
+	$effect(() => {
+		const countdowns = routineTimer.activeTimers.filter(
+			(t) => t.mode === 'countdown' && t.segmentStartedAt !== null
+		);
+		const liveKeys = new Set(countdowns.map((t) => `${t.routineId}:${t.targetSeconds}`));
+		for (const key of Object.keys(notifiedCountdownKeys)) {
+			if (!liveKeys.has(key)) delete notifiedCountdownKeys[key];
+		}
+		if (countdowns.length === 0) return;
+		const now = liveClock.nowMs;
+		for (const t of countdowns) {
+			const elapsed = routineTimer.getElapsedSeconds(t, now);
+			const key = `${t.routineId}:${t.targetSeconds}`;
+			if (elapsed >= t.targetSeconds && !notifiedCountdownKeys[key]) {
+				notifiedCountdownKeys[key] = true;
+				if (elapsed - t.targetSeconds < 5) {
+					toast.success(`Countdown finished: ${t.routineName}`);
+					routineTimer.openActiveById(t.routineId);
+				}
+			}
+		}
+	});
 </script>
 
 <Dialog.Root bind:open={routineTimer.open}>
@@ -50,7 +80,7 @@
 					<span class="text-xs text-muted-foreground tabular-nums">
 						~{routine.estimatedMinutes}m
 					</span>
-					{#if active?.status === 'running'}
+					{#if activeStatus === 'running'}
 						<Badge
 							variant="outline"
 							class="gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300"
@@ -58,9 +88,9 @@
 							<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
 							Tracking
 						</Badge>
-					{:else if active?.status === 'paused'}
+					{:else if activeStatus === 'paused'}
 						<Badge variant="outline" class="text-xs text-muted-foreground">Paused</Badge>
-					{:else if active?.status === 'completed'}
+					{:else if activeStatus === 'completed'}
 						<Badge
 							variant="outline"
 							class="border-amber-500/40 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300"
@@ -124,7 +154,7 @@
 							<span class="text-2xl font-semibold tracking-tight tabular-nums">
 								{formattedClock}
 							</span>
-							{#if active?.status === 'completed'}
+							{#if activeStatus === 'completed'}
 								<span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
 									Time's up
 								</span>
@@ -138,21 +168,26 @@
 
 					<div class="flex flex-wrap items-center justify-center gap-2">
 						{#if !active}
-							<Button size="sm" onclick={() => routineTimer.startSelected()}>
+							<Button size="sm" disabled={busy} onclick={() => routineTimer.startSelected()}>
 								<Play class="size-3.5 fill-current" />
 								{m.activities_start()}
 							</Button>
-						{:else if active.status === 'running'}
+						{:else if activeStatus === 'running'}
 							<Button
 								size="sm"
 								variant="outline"
+								disabled={busy}
 								onclick={() => routineTimer.pause(active.routineId)}
 							>
 								<Pause class="size-3.5" />
 								{m.pomodoro_pause()}
 							</Button>
 						{:else}
-							<Button size="sm" onclick={() => routineTimer.resume(active.routineId)}>
+							<Button
+								size="sm"
+								disabled={busy}
+								onclick={() => routineTimer.resume(active.routineId)}
+							>
 								<Play class="size-3.5 fill-current" />
 								{elapsedSeconds > 0 ? m.pomodoro_resume() : m.activities_start()}
 							</Button>
@@ -162,6 +197,7 @@
 							<Button
 								size="sm"
 								variant="outline"
+								disabled={busy}
 								onclick={() => routineTimer.extendCountdown(active.routineId, 5)}
 							>
 								<Plus class="size-3.5" />
@@ -173,6 +209,7 @@
 							<Button
 								size="icon-sm"
 								variant="outline"
+								disabled={busy}
 								onclick={() => routineTimer.reset(active.routineId)}
 								aria-label={m.pomodoro_reset()}
 								title={m.pomodoro_reset()}
@@ -188,14 +225,15 @@
 						<p class="text-xs font-medium text-muted-foreground">{m.routines_checklist()}</p>
 						<div class="space-y-2">
 							{#each routine.checklistItems as item (item.id)}
+								{@const isChecked = checkedIdSet.has(item.id)}
 								<label class="flex items-center gap-2.5 text-sm">
 									<Checkbox
-										checked={Boolean(checkedMap[item.id])}
+										checked={isChecked}
 										onCheckedChange={(val) => {
 											routineTimer.toggleStep(item.id, Boolean(val));
 										}}
 									/>
-									<span class={checkedMap[item.id] ? 'text-muted-foreground line-through' : ''}>
+									<span class={isChecked ? 'text-muted-foreground line-through' : ''}>
 										{item.label}
 									</span>
 								</label>
@@ -212,6 +250,7 @@
 							type="button"
 							variant="ghost"
 							size="sm"
+							disabled={busy}
 							class="text-muted-foreground hover:text-destructive"
 							onclick={() => routineTimer.discard(active.routineId)}
 						>
@@ -238,7 +277,7 @@
 					<Button
 						type="button"
 						size="sm"
-						disabled={submitting}
+						disabled={busy}
 						class="bg-emerald-600 text-white hover:bg-emerald-700"
 						onclick={() => routineTimer.complete(routine.id)}
 					>

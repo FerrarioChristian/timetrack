@@ -62,6 +62,9 @@
 	let activeRoutineTimer = $derived(
 		item.kind === 'ROUTINE' && item.routineId ? routineTimer.getTimer(item.routineId) : null
 	);
+	let activeRoutineStatus = $derived(
+		activeRoutineTimer ? routineTimer.getStatus(activeRoutineTimer) : null
+	);
 	let isActivityRunning = $derived(
 		item.kind !== 'ROUTINE' && item.activityId
 			? timerFlow.activeSessions.some((s) => s.activityId === item.activityId)
@@ -188,10 +191,10 @@
 										onclick={() => onOpenRoutineTimer(item)}
 										class="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[11px] font-medium text-emerald-700 tabular-nums transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
 									>
-										{#if activeRoutineTimer.status === 'running'}
+										{#if activeRoutineStatus === 'running'}
 											<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
 										{/if}
-										{activeRoutineTimer.status === 'paused' ? 'Paused' : 'Tracking'}
+										{activeRoutineStatus === 'paused' ? 'Paused' : 'Tracking'}
 										{formatClock(routineTimer.getElapsedSeconds(activeRoutineTimer))}
 									</button>
 								{/if}

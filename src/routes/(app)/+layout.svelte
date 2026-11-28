@@ -7,18 +7,9 @@
 	import FocusConflictDialog from '#lib/components/layout/FocusConflictDialog.svelte';
 	import StartSessionDialog from '#lib/components/layout/StartSessionDialog.svelte';
 	import SessionWrapUpDialog from '#lib/components/layout/SessionWrapUpDialog.svelte';
-	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
-	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
-	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
-
-	$effect(() => {
-		pomodoro.hydrate();
-		routineTimer.hydrate(data.user.id);
-		timerFlow.syncActiveSessions(data.activeSessions);
-	});
 </script>
 
 <Sidebar.Provider open={data.sidebarOpen}>

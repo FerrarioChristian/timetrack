@@ -1,9 +1,9 @@
 import { invalidateAll } from '$app/navigation';
+import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
 import { checkFocusCompatibility, type FocusLevel } from '#lib/utils/focus.js';
 import type { ActiveSessionView } from '#lib/server/services/session.service.js';
 import type { CompactTodoRef } from '#lib/server/services/todo.service.js';
-import { pomodoro } from './pomodoro.svelte.js';
 
 export interface StartTimerRequest {
 	activityId: string;
@@ -11,6 +11,7 @@ export interface StartTimerRequest {
 	focusLevel: FocusLevel;
 	openTodos?: CompactTodoRef[];
 	preselectedTodoId?: string | null;
+	pomodoroMinutes?: number | null;
 }
 
 interface PendingStartPayload {
@@ -19,10 +20,10 @@ interface PendingStartPayload {
 	focusLevel: FocusLevel;
 	todoId?: string | null;
 	newTodoTitle?: string | null;
+	pomodoroMinutes?: number | null;
 }
 
 class TimerFlowStore {
-	activeSessions = $state<ActiveSessionView[]>([]);
 	busy = $state(false);
 
 	// Start with Todo picker
@@ -39,9 +40,9 @@ class TimerFlowStore {
 	wrapUpDialogOpen = $state(false);
 	stoppingSession = $state<ActiveSessionView | null>(null);
 
-	syncActiveSessions(sessions: ActiveSessionView[]) {
-		this.activeSessions = sessions;
-		pomodoro.syncActiveSessions(sessions);
+	/** Live DB-backed active sessions directly from SvelteKit's reactive layout data. */
+	get activeSessions(): ActiveSessionView[] {
+		return (page.data.activeSessions as ActiveSessionView[] | undefined) ?? [];
 	}
 
 	async requestStart(req: StartTimerRequest) {
@@ -56,7 +57,8 @@ class TimerFlowStore {
 			activityId: req.activityId,
 			activityName: req.activityName,
 			focusLevel: req.focusLevel,
-			todoId: req.preselectedTodoId ?? null
+			todoId: req.preselectedTodoId ?? null,
+			pomodoroMinutes: req.pomodoroMinutes ?? null
 		});
 	}
 
@@ -70,7 +72,8 @@ class TimerFlowStore {
 			activityName: req.activityName,
 			focusLevel: req.focusLevel,
 			todoId: selection.todoId ?? null,
-			newTodoTitle: selection.newTodoTitle ?? null
+			newTodoTitle: selection.newTodoTitle ?? null,
+			pomodoroMinutes: req.pomodoroMinutes ?? null
 		});
 	}
 
@@ -122,7 +125,8 @@ class TimerFlowStore {
 					activityId: payload.activityId,
 					todoId: payload.todoId ?? null,
 					newTodoTitle: payload.newTodoTitle ?? null,
-					stopActivityIds
+					stopActivityIds,
+					pomodoroMinutes: payload.pomodoroMinutes ?? null
 				})
 			});
 			if (res.ok) {
@@ -157,7 +161,9 @@ class TimerFlowStore {
 			focusLevel: 'HIGH',
 			todoId: null,
 			todoTitle: null,
-			startAt: new Date().toISOString()
+			startAt: new Date().toISOString(),
+			pomodoroDurationMinutes: null,
+			pomodoroEndAt: null
 		});
 	}
 
@@ -179,7 +185,6 @@ class TimerFlowStore {
 			});
 			if (res.ok) {
 				toast.success(`Stopped ${session.activityName}`);
-				pomodoro.onSessionStopped(session.activityId);
 				this.wrapUpDialogOpen = false;
 				this.stoppingSession = null;
 				await invalidateAll();

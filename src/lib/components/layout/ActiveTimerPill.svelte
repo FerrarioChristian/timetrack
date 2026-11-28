@@ -7,6 +7,7 @@
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import { formatClock, formatMinSec } from '#lib/utils/duration.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
+	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
@@ -18,28 +19,20 @@
 	}
 
 	let { activeSessions }: Props = $props();
-	let nowMs = $state(Date.now());
 
 	let totalActiveCount = $derived(activeSessions.length + routineTimer.activeTimers.length);
 
-	$effect(() => {
-		if (activeSessions.length === 0) return;
-		nowMs = Date.now();
-		const id = setInterval(() => {
-			nowMs = Date.now();
-		}, 1000);
-		return () => clearInterval(id);
-	});
-
-	function getElapsedSeconds(startAtIso: string): number {
+	function getElapsedSeconds(startAtIso: string, nowMs: number): number {
 		return Math.max(0, Math.floor((nowMs - new Date(startAtIso).getTime()) / 1000));
 	}
 </script>
 
 <div class="flex items-center gap-2">
 	{#if totalActiveCount === 1 && activeSessions.length === 1}
+		{@const nowMs = liveClock.nowMs}
 		{@const s = activeSessions[0]}
 		{@const focus = getFocusMeta(s.focusLevel)}
+		{@const pomoRem = s.pomodoroEndAt ? pomodoro.getRemainingForActivity(s.activityId, nowMs) : 0}
 		<div
 			class="flex h-8 items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 pr-1 pl-3 text-xs text-emerald-700 dark:text-emerald-300"
 		>
@@ -59,17 +52,17 @@
 				{/if}
 			</a>
 			<span class="font-medium tabular-nums">
-				{formatClock(getElapsedSeconds(s.startAt))}
+				{formatClock(getElapsedSeconds(s.startAt, nowMs))}
 			</span>
-			{#if pomodoro.isTrackingActivity(s.activityId)}
+			{#if s.pomodoroEndAt}
 				<button
 					type="button"
-					onclick={() => (pomodoro.open = true)}
+					onclick={() => pomodoro.openForActivity(s.activityId, s.activityName)}
 					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
 					title="Open Pomodoro countdown"
 				>
 					<Timer class="size-3" />
-					{formatMinSec(pomodoro.remainingSeconds)}
+					{pomoRem > 0 ? formatMinSec(pomoRem) : 'Done'}
 				</button>
 			{/if}
 			<Button
@@ -85,17 +78,18 @@
 		</div>
 	{:else if totalActiveCount === 1 && routineTimer.activeTimers.length === 1}
 		{@const rt = routineTimer.activeTimers[0]}
+		{@const status = routineTimer.getStatus(rt)}
 		{@const focus = getFocusMeta(rt.focusLevel)}
 		{@const elapsed = routineTimer.getElapsedSeconds(rt)}
 		{@const remaining = routineTimer.getRemainingSeconds(rt)}
 		<div
-			class="flex h-8 items-center gap-2 rounded-2xl border pr-1 pl-3 text-xs {rt.status ===
+			class="flex h-8 items-center gap-2 rounded-2xl border pr-1 pl-3 text-xs {status ===
 			'completed'
 				? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
 				: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}"
 		>
 			<span class="relative flex size-2 shrink-0" title={focus.label}>
-				{#if rt.status === 'running'}
+				{#if status === 'running'}
 					<span
 						class="absolute inline-flex h-full w-full animate-ping rounded-full {focus.dotClass} opacity-75"
 					></span>
@@ -125,16 +119,16 @@
 					title="Open routine countdown"
 				>
 					<Timer class="size-3" />
-					{rt.status === 'completed' ? 'Done' : formatMinSec(remaining)}
+					{status === 'completed' ? 'Done' : formatMinSec(remaining)}
 				</button>
-			{:else if rt.status === 'paused'}
+			{:else if status === 'paused'}
 				<span class="text-[11px] opacity-80">Paused</span>
 			{/if}
 			<Button
 				variant="ghost"
 				size="icon-xs"
 				class="text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-				disabled={routineTimer.completingId === rt.routineId}
+				disabled={routineTimer.busyRoutineId === rt.routineId}
 				onclick={() => routineTimer.complete(rt.routineId)}
 				aria-label={m.routines_quick_complete()}
 				title={m.routines_quick_complete()}
@@ -160,7 +154,11 @@
 			<Popover.Content align="end" class="w-80 p-2">
 				<div class="space-y-1">
 					{#each activeSessions as s (s.id)}
+						{@const nowMs = liveClock.nowMs}
 						{@const focus = getFocusMeta(s.focusLevel)}
+						{@const pomoRem = s.pomodoroEndAt
+							? pomodoro.getRemainingForActivity(s.activityId, nowMs)
+							: 0}
 						<div
 							class="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-muted/60"
 						>
@@ -176,7 +174,10 @@
 									<p class="truncate text-xs text-muted-foreground">{s.todoTitle}</p>
 								{/if}
 								<p class="text-xs text-muted-foreground tabular-nums">
-									{formatClock(getElapsedSeconds(s.startAt))}
+									{formatClock(getElapsedSeconds(s.startAt, nowMs))}
+									{#if s.pomodoroEndAt}
+										· Pomodoro {pomoRem > 0 ? `${formatMinSec(pomoRem)} left` : 'complete'}
+									{/if}
 								</p>
 							</div>
 							<Button
@@ -192,6 +193,7 @@
 					{/each}
 
 					{#each routineTimer.activeTimers as rt (rt.routineId)}
+						{@const status = routineTimer.getStatus(rt)}
 						{@const focus = getFocusMeta(rt.focusLevel)}
 						{@const elapsed = routineTimer.getElapsedSeconds(rt)}
 						{@const remaining = routineTimer.getRemainingSeconds(rt)}
@@ -210,8 +212,8 @@
 								<p class="text-xs text-muted-foreground tabular-nums">
 									Routine · {formatClock(elapsed)}
 									{#if rt.mode === 'countdown'}
-										· {rt.status === 'completed' ? "Time's up" : `${formatMinSec(remaining)} left`}
-									{:else if rt.status === 'paused'}
+										· {status === 'completed' ? "Time's up" : `${formatMinSec(remaining)} left`}
+									{:else if status === 'paused'}
 										· Paused
 									{/if}
 								</p>
@@ -219,7 +221,7 @@
 							<Button
 								size="sm"
 								class="bg-emerald-600 text-white hover:bg-emerald-700"
-								disabled={routineTimer.completingId === rt.routineId}
+								disabled={routineTimer.busyRoutineId === rt.routineId}
 								onclick={() => routineTimer.complete(rt.routineId)}
 							>
 								<Check class="size-3.5" />
