@@ -10,6 +10,7 @@ import type {
 import type { RoutineView } from '#lib/server/services/routine.service.js';
 import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 import { liveClock } from './clock.svelte.js';
+import { timerFlow } from './timer-flow.svelte.js';
 
 export type RoutineTimerStatus = 'running' | 'paused' | 'completed';
 
@@ -150,20 +151,27 @@ class RoutineTimerStore {
 	async startSelected() {
 		const active = this.selectedActiveTimer;
 		if (active) {
-			await this.sendCommand(active.routineId, { action: 'resume' });
+			await this.resume(active.routineId);
 			return;
 		}
 		const draft = this.draftRoutine;
 		if (!draft) return;
-		const ok = await this.sendCommand(draft.id, {
-			action: 'start',
-			mode: this.draftMode,
-			checkedItemIds: this.draftCheckedIds
+		await timerFlow.requestStartRoutine({
+			routineId: draft.id,
+			routineName: draft.name,
+			focusLevel: draft.focusLevel,
+			onProceed: async () => {
+				const ok = await this.sendCommand(draft.id, {
+					action: 'start',
+					mode: this.draftMode,
+					checkedItemIds: this.draftCheckedIds
+				});
+				if (ok) {
+					this.draftRoutine = null;
+					toast.success(`Tracking "${draft.name}"`);
+				}
+			}
 		});
-		if (ok) {
-			this.draftRoutine = null;
-			toast.success(`Tracking "${draft.name}"`);
-		}
 	}
 
 	async pause(routineId: string) {
@@ -171,7 +179,19 @@ class RoutineTimerStore {
 	}
 
 	async resume(routineId: string) {
-		await this.sendCommand(routineId, { action: 'resume' });
+		const active = this.getTimer(routineId);
+		if (!active) {
+			await this.sendCommand(routineId, { action: 'resume' });
+			return;
+		}
+		await timerFlow.requestStartRoutine({
+			routineId: active.routineId,
+			routineName: active.routineName,
+			focusLevel: active.focusLevel,
+			onProceed: async () => {
+				await this.sendCommand(routineId, { action: 'resume' });
+			}
+		});
 	}
 
 	async extendCountdown(routineId: string, extraMinutes = 5) {

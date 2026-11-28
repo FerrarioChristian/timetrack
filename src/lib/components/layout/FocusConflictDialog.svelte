@@ -36,7 +36,12 @@
 					{#each timerFlow.conflictingSessions as s (s.id)}
 						{@const fm = getFocusMeta(s.focusLevel)}
 						<div class="flex items-center justify-between gap-2">
-							<span class="font-medium">{s.activityName}</span>
+							<span class="font-medium">
+								{s.activityName}
+								{#if s.kind === 'ROUTINE'}
+									<span class="ml-1 text-xs font-normal text-muted-foreground">(Routine)</span>
+								{/if}
+							</span>
 							<Badge variant="outline" class="gap-1.5 {fm.badgeClass}">
 								<span class="size-1.5 rounded-full {fm.dotClass}"></span>
 								{fm.label}

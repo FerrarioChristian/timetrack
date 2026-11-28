@@ -3,6 +3,7 @@ import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
 import { checkFocusCompatibility, type FocusLevel } from '#lib/utils/focus.js';
 import type { ActiveSessionView } from '#lib/server/services/session.service.js';
+import type { ActiveRoutineTimerView } from '#lib/server/services/routine-timer.service.js';
 import type { CompactTodoRef } from '#lib/server/services/todo.service.js';
 
 export interface StartTimerRequest {
@@ -14,14 +15,32 @@ export interface StartTimerRequest {
 	pomodoroMinutes?: number | null;
 }
 
-interface PendingStartPayload {
+export interface FocusConflictItem {
+	id: string;
+	kind: 'ACTIVITY' | 'ROUTINE';
 	activityId: string;
+	routineId?: string;
 	activityName: string;
 	focusLevel: FocusLevel;
-	todoId?: string | null;
-	newTodoTitle?: string | null;
-	pomodoroMinutes?: number | null;
 }
+
+type PendingStartPayload =
+	| {
+			kind: 'ACTIVITY';
+			activityId: string;
+			activityName: string;
+			focusLevel: FocusLevel;
+			todoId?: string | null;
+			newTodoTitle?: string | null;
+			pomodoroMinutes?: number | null;
+	  }
+	| {
+			kind: 'ROUTINE';
+			routineId: string;
+			activityName: string;
+			focusLevel: FocusLevel;
+			onProceed: () => Promise<void>;
+	  };
 
 class TimerFlowStore {
 	busy = $state(false);
@@ -33,7 +52,7 @@ class TimerFlowStore {
 	// Soft Focus Conflict dialog
 	conflictDialogOpen = $state(false);
 	pendingStart = $state<PendingStartPayload | null>(null);
-	conflictingSessions = $state<ActiveSessionView[]>([]);
+	conflictingSessions = $state<FocusConflictItem[]>([]);
 	conflictReason = $state<string | null>(null);
 
 	// Stop Session Wrap-Up dialog
@@ -45,6 +64,31 @@ class TimerFlowStore {
 		return (page.data.activeSessions as ActiveSessionView[] | undefined) ?? [];
 	}
 
+	/** Live DB-backed running routine timers (paused timers do not conflict). */
+	private get runningRoutineTimers(): ActiveRoutineTimerView[] {
+		const all = (page.data.activeRoutineTimers as ActiveRoutineTimerView[] | undefined) ?? [];
+		return all.filter((rt) => rt.segmentStartedAt !== null);
+	}
+
+	private get activeFocusItems(): FocusConflictItem[] {
+		const activityItems: FocusConflictItem[] = this.activeSessions.map((s) => ({
+			id: s.id,
+			kind: 'ACTIVITY',
+			activityId: s.activityId,
+			activityName: s.activityName,
+			focusLevel: s.focusLevel
+		}));
+		const routineItems: FocusConflictItem[] = this.runningRoutineTimers.map((rt) => ({
+			id: `routine:${rt.routineId}`,
+			kind: 'ROUTINE',
+			activityId: `routine:${rt.routineId}`,
+			routineId: rt.routineId,
+			activityName: rt.routineName,
+			focusLevel: rt.focusLevel
+		}));
+		return [...activityItems, ...routineItems];
+	}
+
 	async requestStart(req: StartTimerRequest) {
 		if (this.busy) return;
 		const openTodos = req.openTodos ?? [];
@@ -54,6 +98,7 @@ class TimerFlowStore {
 			return;
 		}
 		await this.proceedStart({
+			kind: 'ACTIVITY',
 			activityId: req.activityId,
 			activityName: req.activityName,
 			focusLevel: req.focusLevel,
@@ -62,12 +107,45 @@ class TimerFlowStore {
 		});
 	}
 
+	/**
+	 * Checks focus-matrix compatibility before starting or resuming a routine timer.
+	 * If compatible, executes `onProceed` immediately; otherwise opens FocusConflictDialog.
+	 */
+	async requestStartRoutine(req: {
+		routineId: string;
+		routineName: string;
+		focusLevel: FocusLevel;
+		onProceed: () => Promise<void>;
+	}) {
+		if (this.busy) return;
+		const compat = checkFocusCompatibility(
+			this.activeFocusItems,
+			req.focusLevel,
+			`routine:${req.routineId}`
+		);
+		if (!compat.compatible) {
+			this.pendingStart = {
+				kind: 'ROUTINE',
+				routineId: req.routineId,
+				activityName: req.routineName,
+				focusLevel: req.focusLevel,
+				onProceed: req.onProceed
+			};
+			this.conflictingSessions = compat.conflicting;
+			this.conflictReason = compat.reason;
+			this.conflictDialogOpen = true;
+			return;
+		}
+		await req.onProceed();
+	}
+
 	async confirmStartSelection(selection: { todoId?: string | null; newTodoTitle?: string | null }) {
 		if (!this.startRequest) return;
 		const req = this.startRequest;
 		this.startDialogOpen = false;
 		this.startRequest = null;
 		await this.proceedStart({
+			kind: 'ACTIVITY',
 			activityId: req.activityId,
 			activityName: req.activityName,
 			focusLevel: req.focusLevel,
@@ -77,9 +155,9 @@ class TimerFlowStore {
 		});
 	}
 
-	private async proceedStart(payload: PendingStartPayload) {
+	private async proceedStart(payload: Extract<PendingStartPayload, { kind: 'ACTIVITY' }>) {
 		const compat = checkFocusCompatibility(
-			this.activeSessions,
+			this.activeFocusItems,
 			payload.focusLevel,
 			payload.activityId
 		);
@@ -97,14 +175,44 @@ class TimerFlowStore {
 	async resolveConflict(mode: 'stop_conflicting' | 'run_both') {
 		if (!this.pendingStart) return;
 		const payload = this.pendingStart;
-		const stopIds =
-			mode === 'stop_conflicting' ? this.conflictingSessions.map((s) => s.activityId) : [];
+		const conflicting = this.conflictingSessions;
 		this.conflictDialogOpen = false;
 		this.pendingStart = null;
 		this.conflictingSessions = [];
 		this.conflictReason = null;
 
-		await this.executeStart(payload, stopIds);
+		const stopActivityIds =
+			mode === 'stop_conflicting'
+				? conflicting.filter((c) => c.kind === 'ACTIVITY').map((c) => c.activityId)
+				: [];
+		const pauseRoutineIds =
+			mode === 'stop_conflicting'
+				? conflicting.filter((c) => c.kind === 'ROUTINE' && c.routineId).map((c) => c.routineId!)
+				: [];
+
+		if (pauseRoutineIds.length > 0) {
+			await Promise.all(
+				pauseRoutineIds.map((rid) =>
+					fetch(`/api/routine-timers/${rid}`, {
+						method: 'POST',
+						headers: { 'content-type': 'application/json' },
+						body: JSON.stringify({ action: 'pause' })
+					})
+				)
+			);
+		}
+
+		if (payload.kind === 'ACTIVITY') {
+			await this.executeStart(payload, stopActivityIds);
+			return;
+		}
+
+		if (stopActivityIds.length > 0) {
+			await Promise.all(
+				stopActivityIds.map((aid) => fetch(`/api/sessions/${aid}/stop`, { method: 'POST' }))
+			);
+		}
+		await payload.onProceed();
 	}
 
 	cancelConflict() {
@@ -114,7 +222,10 @@ class TimerFlowStore {
 		this.conflictReason = null;
 	}
 
-	private async executeStart(payload: PendingStartPayload, stopActivityIds: string[]) {
+	private async executeStart(
+		payload: Extract<PendingStartPayload, { kind: 'ACTIVITY' }>,
+		stopActivityIds: string[]
+	) {
 		if (this.busy) return;
 		this.busy = true;
 		try {
