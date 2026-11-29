@@ -116,7 +116,7 @@
 								type="button"
 								onclick={() => onChangeTime(item)}
 								title="Change time"
-								class="mt-0.5 w-12 shrink-0 text-left font-mono text-sm font-medium tabular-nums transition-colors hover:text-foreground hover:underline {isNext
+								class="mt-0.5 w-12 shrink-0 text-left text-sm font-medium tabular-nums transition-colors hover:text-foreground hover:underline {isNext
 									? 'text-foreground'
 									: 'text-muted-foreground'}"
 							>
@@ -202,7 +202,7 @@
 									<button
 										type="button"
 										onclick={() => onOpenRoutineTimer(item)}
-										class="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 text-[11px] font-medium text-emerald-700 tabular-nums transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+										class="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 text-xs font-medium text-emerald-700 tabular-nums transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
 									>
 										{#if activeRoutineStatus === 'running'}
 											<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
@@ -213,13 +213,13 @@
 								{/if}
 
 								{#if isNext}
-									<Badge variant="default" class="h-5 px-1.5 text-[11px]">Up next</Badge>
+									<Badge variant="default" class="h-5 px-1.5 text-xs">Up next</Badge>
 								{/if}
 
 								{#if item.isOverdue}
 									<Badge
 										variant="outline"
-										class="h-5 border-amber-400/50 bg-amber-500/10 px-1.5 text-[11px] text-amber-700 dark:text-amber-300"
+										class="h-5 border-amber-400/50 bg-amber-500/10 px-1.5 text-xs text-amber-700 dark:text-amber-300"
 									>
 										{item.daysOverdue > 0
 											? m.routines_status_overdue({ days: String(item.daysOverdue) })
@@ -234,7 +234,7 @@
 												type="button"
 												onclick={() => onRunGroup(grp.id)}
 												title="Run group session: {grp.name}"
-												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-[11px] font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
+												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
 											>
 												<Layers class="size-2.5" />
 												{grp.name}
@@ -243,7 +243,7 @@
 									{:else}
 										<Badge
 											variant="outline"
-											class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+											class="h-5 px-1.5 text-xs font-normal text-muted-foreground"
 										>
 											Routine
 										</Badge>
@@ -251,14 +251,14 @@
 								{:else if item.kind === 'TODO'}
 									<a
 										href="/activities/{item.activityId}"
-										class="inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-medium transition-colors hover:opacity-80 {catColor.badgeClass}"
+										class="inline-flex h-5 items-center rounded-md border px-1.5 text-xs font-medium transition-colors hover:opacity-80 {catColor.badgeClass}"
 									>
 										{item.activityName}
 									</a>
 								{:else}
 									<Badge
 										variant="outline"
-										class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+										class="h-5 px-1.5 text-xs font-normal text-muted-foreground"
 									>
 										{item.subtitle ?? 'Plan'}
 									</Badge>
@@ -269,16 +269,16 @@
 								{#if item.categoryName}
 									<Badge
 										variant="outline"
-										class="h-4.5 px-1.5 text-[11px] font-normal {catColor.badgeClass}"
+										class="h-4.5 px-1.5 text-xs font-normal {catColor.badgeClass}"
 									>
 										{item.categoryName}
 									</Badge>
 								{/if}
 								{#if item.estimatedMinutes}
-									<span class="font-mono tabular-nums">~{item.estimatedMinutes}m</span>
+									<span class="tabular-nums">~{item.estimatedMinutes}m</span>
 								{/if}
 								{#if item.trackedSeconds > 0}
-									<span class="font-mono text-foreground tabular-nums">
+									<span class="text-foreground tabular-nums">
 										Tracked {formatDuration(item.trackedSeconds)}
 									</span>
 								{/if}

@@ -106,7 +106,7 @@
 								{#if item.overlappingWith.length > 0}
 									<Badge
 										variant="outline"
-										class="h-5 gap-1 border-amber-500/40 bg-amber-500/10 px-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+										class="h-5 gap-1 border-amber-500/40 bg-amber-500/10 px-1.5 text-xs font-medium text-amber-700 dark:text-amber-300"
 										title="Overlaps with: {item.overlappingWith.join(', ')}"
 									>
 										<AlertTriangle class="size-2.5" />
@@ -115,7 +115,7 @@
 								{/if}
 
 								{#if item.isPulledEarly}
-									<Badge variant="secondary" class="h-5 px-1.5 text-[11px]">Pulled early</Badge>
+									<Badge variant="secondary" class="h-5 px-1.5 text-xs">Pulled early</Badge>
 								{/if}
 
 								{#if item.kind === 'ROUTINE'}
@@ -124,7 +124,7 @@
 											<button
 												type="button"
 												onclick={() => onFilterGroup?.(grp.id)}
-												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-[11px] font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
+												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
 											>
 												<Layers class="size-2.5" />
 												{grp.name}
@@ -133,7 +133,7 @@
 									{:else}
 										<Badge
 											variant="outline"
-											class="h-5 px-1.5 text-[11px] font-normal text-muted-foreground"
+											class="h-5 px-1.5 text-xs font-normal text-muted-foreground"
 										>
 											Routine
 										</Badge>
@@ -141,21 +141,21 @@
 								{:else if item.kind === 'TODO'}
 									<a
 										href="/activities/{item.activityId}"
-										class="inline-flex h-5 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-1.5 text-[11px] font-medium text-blue-700 hover:underline dark:text-blue-300"
+										class="inline-flex h-5 items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-1.5 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300"
 									>
 										{item.activityName}
 									</a>
 								{:else if item.planType === 'WORK_TARGET'}
 									<Badge
 										variant="outline"
-										class="h-5 border-blue-500/30 bg-blue-500/10 px-1.5 text-[11px] font-medium text-blue-700 dark:text-blue-300"
+										class="h-5 border-blue-500/30 bg-blue-500/10 px-1.5 text-xs font-medium text-blue-700 dark:text-blue-300"
 									>
 										Activity Block
 									</Badge>
 								{:else}
 									<Badge
 										variant="outline"
-										class="h-5 border-violet-500/30 bg-violet-500/10 px-1.5 text-[11px] font-medium text-violet-700 dark:text-violet-300"
+										class="h-5 border-violet-500/30 bg-violet-500/10 px-1.5 text-xs font-medium text-violet-700 dark:text-violet-300"
 									>
 										Event
 									</Badge>

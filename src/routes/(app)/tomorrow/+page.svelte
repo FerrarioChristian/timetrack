@@ -686,7 +686,7 @@
 										<span class="size-1.5 shrink-0 rounded-full {focus.dotClass}"></span>
 										<span class="truncate text-xs font-medium">{item.title}</span>
 									</div>
-									<div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+									<div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
 										<span>{item.kind === 'ROUTINE' ? 'Routine' : item.subtitle}</span>
 										{#if item.estimatedMinutes}
 											<span class="tabular-nums">· ~{item.estimatedMinutes}m</span>
@@ -770,7 +770,7 @@
 											{todo.title}
 										</a>
 									</div>
-									<div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+									<div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
 										<span class="truncate">{todo.activityName}</span>
 										{#if todo.estimatedMinutes}
 											<span class="shrink-0 tabular-nums">· ~{todo.estimatedMinutes}m</span>
@@ -822,7 +822,7 @@
 											{up.name}
 										</a>
 									</div>
-									<div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+									<div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
 										<span>+{up.daysAfterTomorrow}d ({up.projectedDate.slice(5)})</span>
 										<span class="tabular-nums">· ~{up.estimatedMinutes}m</span>
 									</div>
@@ -866,10 +866,7 @@
 										<span class="size-2 shrink-0 rounded-full {color.dotClass}"></span>
 										<span class="truncate text-xs font-medium">{grp.name}</span>
 										{#if grp.preferredTime}
-											<Badge
-												variant="outline"
-												class="h-4 px-1 text-[10px] font-normal tabular-nums"
-											>
+											<Badge variant="outline" class="h-4 px-1 text-xs font-normal tabular-nums">
 												{grp.preferredTime}
 											</Badge>
 										{/if}

@@ -618,7 +618,6 @@
 							<h2 class="text-sm font-semibold tracking-tight">
 								Scheduled ({filteredScheduled.length})
 							</h2>
-							<span class="text-xs text-muted-foreground">Ordered by your day cycle</span>
 						</div>
 
 						<div class="divide-y border-t">
@@ -771,7 +770,7 @@
 													{#if act.categoryName}
 														<Badge
 															variant="outline"
-															class="h-4.5 px-1.5 text-[11px] font-normal {color.badgeClass}"
+															class="h-4.5 px-1.5 text-xs font-normal {color.badgeClass}"
 														>
 															{act.categoryName}
 														</Badge>
@@ -940,7 +939,7 @@
 											{#if grp.categoryName}
 												<Badge
 													variant="outline"
-													class="h-4.5 px-1.5 text-[11px] font-normal {color.badgeClass}"
+													class="h-4.5 px-1.5 text-xs font-normal {color.badgeClass}"
 												>
 													{grp.categoryName}
 												</Badge>
@@ -948,7 +947,7 @@
 											{#if grp.preferredTime}
 												<Badge
 													variant="outline"
-													class="h-4.5 px-1.5 font-mono text-[11px] font-normal tabular-nums"
+													class="h-4.5 px-1.5 text-xs font-normal tabular-nums"
 												>
 													{grp.preferredTime}
 												</Badge>
@@ -957,7 +956,7 @@
 										<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
 											{#if grp.dueTasks > 0}
 												<span class="font-medium text-foreground">{grp.dueTasks} due</span>
-												<span class="font-mono tabular-nums">~{grp.totalEstimatedMinutesDue}m</span>
+												<span class="tabular-nums">~{grp.totalEstimatedMinutesDue}m</span>
 											{:else}
 												<span>0 due today</span>
 											{/if}
@@ -1000,7 +999,7 @@
 
 								{#if isExpanded && grp.upcomingSoonRoutines.length > 0}
 									<div class="mt-2 space-y-1.5 border-t pt-2">
-										<p class="text-[11px] font-medium text-muted-foreground">
+										<p class="text-xs font-medium text-muted-foreground">
 											Upcoming soon (pull into today):
 										</p>
 										{#each grp.upcomingSoonRoutines as up (up.id)}

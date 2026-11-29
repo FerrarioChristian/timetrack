@@ -155,11 +155,11 @@
 								{formattedClock}
 							</span>
 							{#if activeStatus === 'completed'}
-								<span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+								<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
 									Time's up
 								</span>
 							{:else if mode === 'countdown' && elapsedSeconds > 0}
-								<span class="text-[11px] text-muted-foreground tabular-nums">
+								<span class="text-xs text-muted-foreground tabular-nums">
 									{formatMinSec(elapsedSeconds)} elapsed
 								</span>
 							{/if}

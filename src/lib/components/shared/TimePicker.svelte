@@ -210,9 +210,7 @@
 				<div class="space-y-3">
 					<div class="grid grid-cols-2 gap-2">
 						<div class="space-y-1">
-							<div
-								class="px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
-							>
+							<div class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
 								Hour
 							</div>
 							<div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">
@@ -234,9 +232,7 @@
 						</div>
 
 						<div class="space-y-1">
-							<div
-								class="px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase"
-							>
+							<div class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
 								Min
 							</div>
 							<div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">

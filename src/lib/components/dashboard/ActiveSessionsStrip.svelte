@@ -61,7 +61,7 @@
 								{#if s.categoryName}
 									<Badge
 										variant="outline"
-										class="hidden h-4.5 px-1.5 text-[11px] font-normal sm:inline-flex {color.badgeClass}"
+										class="hidden h-4.5 px-1.5 text-xs font-normal sm:inline-flex {color.badgeClass}"
 									>
 										{s.categoryName}
 									</Badge>
@@ -75,7 +75,7 @@
 									<button
 										type="button"
 										onclick={() => pomodoro.openForActivity(s.activityId!, s.activityName)}
-										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
+										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
 										title="Open Pomodoro countdown"
 									>
 										<Timer class="size-3" />
@@ -128,7 +128,7 @@
 								</button>
 								<Badge
 									variant="outline"
-									class="hidden h-4.5 shrink-0 px-1.5 text-[11px] font-normal text-muted-foreground sm:inline-flex"
+									class="hidden h-4.5 shrink-0 px-1.5 text-xs font-normal text-muted-foreground sm:inline-flex"
 								>
 									Routine
 								</Badge>
@@ -147,17 +147,17 @@
 									<button
 										type="button"
 										onclick={() => routineTimer.openActiveById(rt.routineId)}
-										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
+										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
 										title="Open routine countdown"
 									>
 										<Timer class="size-3" />
 										{status === 'completed' ? "Time's up" : `${formatMinSec(remaining)} left`}
 									</button>
 								{:else if status === 'paused'}
-									<span class="text-[11px] text-muted-foreground">· Paused</span>
+									<span class="text-xs text-muted-foreground">· Paused</span>
 								{/if}
 								{#if rt.checklistItems.length > 0}
-									<span class="text-[11px] text-muted-foreground tabular-nums">
+									<span class="text-xs text-muted-foreground tabular-nums">
 										· {rt.checkedItemIds.length}/{rt.checklistItems.length}
 									</span>
 								{:else if rt.activityName}

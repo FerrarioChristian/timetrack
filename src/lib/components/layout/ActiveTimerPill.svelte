@@ -65,7 +65,7 @@
 				<button
 					type="button"
 					onclick={() => pomodoro.openForActivity(s.activityId!, s.activityName)}
-					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
+					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
 					title="Open Pomodoro countdown"
 				>
 					<Timer class="size-3" />
@@ -122,14 +122,14 @@
 				<button
 					type="button"
 					onclick={() => routineTimer.openActiveById(rt.routineId)}
-					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
+					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
 					title="Open routine countdown"
 				>
 					<Timer class="size-3" />
 					{status === 'completed' ? 'Done' : formatMinSec(remaining)}
 				</button>
 			{:else if status === 'paused'}
-				<span class="text-[11px] opacity-80">Paused</span>
+				<span class="text-xs opacity-80">Paused</span>
 			{/if}
 			<Button
 				variant="ghost"
