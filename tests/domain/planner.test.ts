@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { computePlannedDayBudget, detectTimeBlockOverlaps } from '#lib/server/domain/planner.js';
+import { addMinutesToHm } from '#lib/utils/date.js';
 
 describe('Tomorrow planner domain', () => {
 	test('splits planned workload across Work, Routines, Events, Free Buffer, and Focus Mix', () => {
@@ -65,5 +66,14 @@ describe('Tomorrow planner domain', () => {
 		expect(overlaps.has('3')).toBe(false);
 		expect(overlaps.get('4')).toEqual(['Night Reading']);
 		expect(overlaps.get('5')).toEqual(['Late Review']);
+	});
+
+	test('addMinutesToHm computes estimated end times including midnight wraparound', () => {
+		expect(addMinutesToHm('14:00', 30)).toBe('14:30');
+		expect(addMinutesToHm('14:45', 45)).toBe('15:30');
+		expect(addMinutesToHm('23:30', 60)).toBe('00:30');
+		expect(addMinutesToHm('14:00', 0)).toBeNull();
+		expect(addMinutesToHm('14:00', null)).toBeNull();
+		expect(addMinutesToHm(null, 30)).toBeNull();
 	});
 });

@@ -5,6 +5,7 @@
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowDownToLine from '@lucide/svelte/icons/arrow-down-to-line';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -19,6 +20,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import type { TomorrowPlanItem } from '#lib/server/services/tomorrow.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -26,11 +28,13 @@
 	interface Props {
 		item: TomorrowPlanItem;
 		showTimeColumn?: boolean;
+		snapAfterTime?: string | null;
 		canMoveUp?: boolean;
 		canMoveDown?: boolean;
 		onMoveUp?: (item: TomorrowPlanItem) => void;
 		onMoveDown?: (item: TomorrowPlanItem) => void;
 		onChangeTime: (item: TomorrowPlanItem) => void;
+		onSnapToTime?: (item: TomorrowPlanItem, targetTime: string) => void;
 		onEditEstimate: (item: TomorrowPlanItem) => void;
 		onPostponePlusOne: (item: TomorrowPlanItem) => void;
 		onPostponeDate: (item: TomorrowPlanItem) => void;
@@ -43,11 +47,13 @@
 	let {
 		item,
 		showTimeColumn = false,
+		snapAfterTime = null,
 		canMoveUp = false,
 		canMoveDown = false,
 		onMoveUp,
 		onMoveDown,
 		onChangeTime,
+		onSnapToTime,
 		onEditEstimate,
 		onPostponePlusOne,
 		onPostponeDate,
@@ -59,6 +65,7 @@
 
 	let focus = $derived(getFocusMeta(item.focusLevel));
 	let catColor = $derived(getCategoryColor(item.categoryColor));
+	let endTime = $derived(addMinutesToHm(item.time, item.estimatedMinutes));
 
 	let detailHref = $derived.by(() => {
 		if (item.kind === 'ROUTINE' && item.routineId) return `/routines/${item.routineId}`;
@@ -80,13 +87,20 @@
 							<button
 								type="button"
 								onclick={() => onChangeTime(item)}
-								title="Change time"
-								class="mt-0.5 w-12 shrink-0 text-left text-sm font-medium tabular-nums transition-colors hover:text-foreground hover:underline {item
+								title={endTime
+									? `Change start time (${item.time}–${endTime})`
+									: 'Change start time'}
+								class="mt-0.5 w-12 shrink-0 text-left leading-tight tabular-nums transition-colors hover:text-foreground hover:underline {item
 									.overlappingWith.length > 0
 									? 'text-amber-600 dark:text-amber-400'
 									: 'text-muted-foreground'}"
 							>
-								{item.time}
+								<span class="block text-sm font-medium">{item.time}</span>
+								{#if endTime}
+									<span class="block text-[11px] font-normal text-muted-foreground/70">
+										{endTime}
+									</span>
+								{/if}
 							</button>
 						{/if}
 
@@ -244,13 +258,19 @@
 								{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content align="end">
+								{#if snapAfterTime && onSnapToTime}
+									<DropdownMenu.Item onclick={() => onSnapToTime(item, snapAfterTime)}>
+										<ArrowDownToLine class="size-4" />
+										Start after previous ({snapAfterTime})
+									</DropdownMenu.Item>
+								{/if}
 								<DropdownMenu.Item onclick={() => onChangeTime(item)}>
 									<Clock class="size-4" />
-									{item.time ? 'Change time...' : 'Set time...'}
+									{item.time ? 'Change start time...' : 'Set start time...'}
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onEditEstimate(item)}>
 									<SlidersHorizontal class="size-4" />
-									Edit duration estimate...
+									Edit duration...
 								</DropdownMenu.Item>
 								<DropdownMenu.Separator />
 								<DropdownMenu.Item onclick={() => onPostponePlusOne(item)}>
@@ -296,13 +316,19 @@
 	</ContextMenu.Trigger>
 
 	<ContextMenu.Content>
+		{#if snapAfterTime && onSnapToTime}
+			<ContextMenu.Item onclick={() => onSnapToTime(item, snapAfterTime)}>
+				<ArrowDownToLine class="size-4" />
+				Start after previous ({snapAfterTime})
+			</ContextMenu.Item>
+		{/if}
 		<ContextMenu.Item onclick={() => onChangeTime(item)}>
 			<Clock class="size-4" />
-			{item.time ? 'Change time...' : 'Set time...'}
+			{item.time ? 'Change start time...' : 'Set start time...'}
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onEditEstimate(item)}>
 			<SlidersHorizontal class="size-4" />
-			Edit duration estimate...
+			Edit duration...
 		</ContextMenu.Item>
 		<ContextMenu.Separator />
 		<ContextMenu.Item onclick={() => onPostponePlusOne(item)}>

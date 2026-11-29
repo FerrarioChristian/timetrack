@@ -72,6 +72,24 @@ export function getMonthYear(dateStr: string): { year: number; month: number } {
 }
 
 /**
+ * Adds a positive number of minutes to an `HH:MM` clock string, wrapping cleanly past 24:00.
+ * Returns `null` if time or duration is missing/invalid.
+ */
+export function addMinutesToHm(
+	timeHm: string | null | undefined,
+	minutes: number | null | undefined
+): string | null {
+	if (!timeHm || !minutes || minutes <= 0) return null;
+	const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(timeHm.trim());
+	if (!match) return null;
+	const total = (Number(match[1]) * 60 + Number(match[2]) + Math.round(minutes)) % 1440;
+	const normalized = total < 0 ? total + 1440 : total;
+	const h = Math.floor(normalized / 60);
+	const m = normalized % 60;
+	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/**
  * Returns the UTC Date corresponding to `YYYY-MM-DD HH:mm:ss` in the given IANA timezone.
  */
 export function zonedDateTimeToUtc(

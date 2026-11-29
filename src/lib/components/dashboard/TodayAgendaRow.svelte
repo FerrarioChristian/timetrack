@@ -19,6 +19,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
@@ -112,15 +113,21 @@
 				<div class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
 						{#if showTimeColumn}
+							{@const endTime = addMinutesToHm(item.time, item.estimatedMinutes)}
 							<button
 								type="button"
 								onclick={() => onChangeTime(item)}
-								title="Change time"
-								class="mt-0.5 w-12 shrink-0 text-left text-sm font-medium tabular-nums transition-colors hover:text-foreground hover:underline {isNext
+								title={endTime ? `Change time (${item.time}–${endTime})` : 'Change time'}
+								class="mt-0.5 w-12 shrink-0 text-left leading-tight tabular-nums transition-colors hover:text-foreground hover:underline {isNext
 									? 'text-foreground'
 									: 'text-muted-foreground'}"
 							>
-								{item.time}
+								<span class="block text-sm font-medium">{item.time}</span>
+								{#if endTime}
+									<span class="block text-[11px] font-normal text-muted-foreground/70">
+										{endTime}
+									</span>
+								{/if}
 							</button>
 						{/if}
 

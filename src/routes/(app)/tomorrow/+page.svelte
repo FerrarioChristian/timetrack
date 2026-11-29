@@ -26,7 +26,7 @@
 	} from '#lib/components/tomorrow/QuickAddTomorrowDialog.svelte';
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
-	import { addDays } from '#lib/utils/date.js';
+	import { addDays, addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
@@ -193,11 +193,8 @@
 		changeTimeValue = item.time ?? '';
 	}
 
-	async function submitChangeTime() {
-		if (!changeTimeTarget) return;
-		const target = changeTimeTarget;
+	async function updateItemTime(target: TomorrowPlanItem, nextTime: string | null) {
 		const prevTime = target.time;
-		const nextTime = changeTimeValue.trim() || null;
 
 		let ok = false;
 		if (target.kind === 'ROUTINE' && target.routineId) {
@@ -215,7 +212,9 @@
 		}
 
 		if (ok) {
-			changeTimeTarget = null;
+			if (changeTimeTarget?.id === target.id) {
+				changeTimeTarget = null;
+			}
 			await invalidateAll();
 			toastWithUndo(
 				nextTime
@@ -241,6 +240,11 @@
 		} else {
 			toast.error('Could not update time');
 		}
+	}
+
+	async function submitChangeTime() {
+		if (!changeTimeTarget) return;
+		await updateItemTime(changeTimeTarget, changeTimeValue.trim() || null);
 	}
 
 	function handleOpenEditEstimate(item: TomorrowPlanItem) {
@@ -596,17 +600,21 @@
 							<h2 class="text-sm font-semibold tracking-tight">
 								Scheduled ({filteredScheduled.length})
 							</h2>
-							<span class="text-xs text-muted-foreground">
-								Click any time to move · ordered by day cycle
-							</span>
+							<span class="text-xs text-muted-foreground"> Click any time to move </span>
 						</div>
 
 						<div class="divide-y border-t">
-							{#each filteredScheduled as item (item.id)}
+							{#each filteredScheduled as item, idx (item.id)}
+								{@const prevItem = idx > 0 ? filteredScheduled[idx - 1] : null}
+								{@const prevEndTime = prevItem
+									? addMinutesToHm(prevItem.time, prevItem.estimatedMinutes)
+									: null}
 								<TomorrowPlanRow
 									{item}
 									showTimeColumn={true}
+									snapAfterTime={prevEndTime && prevEndTime !== item.time ? prevEndTime : null}
 									onChangeTime={handleOpenChangeTime}
+									onSnapToTime={(target, nextTime) => updateItemTime(target, nextTime)}
 									onEditEstimate={handleOpenEditEstimate}
 									onPostponePlusOne={handlePostponePlusOne}
 									onPostponeDate={handleOpenPostponeDate}
