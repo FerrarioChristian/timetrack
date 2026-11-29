@@ -1030,12 +1030,7 @@
 													}}
 												>
 													<input type="hidden" name="id" value={up.id} />
-													<Button
-														type="submit"
-														variant="outline"
-														size="xs"
-														class="h-6 px-1.5 text-[11px]"
-													>
+													<Button type="submit" variant="outline" size="xs">
 														<CalendarPlus class="size-3" />
 														Pull
 													</Button>

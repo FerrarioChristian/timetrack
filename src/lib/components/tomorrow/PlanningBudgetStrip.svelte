@@ -47,7 +47,7 @@
 	let freePct = $derived(Math.max(0, 100 - workPct - routinePct - eventPct));
 </script>
 
-<section class="space-y-3 border-b pb-4">
+<section class="space-y-3 pb-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 			<h1 class="text-xl font-semibold tracking-tight">Tomorrow · {formattedDate}</h1>

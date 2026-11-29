@@ -117,7 +117,7 @@
 <div class="flex flex-wrap items-center justify-between gap-2.5">
 	<div class="flex flex-1 flex-wrap items-center gap-2">
 		{#if showSearch}
-			<div class="relative w-full sm:w-56">
+			<div class="relative w-full sm:w-72">
 				<Search
 					class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
 				/>
