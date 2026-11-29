@@ -7,17 +7,16 @@
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Layers from '@lucide/svelte/icons/layers';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
-	import Search from '@lucide/svelte/icons/search';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import PlanningBudgetStrip from '#lib/components/tomorrow/PlanningBudgetStrip.svelte';
@@ -28,12 +27,7 @@
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { addDays } from '#lib/utils/date.js';
-	import {
-		FOCUS_LEVELS,
-		FOCUS_LEVEL_META,
-		getFocusMeta,
-		type FocusLevel
-	} from '#lib/utils/focus.js';
+	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type {
@@ -98,14 +92,12 @@
 		}).format(new Date(`${data.tomorrow.tomorrowStr}T12:00:00Z`))
 	);
 
-	let categoryFilterOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All categories' },
-		...data.tomorrow.categories.map((c) => ({
-			value: c.id,
-			label: c.name,
-			dotClass: getCategoryColor(c.color).dotClass
-		}))
-	]);
+	const TOMORROW_TYPE_OPTIONS = [
+		{ value: 'all', label: 'All types' },
+		{ value: 'WORK', label: 'Work & Todos' },
+		{ value: 'ROUTINE', label: 'Routines' },
+		{ value: 'EVENT', label: 'Events' }
+	];
 
 	let backlogActivityOptions = $derived<ComboboxOption[]>([
 		{ value: 'all', label: 'All activities' },
@@ -115,26 +107,6 @@
 			dotClass: getCategoryColor(a.categoryColor).dotClass
 		}))
 	]);
-
-	let focusTriggerLabel = $derived.by(() => {
-		if (selectedFocusLevels.length === 0 || selectedFocusLevels.length === FOCUS_LEVELS.length) {
-			return 'All focus';
-		}
-		if (selectedFocusLevels.length === 1) {
-			return FOCUS_LEVEL_META[selectedFocusLevels[0]].label;
-		}
-		return `${selectedFocusLevels.length} focus`;
-	});
-
-	let typeTriggerLabel = $derived(
-		selectedType === 'all'
-			? 'All types'
-			: selectedType === 'WORK'
-				? 'Work & Todos'
-				: selectedType === 'ROUTINE'
-					? 'Routines'
-					: 'Events'
-	);
 
 	function matchesFilters(item: TomorrowPlanItem): boolean {
 		if (selectedType !== 'all' && item.planCategory !== selectedType) return false;
@@ -574,93 +546,26 @@
 	/>
 
 	<!-- Filter & Add Toolbar -->
-	<div class="flex flex-wrap items-center justify-between gap-2.5">
-		<div class="flex flex-1 flex-wrap items-center gap-2">
-			<div class="relative min-w-48 flex-1 sm:max-w-xs">
-				<Search
-					class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
-				/>
-				<Input
-					bind:value={searchQuery}
-					placeholder="Filter tomorrow..."
-					class="h-8 pl-8 text-sm"
-					aria-label="Filter tomorrow"
-				/>
-			</div>
-
-			<Select.Root type="single" bind:value={selectedType}>
-				<Select.Trigger class="min-w-32" aria-label="Filter by type">
-					<span data-slot="select-value">{typeTriggerLabel}</span>
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="all" label="All types" />
-					<Select.Item value="WORK" label="Work & Todos" />
-					<Select.Item value="ROUTINE" label="Routines" />
-					<Select.Item value="EVENT" label="Events" />
-				</Select.Content>
-			</Select.Root>
-
-			{#if data.tomorrow.categories.length > 0}
-				<Combobox
-					bind:value={selectedCategoryId}
-					options={categoryFilterOptions}
-					placeholder="All categories"
-					searchPlaceholder="Filter category..."
-					class="h-8 min-w-36"
-					ariaLabel="Filter by category"
-				/>
-			{/if}
-
-			<Select.Root type="multiple" bind:value={selectedFocusLevels}>
-				<Select.Trigger class="min-w-32" aria-label="Filter by focus">
-					<span data-slot="select-value" class="flex items-center gap-1.5 truncate">
-						{#if selectedFocusLevels.length > 0 && selectedFocusLevels.length < FOCUS_LEVELS.length}
-							<span class="flex items-center gap-1">
-								{#each selectedFocusLevels as lvl (lvl)}
-									<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-								{/each}
-							</span>
-						{/if}
-						{focusTriggerLabel}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each FOCUS_LEVELS as lvl (lvl)}
-						<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
-							<span class="flex items-center gap-2">
-								<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-								{FOCUS_LEVEL_META[lvl].label}
-							</span>
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-
-			{#if activeGroupFilterName}
-				<Badge variant="secondary" class="gap-1.5">
-					<Layers class="size-3" />
-					{activeGroupFilterName}
-					<button
-						type="button"
-						onclick={() => (selectedGroupFilterId = null)}
-						class="ml-0.5 hover:text-foreground"
-						aria-label="Clear group filter"
-					>
-						×
-					</button>
-				</Badge>
-			{/if}
-
-			{#if hasActiveFilters}
-				<Button variant="ghost" size="xs" onclick={clearFilters}>Reset</Button>
-			{/if}
-		</div>
-
-		<Button onclick={() => openQuickAdd('WORK_BLOCK')}>
-			<Plus class="size-4" />
-			{m.common_add()}
-		</Button>
-	</div>
+	<FilterBar
+		bind:search={searchQuery}
+		searchPlaceholder="Filter tomorrow..."
+		typeOptions={TOMORROW_TYPE_OPTIONS}
+		bind:selectedType
+		categories={data.tomorrow.categories}
+		bind:selectedCategoryId
+		bind:selectedFocusLevels
+		activeGroupBadgeName={activeGroupFilterName}
+		onClearGroupBadge={() => (selectedGroupFilterId = null)}
+		{hasActiveFilters}
+		onReset={clearFilters}
+	>
+		{#snippet trailing()}
+			<Button onclick={() => openQuickAdd('WORK_BLOCK')}>
+				<Plus class="size-4" />
+				{m.common_add()}
+			</Button>
+		{/snippet}
+	</FilterBar>
 
 	<div class="grid gap-8 lg:grid-cols-3">
 		<!-- Main Column: Tomorrow's Plan Builder -->
@@ -793,7 +698,6 @@
 									<Button
 										variant="outline"
 										size="xs"
-										class="h-6 px-2 text-[11px]"
 										onclick={() => moveUnfinishedToTomorrow(item)}
 										title="Move to tomorrow"
 									>
@@ -877,7 +781,6 @@
 								<Button
 									variant="outline"
 									size="xs"
-									class="h-6 shrink-0 px-2 text-[11px]"
 									onclick={() => planBacklogTodoForTomorrow(todo)}
 								>
 									<Plus class="size-3" />
@@ -928,7 +831,6 @@
 								<Button
 									variant="outline"
 									size="xs"
-									class="h-6 shrink-0 px-2 text-[11px]"
 									onclick={() => pullUpcomingRoutineToTomorrow(up.id, up.name)}
 								>
 									<CalendarPlus class="size-3" />

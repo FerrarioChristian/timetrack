@@ -11,7 +11,6 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import CategoryFormDialog from '#lib/components/categories/CategoryFormDialog.svelte';
 	import { CATEGORY_COLORS, getCategoryColor } from '#lib/utils/colors.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -56,7 +55,7 @@
 			</Button>
 		</div>
 
-		<div class="overflow-hidden rounded-2xl">
+		<div class="overflow-hidden">
 			{#if data.categories.length === 0}
 				<div class="flex flex-col items-center justify-center gap-3 py-14 text-center">
 					<div class="flex size-10 items-center justify-center rounded-lg bg-muted">
@@ -124,8 +123,6 @@
 			{/if}
 		</div>
 	</section>
-
-	<Separator />
 
 	<section class="space-y-4">
 		<div>
@@ -197,48 +194,46 @@
 				routine.
 			</p>
 		{:else}
-			<div class="overflow-hidden rounded-2xl">
-				<Table.Root>
-					<Table.Header>
+			<Table.Root>
+				<Table.Header>
+					<Table.Row>
+						<Table.Head>Tag</Table.Head>
+						<Table.Head class="text-right">Activities</Table.Head>
+						<Table.Head class="text-right">Routines</Table.Head>
+						<Table.Head class="w-20 text-right">{m.common_actions()}</Table.Head>
+					</Table.Row>
+				</Table.Header>
+				<Table.Body>
+					{#each data.tags as tag (tag.id)}
+						{@const token = getCategoryColor(tag.color)}
 						<Table.Row>
-							<Table.Head>Tag</Table.Head>
-							<Table.Head class="text-right">Activities</Table.Head>
-							<Table.Head class="text-right">Routines</Table.Head>
-							<Table.Head class="w-20 text-right">{m.common_actions()}</Table.Head>
+							<Table.Cell>
+								<Badge variant="outline" class="gap-1 font-normal {token.badgeClass}">
+									<Hash class="size-3 opacity-70" />
+									{tag.name}
+								</Badge>
+							</Table.Cell>
+							<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
+								{tag.activityCount}
+							</Table.Cell>
+							<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
+								{tag.routineCount}
+							</Table.Cell>
+							<Table.Cell class="text-right">
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="text-muted-foreground hover:text-destructive"
+									onclick={() => (deletingTagId = tag.id)}
+									aria-label={m.common_delete()}
+								>
+									<Trash2 class="size-4" />
+								</Button>
+							</Table.Cell>
 						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each data.tags as tag (tag.id)}
-							{@const token = getCategoryColor(tag.color)}
-							<Table.Row>
-								<Table.Cell>
-									<Badge variant="outline" class="gap-1 font-normal {token.badgeClass}">
-										<Hash class="size-3 opacity-70" />
-										{tag.name}
-									</Badge>
-								</Table.Cell>
-								<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
-									{tag.activityCount}
-								</Table.Cell>
-								<Table.Cell class="text-right font-mono text-sm text-muted-foreground tabular-nums">
-									{tag.routineCount}
-								</Table.Cell>
-								<Table.Cell class="text-right">
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										class="text-muted-foreground hover:text-destructive"
-										onclick={() => (deletingTagId = tag.id)}
-										aria-label={m.common_delete()}
-									>
-										<Trash2 class="size-4" />
-									</Button>
-								</Table.Cell>
-							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			</div>
+					{/each}
+				</Table.Body>
+			</Table.Root>
 		{/if}
 	</section>
 </div>

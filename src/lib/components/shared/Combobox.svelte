@@ -67,7 +67,7 @@
 				aria-expanded={open}
 				aria-label={ariaLabel}
 				class={cn(
-					'justify-between border-transparent bg-input/50 font-normal hover:bg-input/70 dark:bg-input/50 dark:hover:bg-input/70',
+					'h-8 justify-between border-transparent bg-input/50 px-3 font-normal hover:bg-input/70 dark:bg-input/50 dark:hover:bg-input/70',
 					!selectedOption && 'text-muted-foreground',
 					className
 				)}

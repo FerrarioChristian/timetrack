@@ -99,7 +99,7 @@
 							{/if}
 						</div>
 					</div>
-					<Button size="sm" class="shrink-0" onclick={() => onAddPlan(day.date)}>
+					<Button class="shrink-0" onclick={() => onAddPlan(day.date)}>
 						<Plus class="size-4" />
 						{m.common_add()}
 					</Button>

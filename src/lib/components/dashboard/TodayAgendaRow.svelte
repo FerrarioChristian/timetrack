@@ -128,7 +128,7 @@
 							<Button
 								type="button"
 								variant="default"
-								size="icon-sm"
+								size="icon"
 								onclick={() => onOpenRoutineTimer(item)}
 								class="mt-0.5 shrink-0 {activeRoutineTimer
 									? 'bg-emerald-600 text-white hover:bg-emerald-700'
@@ -147,7 +147,7 @@
 								<Button
 									type="button"
 									variant="destructive"
-									size="icon-sm"
+									size="icon"
 									disabled={timerFlow.busy}
 									onclick={() =>
 										item.kind === 'PLAN' && item.planItemId
@@ -166,7 +166,7 @@
 								<Button
 									type="button"
 									variant="default"
-									size="icon-sm"
+									size="icon"
 									disabled={timerFlow.busy}
 									onclick={startActivityTimer}
 									class="mt-0.5 shrink-0"

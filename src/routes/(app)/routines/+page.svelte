@@ -20,10 +20,9 @@
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import ConsistencyHeatmap from '#lib/components/routines/ConsistencyHeatmap.svelte';
 	import RoutineSessionChart from '#lib/components/routines/RoutineSessionChart.svelte';
-	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
-	import { getCategoryColor } from '#lib/utils/colors.js';
+	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import { formatDuration } from '#lib/utils/duration.js';
-	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
+	import { FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
@@ -34,8 +33,9 @@
 	let { data }: PageProps = $props();
 
 	let activeTab = $derived(data.initialTab);
+	let searchQuery = $state('');
 	let selectedGroupId = $state<string>('all');
-	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedFocusLevels = $state<FocusLevel[]>([]);
 	let selectedTagId = $state<string>('all');
 	let formOpen = $state(false);
 	let editingRoutine = $state<RoutineView | null>(null);
@@ -45,6 +45,20 @@
 	let editingGroup = $state<RoutineGroupView | null>(null);
 	let runnerSession = $state<RoutineSessionSummary | null>(null);
 	let runnerOpen = $state(false);
+
+	let hasActiveFilters = $derived(
+		searchQuery.trim() !== '' ||
+			selectedGroupId !== 'all' ||
+			selectedFocusLevels.length > 0 ||
+			selectedTagId !== 'all'
+	);
+
+	function clearFilters() {
+		searchQuery = '';
+		selectedGroupId = 'all';
+		selectedFocusLevels = [];
+		selectedTagId = 'all';
+	}
 
 	function handleTabChange(val: string) {
 		activeTab = val;
@@ -64,38 +78,25 @@
 		groupDialogOpen = true;
 	}
 
-	let groupFilterOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All groups' },
-		{ value: '__standalone__', label: 'Standalone (no group)' },
-		...data.groups.map((g) => ({
-			value: g.id,
-			label: g.name,
-			dotClass: g.categoryName ? getCategoryColor(g.categoryColor).dotClass : undefined,
-			keywords: g.categoryName ? [g.categoryName] : undefined
-		}))
-	]);
-
-	let tagFilterOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All tags' },
-		...data.tags.map((t) => ({
-			value: t.id,
-			label: `#${t.name}`,
-			dotClass: getCategoryColor(t.color).dotClass,
-			keywords: [t.name]
-		}))
-	]);
-
 	let dueSessionGroups = $derived.by(() => {
 		if (selectedGroupId === '__standalone__') return [];
+		const q = searchQuery.trim().toLowerCase();
 		const matches = (r: RoutineView) => {
-			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(r.focusLevel)) {
+				return false;
+			}
 			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			if (q) {
+				const hay =
+					`${r.name} ${r.sessionGroup} ${r.tags.map((t) => t.name).join(' ')}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
 			return true;
 		};
 		return data.sessionSummaries
 			.filter((s) => selectedGroupId === 'all' || s.groupId === selectedGroupId)
 			.map((s) => {
-				if (selectedFocus === 'all' && selectedTagId === 'all') return s;
+				if (selectedFocusLevels.length === 0 && selectedTagId === 'all' && !q) return s;
 				const filteredDue = s.dueRoutines.filter(matches);
 				const filteredUpcoming = s.upcomingSoonRoutines.filter(matches);
 				return {
@@ -111,18 +112,32 @@
 
 	let filteredStandaloneDue = $derived.by(() => {
 		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
+		const q = searchQuery.trim().toLowerCase();
 		return data.standaloneDueRoutines.filter((r) => {
-			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(r.focusLevel)) {
+				return false;
+			}
 			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			if (q) {
+				const hay = `${r.name} ${r.tags.map((t) => t.name).join(' ')}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
 			return true;
 		});
 	});
 
 	let filteredStandaloneUpcoming = $derived.by(() => {
 		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
+		const q = searchQuery.trim().toLowerCase();
 		return data.standaloneUpcomingSoonRoutines.filter((r) => {
-			if (selectedFocus !== 'all' && r.focusLevel !== selectedFocus) return false;
+			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(r.focusLevel)) {
+				return false;
+			}
 			if (selectedTagId !== 'all' && !r.tags.some((t) => t.id === selectedTagId)) return false;
+			if (q) {
+				const hay = `${r.name} ${r.tags.map((t) => t.name).join(' ')}`.toLowerCase();
+				if (!hay.includes(q)) return false;
+			}
 			return true;
 		});
 	});
@@ -207,51 +222,22 @@
 				</div>
 			</div>
 
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div class="flex flex-wrap items-center gap-2">
-					{#if data.groups.length > 0}
-						<Combobox
-							bind:value={selectedGroupId}
-							options={groupFilterOptions}
-							placeholder="All groups"
-							searchPlaceholder="Search groups..."
-							class="min-w-44"
-							ariaLabel="Filter by routine group"
-						/>
-					{/if}
-					{#if data.tags.length > 0}
-						<Combobox
-							bind:value={selectedTagId}
-							options={tagFilterOptions}
-							placeholder="All tags"
-							searchPlaceholder="Search tags..."
-							class="min-w-40"
-							ariaLabel="Filter by tag"
-						/>
-					{/if}
-				</div>
-
-				<div class="flex flex-wrap items-center gap-1.5">
-					<Button
-						size="sm"
-						variant={selectedFocus === 'all' ? 'secondary' : 'outline'}
-						onclick={() => (selectedFocus = 'all')}
-					>
-						All focus
-					</Button>
-					{#each FOCUS_LEVELS as lvl (lvl)}
-						<Button
-							size="sm"
-							variant={selectedFocus === lvl ? 'secondary' : 'outline'}
-							onclick={() => (selectedFocus = lvl)}
-							class="gap-1.5"
-						>
-							<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-							{FOCUS_LEVEL_META[lvl].label}
-						</Button>
-					{/each}
-				</div>
-			</div>
+			<FilterBar
+				bind:search={searchQuery}
+				searchPlaceholder="Search routines..."
+				groups={data.groups.map((g) => ({
+					id: g.id,
+					name: g.name,
+					color: g.categoryName ? g.categoryColor : undefined
+				}))}
+				includeStandalone={true}
+				bind:selectedGroupId
+				tags={data.tags}
+				bind:selectedTagId
+				bind:selectedFocusLevels
+				{hasActiveFilters}
+				onReset={clearFilters}
+			/>
 
 			{#if dueSessionGroups.length === 0 && filteredStandaloneDue.length === 0}
 				<div

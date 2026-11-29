@@ -1,24 +1,20 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Search from '@lucide/svelte/icons/search';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import { toast } from 'svelte-sonner';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import ActivityGroupList, {
 		type ActivityCategoryGroup
 	} from '#lib/components/activities/ActivityGroupList.svelte';
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
-	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
-	import { getCategoryColor } from '#lib/utils/colors.js';
+	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
-	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
+	import type { FocusLevel } from '#lib/utils/focus.js';
 	import type { ActivitySummaryItem } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -27,7 +23,7 @@
 
 	let search = $state('');
 	let selectedCategory = $state<string>('all');
-	let selectedFocus = $state<'all' | FocusLevel>('all');
+	let selectedFocusLevels = $state<FocusLevel[]>([]);
 	let selectedTagId = $state<string>('all');
 	let showArchived = $state(false);
 	let dialogOpen = $state(false);
@@ -37,29 +33,19 @@
 	let hasActiveSession = $derived(data.activities.some((a) => a.activeSessionStartAt !== null));
 	let nowMs = $derived(hasActiveSession ? liveClock.nowMs : 0);
 
-	let categoryOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All categories' },
-		...data.categories.map((cat) => ({
-			value: cat.id,
-			label: cat.name,
-			dotClass: getCategoryColor(cat.color).dotClass
-		})),
-		{ value: 'uncategorized', label: m.common_uncategorized() }
-	]);
-
-	let tagOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All tags' },
-		...data.tags.map((t) => ({
-			value: t.id,
-			label: `#${t.name}`,
-			dotClass: getCategoryColor(t.color).dotClass,
-			keywords: [t.name]
-		}))
-	]);
-
-	let selectedFocusLabel = $derived(
-		selectedFocus === 'all' ? 'All focus levels' : FOCUS_LEVEL_META[selectedFocus].label
+	let hasActiveFilters = $derived(
+		search.trim() !== '' ||
+			selectedCategory !== 'all' ||
+			selectedFocusLevels.length > 0 ||
+			selectedTagId !== 'all'
 	);
+
+	function clearFilters() {
+		search = '';
+		selectedCategory = 'all';
+		selectedFocusLevels = [];
+		selectedTagId = 'all';
+	}
 
 	let filteredActivities = $derived.by(() => {
 		const q = search.trim().toLowerCase();
@@ -69,7 +55,9 @@
 				if (selectedCategory === 'uncategorized' && a.categoryId !== null) return false;
 				if (selectedCategory !== 'uncategorized' && a.categoryId !== selectedCategory) return false;
 			}
-			if (selectedFocus !== 'all' && a.focusLevel !== selectedFocus) return false;
+			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(a.focusLevel)) {
+				return false;
+			}
 			if (selectedTagId !== 'all' && !a.tags.some((t) => t.id === selectedTagId)) return false;
 			if (q) {
 				const haystack =
@@ -127,60 +115,27 @@
 		</Button>
 	</div>
 
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div class="flex flex-wrap items-center gap-2.5">
-			<div class="relative w-full max-w-xs sm:w-64">
-				<Search
-					class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-				/>
-				<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
+	<FilterBar
+		bind:search
+		searchPlaceholder={m.common_search()}
+		categories={data.categories}
+		includeUncategorized={true}
+		bind:selectedCategoryId={selectedCategory}
+		tags={data.tags}
+		bind:selectedTagId
+		bind:selectedFocusLevels
+		{hasActiveFilters}
+		onReset={clearFilters}
+	>
+		{#snippet trailing()}
+			<div class="flex items-center gap-2">
+				<Switch id="show-archived" bind:checked={showArchived} />
+				<Label for="show-archived" class="text-sm text-muted-foreground">
+					{m.common_show_archived()}
+				</Label>
 			</div>
-
-			<Combobox
-				bind:value={selectedCategory}
-				options={categoryOptions}
-				placeholder="All categories"
-				searchPlaceholder="Search categories..."
-				class="min-w-44"
-				ariaLabel="Filter by category"
-			/>
-
-			<Select.Root type="single" bind:value={selectedFocus}>
-				<Select.Trigger class="min-w-40">
-					<span data-slot="select-value">{selectedFocusLabel}</span>
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="all" label="All focus levels" />
-					{#each FOCUS_LEVELS as lvl (lvl)}
-						<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
-							<span class="flex items-center gap-2">
-								<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-								{FOCUS_LEVEL_META[lvl].label}
-							</span>
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-
-			{#if data.tags.length > 0}
-				<Combobox
-					bind:value={selectedTagId}
-					options={tagOptions}
-					placeholder="All tags"
-					searchPlaceholder="Search tags..."
-					class="min-w-40"
-					ariaLabel="Filter by tag"
-				/>
-			{/if}
-		</div>
-
-		<div class="flex items-center gap-2">
-			<Switch id="show-archived" bind:checked={showArchived} />
-			<Label for="show-archived" class="text-sm text-muted-foreground">
-				{m.common_show_archived()}
-			</Label>
-		</div>
-	</div>
+		{/snippet}
+	</FilterBar>
 
 	{#if groupedActivities.length === 0}
 		<Card.Root class="border-dashed">

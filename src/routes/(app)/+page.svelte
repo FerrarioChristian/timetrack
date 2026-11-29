@@ -5,7 +5,6 @@
 	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
 	import Star from '@lucide/svelte/icons/star';
-	import Search from '@lucide/svelte/icons/search';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -21,12 +20,11 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
-	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
@@ -37,12 +35,7 @@
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { addDays } from '#lib/utils/date.js';
-	import {
-		FOCUS_LEVELS,
-		FOCUS_LEVEL_META,
-		getFocusMeta,
-		type FocusLevel
-	} from '#lib/utils/focus.js';
+	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
@@ -114,35 +107,6 @@
 			day: 'numeric'
 		}).format(new Date(`${data.today.todayStr}T12:00:00Z`))
 	);
-
-	let categoryFilterOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All categories' },
-		...data.today.categories.map((c) => ({
-			value: c.id,
-			label: c.name,
-			dotClass: getCategoryColor(c.color).dotClass
-		}))
-	]);
-
-	let tagFilterOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All tags' },
-		...data.today.tags.map((t) => ({
-			value: t.id,
-			label: `#${t.name}`,
-			dotClass: getCategoryColor(t.color).dotClass,
-			keywords: [t.name]
-		}))
-	]);
-
-	let focusTriggerLabel = $derived.by(() => {
-		if (selectedFocusLevels.length === 0 || selectedFocusLevels.length === FOCUS_LEVELS.length) {
-			return 'All focus levels';
-		}
-		if (selectedFocusLevels.length === 1) {
-			return FOCUS_LEVEL_META[selectedFocusLevels[0]].label;
-		}
-		return `${selectedFocusLevels.length} focus levels`;
-	});
 
 	function matchesAgendaFilters(item: TodayAgendaItem): boolean {
 		if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(item.focusLevel)) {
@@ -616,85 +580,19 @@
 	<ActiveSessionsStrip sessions={data.today.activeSessions} />
 
 	<!-- Unified Search & Filter Bar -->
-	<div class="flex flex-wrap items-center gap-2">
-		<div class="relative min-w-48 flex-1 sm:max-w-xs">
-			<Search
-				class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
-			/>
-			<Input
-				bind:value={searchQuery}
-				placeholder="Search tasks, routines, groups..."
-				class="h-8 pl-8 text-sm"
-				aria-label="Search today"
-			/>
-		</div>
-
-		{#if data.today.categories.length > 0}
-			<Combobox
-				bind:value={selectedCategoryId}
-				options={categoryFilterOptions}
-				placeholder="All categories"
-				searchPlaceholder="Filter by category..."
-				class="h-8 min-w-36"
-				ariaLabel="Filter today by category"
-			/>
-		{/if}
-
-		{#if data.today.tags.length > 0}
-			<Combobox
-				bind:value={selectedTagId}
-				options={tagFilterOptions}
-				placeholder="All tags"
-				searchPlaceholder="Filter by tag..."
-				class="h-8 min-w-32"
-				ariaLabel="Filter today by tag"
-			/>
-		{/if}
-
-		<Select.Root type="multiple" bind:value={selectedFocusLevels}>
-			<Select.Trigger size="sm" class="min-w-40" aria-label="Filter today by focus level">
-				<span data-slot="select-value" class="flex items-center gap-1.5 truncate">
-					{#if selectedFocusLevels.length > 0 && selectedFocusLevels.length < FOCUS_LEVELS.length}
-						<span class="flex items-center gap-1">
-							{#each selectedFocusLevels as lvl (lvl)}
-								<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-							{/each}
-						</span>
-					{/if}
-					{focusTriggerLabel}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each FOCUS_LEVELS as lvl (lvl)}
-					<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
-						<span class="flex items-center gap-2">
-							<span class="size-2 rounded-full {FOCUS_LEVEL_META[lvl].dotClass}"></span>
-							{FOCUS_LEVEL_META[lvl].label}
-						</span>
-					</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-
-		{#if activeGroupFilterName}
-			<Badge variant="secondary" class="gap-1.5">
-				<Layers class="size-3" />
-				{activeGroupFilterName}
-				<button
-					type="button"
-					onclick={() => (selectedGroupFilterId = null)}
-					class="ml-0.5 hover:text-foreground"
-					aria-label="Clear group filter"
-				>
-					×
-				</button>
-			</Badge>
-		{/if}
-
-		{#if hasActiveFilters}
-			<Button variant="ghost" size="xs" onclick={clearFilters}>Reset</Button>
-		{/if}
-	</div>
+	<FilterBar
+		bind:search={searchQuery}
+		searchPlaceholder="Search tasks, routines, groups..."
+		categories={data.today.categories}
+		bind:selectedCategoryId
+		tags={data.today.tags}
+		bind:selectedTagId
+		bind:selectedFocusLevels
+		activeGroupBadgeName={activeGroupFilterName}
+		onClearGroupBadge={() => (selectedGroupFilterId = null)}
+		{hasActiveFilters}
+		onReset={clearFilters}
+	/>
 
 	<div class="grid gap-8 lg:grid-cols-3">
 		<!-- Main Column: Unified deduplicated Today Agenda -->
@@ -890,7 +788,7 @@
 												{#if act.isRunning}
 													<Button
 														variant="destructive"
-														size="xs"
+														size="sm"
 														disabled={timerFlow.busy}
 														onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
 													>
@@ -900,7 +798,7 @@
 												{:else}
 													<Button
 														variant="outline"
-														size="xs"
+														size="sm"
 														disabled={timerFlow.busy}
 														onclick={() =>
 															timerFlow.requestStart({
@@ -1072,7 +970,7 @@
 									<div class="flex shrink-0 items-center gap-1">
 										{#if grp.dueTasks > 0}
 											<Button
-												size="xs"
+												size="sm"
 												class="bg-emerald-600 text-white hover:bg-emerald-700"
 												onclick={() => handleRunGroup(grp.groupId)}
 											>
@@ -1185,7 +1083,7 @@
 									}}
 								>
 									<input type="hidden" name="id" value={up.id} />
-									<Button type="submit" variant="outline" size="xs" class="h-6 px-1.5 text-[11px]">
+									<Button type="submit" variant="outline" size="xs">
 										<CalendarPlus class="size-3" />
 										Pull
 									</Button>
