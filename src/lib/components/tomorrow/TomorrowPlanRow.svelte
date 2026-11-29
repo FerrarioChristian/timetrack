@@ -178,8 +178,7 @@
 
 							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
 								{#if item.categoryName}
-									<span class="inline-flex items-center gap-1">
-										<span class="size-1.5 rounded-full {catColor.dotClass}"></span>
+									<span class="font-medium {catColor.textClass}">
 										{item.categoryName}
 									</span>
 								{/if}

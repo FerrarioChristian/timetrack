@@ -15,6 +15,7 @@ export interface CategoryColorToken {
 	key: CategoryColor;
 	label: string;
 	dotClass: string;
+	textClass: string;
 	badgeClass: string;
 	hex: string;
 }
@@ -24,6 +25,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'blue',
 		label: 'Blue',
 		dotClass: 'bg-blue-500',
+		textClass: 'text-blue-600 dark:text-blue-400',
 		badgeClass:
 			'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60',
 		hex: '#3b82f6'
@@ -32,6 +34,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'emerald',
 		label: 'Emerald',
 		dotClass: 'bg-emerald-500',
+		textClass: 'text-emerald-600 dark:text-emerald-400',
 		badgeClass:
 			'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
 		hex: '#10b981'
@@ -40,6 +43,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'violet',
 		label: 'Violet',
 		dotClass: 'bg-violet-500',
+		textClass: 'text-violet-600 dark:text-violet-400',
 		badgeClass:
 			'bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800/60',
 		hex: '#8b5cf6'
@@ -48,6 +52,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'amber',
 		label: 'Amber',
 		dotClass: 'bg-amber-500',
+		textClass: 'text-amber-600 dark:text-amber-400',
 		badgeClass:
 			'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
 		hex: '#f59e0b'
@@ -56,6 +61,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'rose',
 		label: 'Rose',
 		dotClass: 'bg-rose-500',
+		textClass: 'text-rose-600 dark:text-rose-400',
 		badgeClass:
 			'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
 		hex: '#f43f5e'
@@ -64,6 +70,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'cyan',
 		label: 'Cyan',
 		dotClass: 'bg-cyan-500',
+		textClass: 'text-cyan-600 dark:text-cyan-400',
 		badgeClass:
 			'bg-cyan-50 text-cyan-700 border-cyan-200/80 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800/60',
 		hex: '#06b6d4'
@@ -72,6 +79,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'orange',
 		label: 'Orange',
 		dotClass: 'bg-orange-500',
+		textClass: 'text-orange-600 dark:text-orange-400',
 		badgeClass:
 			'bg-orange-50 text-orange-700 border-orange-200/80 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/60',
 		hex: '#f97316'
@@ -80,6 +88,7 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 		key: 'slate',
 		label: 'Slate',
 		dotClass: 'bg-slate-500',
+		textClass: 'text-slate-600 dark:text-slate-400',
 		badgeClass:
 			'bg-slate-100 text-slate-700 border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700/60',
 		hex: '#64748b'

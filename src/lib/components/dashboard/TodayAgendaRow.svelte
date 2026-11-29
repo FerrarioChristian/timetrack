@@ -274,12 +274,9 @@
 
 							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
 								{#if item.categoryName}
-									<Badge
-										variant="outline"
-										class="h-4.5 px-1.5 text-xs font-normal {catColor.badgeClass}"
-									>
+									<span class="font-medium {catColor.textClass}">
 										{item.categoryName}
-									</Badge>
+									</span>
 								{/if}
 								{#if item.estimatedMinutes}
 									<span class="tabular-nums">~{item.estimatedMinutes}m</span>
