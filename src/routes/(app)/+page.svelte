@@ -33,7 +33,7 @@
 	import SessionRunnerDialog from '#lib/components/routines/SessionRunnerDialog.svelte';
 	import SleepLogDialog from '#lib/components/sleep/SleepLogDialog.svelte';
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
-	import { getCategoryColor } from '#lib/utils/colors.js';
+	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { addDays } from '#lib/utils/date.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
@@ -749,7 +749,6 @@
 					<div class="divide-y border-y">
 						{#each displayedQuickActivities as act (act.id)}
 							{@const focus = getFocusMeta(act.focusLevel)}
-							{@const color = getCategoryColor(act.categoryColor)}
 							<ContextMenu.Root>
 								<ContextMenu.Trigger>
 									{#snippet child({ props })}
@@ -768,12 +767,10 @@
 													class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
 												>
 													{#if act.categoryName}
-														<Badge
-															variant="outline"
-															class="h-4.5 px-1.5 text-xs font-normal {color.badgeClass}"
-														>
+														<span class="inline-flex items-center gap-1">
+															<CategoryIcon icon={act.categoryIcon} class="size-3 opacity-80" />
 															{act.categoryName}
-														</Badge>
+														</span>
 													{/if}
 													{#each act.tags as tag (tag.id)}
 														<span class="inline-flex items-center gap-0.5">
@@ -919,7 +916,6 @@
 				{:else}
 					<div class="space-y-2">
 						{#each filteredRoutineGroups as grp (grp.groupId)}
-							{@const color = getCategoryColor(grp.categoryColor)}
 							{@const isFiltered = selectedGroupFilterId === grp.groupId}
 							{@const isExpanded = Boolean(expandedGroupIds[grp.groupId])}
 							<div
@@ -937,12 +933,10 @@
 										<div class="flex flex-wrap items-center gap-1.5">
 											<span class="truncate text-sm font-medium">{grp.sessionGroup}</span>
 											{#if grp.categoryName}
-												<Badge
-													variant="outline"
-													class="h-4.5 px-1.5 text-xs font-normal {color.badgeClass}"
-												>
+												<span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
+													<CategoryIcon icon={grp.categoryIcon} class="size-3 opacity-80" />
 													{grp.categoryName}
-												</Badge>
+												</span>
 											{/if}
 											{#if grp.preferredTime}
 												<Badge

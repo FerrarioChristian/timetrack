@@ -2,11 +2,13 @@ import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.js';
 import { activities, categories } from '#lib/server/db/schema.js';
 import type { CategoryColor } from '#lib/utils/colors.js';
+import type { CategoryIconKey } from '#lib/utils/category-icons.js';
 
 export interface CategoryWithCount {
 	id: string;
 	name: string;
 	color: string;
+	icon: string;
 	activityCount: number;
 	createdAt: string;
 }
@@ -17,6 +19,7 @@ export async function listCategoriesWithCounts(userId: string): Promise<Category
 			id: categories.id,
 			name: categories.name,
 			color: categories.color,
+			icon: categories.icon,
 			createdAt: categories.createdAt,
 			activityCount: sql<number>`count(${activities.id})::int`
 		})
@@ -33,6 +36,7 @@ export async function listCategoriesWithCounts(userId: string): Promise<Category
 		id: r.id,
 		name: r.name,
 		color: r.color,
+		icon: r.icon,
 		activityCount: r.activityCount,
 		createdAt: r.createdAt.toISOString()
 	}));
@@ -40,7 +44,7 @@ export async function listCategoriesWithCounts(userId: string): Promise<Category
 
 export async function createCategory(
 	userId: string,
-	input: { name: string; color: CategoryColor }
+	input: { name: string; color: CategoryColor; icon?: CategoryIconKey }
 ): Promise<{ ok: true; id: string } | { ok: false; error: 'DUPLICATE' }> {
 	const trimmed = input.name.trim();
 	const [existing] = await db
@@ -56,7 +60,8 @@ export async function createCategory(
 		.values({
 			userId,
 			name: trimmed,
-			color: input.color
+			color: input.color,
+			icon: input.icon ?? 'folder'
 		})
 		.returning({ id: categories.id });
 
@@ -66,7 +71,8 @@ export async function createCategory(
 export async function getOrCreateCategory(
 	userId: string,
 	name: string,
-	color: CategoryColor = 'blue'
+	color: CategoryColor = 'blue',
+	icon: CategoryIconKey = 'folder'
 ): Promise<string> {
 	const trimmed = name.trim();
 	const [existing] = await db
@@ -79,7 +85,7 @@ export async function getOrCreateCategory(
 
 	const [created] = await db
 		.insert(categories)
-		.values({ userId, name: trimmed, color })
+		.values({ userId, name: trimmed, color, icon })
 		.returning({ id: categories.id });
 
 	return created.id;
@@ -88,7 +94,7 @@ export async function getOrCreateCategory(
 export async function updateCategory(
 	userId: string,
 	categoryId: string,
-	input: { name: string; color: CategoryColor }
+	input: { name: string; color: CategoryColor; icon?: CategoryIconKey }
 ): Promise<{ ok: true } | { ok: false; error: 'NOT_FOUND' | 'DUPLICATE' }> {
 	const trimmed = input.name.trim();
 
@@ -104,7 +110,11 @@ export async function updateCategory(
 
 	const updated = await db
 		.update(categories)
-		.set({ name: trimmed, color: input.color })
+		.set({
+			name: trimmed,
+			color: input.color,
+			...(input.icon ? { icon: input.icon } : {})
+		})
 		.where(and(eq(categories.id, categoryId), eq(categories.userId, userId)))
 		.returning({ id: categories.id });
 

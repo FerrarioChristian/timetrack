@@ -47,6 +47,7 @@ export interface TomorrowPlanItem {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	focusLevel: FocusLevel;
 	estimatedMinutes: number | null;
 	isPulledEarly: boolean;
@@ -68,6 +69,7 @@ export interface TomorrowUpcomingRoutine {
 	name: string;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	focusLevel: FocusLevel;
 	estimatedMinutes: number;
 	preferredTime: string | null;
@@ -82,6 +84,7 @@ export interface TomorrowRoutineGroupSummary {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	preferredTime: string | null;
 	defaultTimeSlot: TimeSlot;
 	routineCount: number;
@@ -186,9 +189,11 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				categoryIcon: categories.icon,
 				planCategoryId: dailyPlanItems.categoryId,
 				planCategoryName: planCategories.name,
 				planCategoryColor: planCategories.color,
+				planCategoryIcon: planCategories.icon,
 				notes: dailyPlanItems.notes
 			})
 			.from(dailyPlanItems)
@@ -291,6 +296,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			categoryId: r.categoryId,
 			categoryName: r.categoryName,
 			categoryColor: r.categoryColor,
+			categoryIcon: r.categoryIcon,
 			focusLevel: r.focusLevel,
 			estimatedMinutes: r.estimatedMinutes,
 			isPulledEarly: Boolean(ev.isPulledEarly),
@@ -335,6 +341,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			categoryId: activityCategoryMap.get(t.activityId) ?? null,
 			categoryName: t.categoryName,
 			categoryColor: t.categoryColor,
+			categoryIcon: t.categoryIcon,
 			focusLevel: t.focusLevel,
 			estimatedMinutes: t.estimatedMinutes,
 			isPulledEarly: false,
@@ -380,6 +387,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			categoryId: p.categoryId ?? p.planCategoryId ?? null,
 			categoryName: p.categoryName ?? p.planCategoryName ?? null,
 			categoryColor: p.categoryColor ?? p.planCategoryColor ?? 'slate',
+			categoryIcon: p.categoryIcon ?? p.planCategoryIcon ?? 'folder',
 			focusLevel,
 			estimatedMinutes: p.plannedMinutes,
 			isPulledEarly: false,
@@ -441,6 +449,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			categoryId: g.categoryId,
 			categoryName: g.categoryName,
 			categoryColor: g.categoryColor,
+			categoryIcon: g.categoryIcon,
 			preferredTime: g.preferredTime,
 			defaultTimeSlot: g.defaultTimeSlot,
 			routineCount: 0,
@@ -493,6 +502,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 				name: r.name,
 				categoryName: r.categoryName,
 				categoryColor: r.categoryColor,
+				categoryIcon: r.categoryIcon,
 				focusLevel: r.focusLevel,
 				estimatedMinutes: r.estimatedMinutes,
 				preferredTime: r.preferredTime,

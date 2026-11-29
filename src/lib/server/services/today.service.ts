@@ -64,6 +64,7 @@ export interface TodayAgendaItem {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	focusLevel: FocusLevel;
 	estimatedMinutes: number | null;
 	trackedSeconds: number;
@@ -97,6 +98,7 @@ export interface TodayPlanItemView {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	focusLevel: FocusLevel;
 	notes: string | null;
 }
@@ -107,6 +109,7 @@ export interface QuickStartActivityView {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	focusLevel: FocusLevel;
 	isFavorite: boolean;
 	isRunning: boolean;
@@ -228,9 +231,11 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				categoryIcon: categories.icon,
 				planCategoryId: dailyPlanItems.categoryId,
 				planCategoryName: planCategories.name,
 				planCategoryColor: planCategories.color,
+				planCategoryIcon: planCategories.icon,
 				notes: dailyPlanItems.notes
 			})
 			.from(dailyPlanItems)
@@ -247,6 +252,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				categoryId: activities.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				categoryIcon: categories.icon,
 				focusLevel: activities.focusLevel,
 				isFavorite: activities.isFavorite
 			})
@@ -308,6 +314,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		categoryId: p.categoryId ?? p.planCategoryId ?? null,
 		categoryName: p.categoryName ?? p.planCategoryName ?? null,
 		categoryColor: p.categoryColor ?? p.planCategoryColor ?? 'slate',
+		categoryIcon: p.categoryIcon ?? p.planCategoryIcon ?? 'folder',
 		focusLevel: p.activityFocus ?? (p.itemType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
 		notes: p.notes
 	}));
@@ -426,6 +433,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			categoryId: r.categoryId,
 			categoryName: r.categoryName,
 			categoryColor: r.categoryColor,
+			categoryIcon: r.categoryIcon,
 			focusLevel: r.focusLevel,
 			estimatedMinutes: r.estimatedMinutes,
 			trackedSeconds: 0,
@@ -467,6 +475,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			categoryId: activityCategoryMap.get(t.activityId) ?? null,
 			categoryName: t.categoryName,
 			categoryColor: t.categoryColor,
+			categoryIcon: t.categoryIcon,
 			focusLevel: t.focusLevel,
 			estimatedMinutes: t.estimatedMinutes,
 			trackedSeconds: t.trackedSeconds,
@@ -502,6 +511,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			categoryId: p.categoryId,
 			categoryName: p.categoryName,
 			categoryColor: p.categoryColor,
+			categoryIcon: p.categoryIcon,
 			focusLevel: p.focusLevel,
 			estimatedMinutes: p.plannedMinutes,
 			trackedSeconds: planItemTrackedSecondsMap.get(p.id) ?? 0,
@@ -564,6 +574,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		categoryId: a.categoryId,
 		categoryName: a.categoryName,
 		categoryColor: a.categoryColor ?? 'slate',
+		categoryIcon: a.categoryIcon ?? 'folder',
 		focusLevel: a.focusLevel,
 		isFavorite: a.isFavorite,
 		isRunning: activeIds.has(a.id),

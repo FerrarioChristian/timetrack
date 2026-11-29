@@ -16,6 +16,7 @@ export interface ActivityTodoView {
 	activityName: string;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	title: string;
 	notes: string | null;
 	status: TodoStatus;
@@ -50,6 +51,7 @@ export async function listTodosForActivity(
 				activityFocus: activities.focusLevel,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				categoryIcon: categories.icon,
 				title: activityTodos.title,
 				notes: activityTodos.notes,
 				status: activityTodos.status,
@@ -101,6 +103,7 @@ export async function listTodosForActivity(
 		activityName: t.activityName,
 		categoryName: t.categoryName,
 		categoryColor: t.categoryColor ?? 'slate',
+		categoryIcon: t.categoryIcon ?? 'folder',
 		title: t.title,
 		notes: t.notes,
 		status: t.status,
@@ -172,6 +175,7 @@ export async function listPlannedTodosForRange(params: {
 			activityFocus: activities.focusLevel,
 			categoryName: categories.name,
 			categoryColor: categories.color,
+			categoryIcon: categories.icon,
 			title: activityTodos.title,
 			notes: activityTodos.notes,
 			status: activityTodos.status,
@@ -219,6 +223,7 @@ export async function listPlannedTodosForRange(params: {
 		activityName: t.activityName,
 		categoryName: t.categoryName,
 		categoryColor: t.categoryColor ?? 'slate',
+		categoryIcon: t.categoryIcon ?? 'folder',
 		title: t.title,
 		notes: t.notes,
 		status: t.status,
@@ -247,6 +252,7 @@ export async function listCompletedTodosInRange(
 			activityFocus: activities.focusLevel,
 			categoryName: categories.name,
 			categoryColor: categories.color,
+			categoryIcon: categories.icon,
 			title: activityTodos.title,
 			notes: activityTodos.notes,
 			status: activityTodos.status,
@@ -298,6 +304,7 @@ export async function listCompletedTodosInRange(
 		activityName: t.activityName,
 		categoryName: t.categoryName,
 		categoryColor: t.categoryColor ?? 'slate',
+		categoryIcon: t.categoryIcon ?? 'folder',
 		title: t.title,
 		notes: t.notes,
 		status: t.status,
@@ -451,6 +458,7 @@ export async function listUnscheduledOpenTodos(userId: string): Promise<Activity
 			activityFocus: activities.focusLevel,
 			categoryName: categories.name,
 			categoryColor: categories.color,
+			categoryIcon: categories.icon,
 			title: activityTodos.title,
 			notes: activityTodos.notes,
 			status: activityTodos.status,
@@ -481,6 +489,7 @@ export async function listUnscheduledOpenTodos(userId: string): Promise<Activity
 		activityName: t.activityName,
 		categoryName: t.categoryName,
 		categoryColor: t.categoryColor ?? 'slate',
+		categoryIcon: t.categoryIcon ?? 'folder',
 		title: t.title,
 		notes: t.notes,
 		status: t.status,
@@ -555,6 +564,7 @@ export async function getTodoDetails(
 			activityFocus: activities.focusLevel,
 			categoryName: categories.name,
 			categoryColor: categories.color,
+			categoryIcon: categories.icon,
 			title: activityTodos.title,
 			notes: activityTodos.notes,
 			status: activityTodos.status,
@@ -611,6 +621,7 @@ export async function getTodoDetails(
 			activityFocusLevel: row.activityFocus,
 			categoryName: row.categoryName,
 			categoryColor: row.categoryColor ?? 'slate',
+			categoryIcon: row.categoryIcon ?? 'folder',
 			title: row.title,
 			notes: row.notes,
 			status: row.status,

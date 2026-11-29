@@ -25,6 +25,7 @@
 		type QuickAddMode
 	} from '#lib/components/tomorrow/QuickAddTomorrowDialog.svelte';
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
+	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { addDays, addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
@@ -860,7 +861,6 @@
 
 					<div class="space-y-1.5">
 						{#each data.tomorrow.routineGroups as grp (grp.groupId)}
-							{@const color = getCategoryColor(grp.categoryColor)}
 							{@const isFiltered = selectedGroupFilterId === grp.groupId}
 							<button
 								type="button"
@@ -871,7 +871,10 @@
 							>
 								<div class="min-w-0">
 									<div class="flex items-center gap-1.5">
-										<span class="size-2 shrink-0 rounded-full {color.dotClass}"></span>
+										<CategoryIcon
+											icon={grp.categoryIcon}
+											class="size-3.5 shrink-0 text-muted-foreground"
+										/>
 										<span class="truncate text-xs font-medium">{grp.name}</span>
 										{#if grp.preferredTime}
 											<Badge variant="outline" class="h-4 px-1 text-xs font-normal tabular-nums">

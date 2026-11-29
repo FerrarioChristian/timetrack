@@ -29,7 +29,8 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = categorySchema.safeParse({
 			name: formData.get('name'),
-			color: formData.get('color') || 'blue'
+			color: formData.get('color') || 'blue',
+			icon: formData.get('icon') || 'folder'
 		});
 		if (!parsed.success) {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });
@@ -48,7 +49,8 @@ export const actions: Actions = {
 
 		const parsed = categorySchema.safeParse({
 			name: formData.get('name'),
-			color: formData.get('color') || 'blue'
+			color: formData.get('color') || 'blue',
+			icon: formData.get('icon') || 'folder'
 		});
 		if (!parsed.success) {
 			return fail(400, { error: parsed.error.issues[0]?.message ?? 'Invalid input' });

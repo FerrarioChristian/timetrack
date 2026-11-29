@@ -19,7 +19,7 @@
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { getCategoryColor } from '#lib/utils/colors.js';
+	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import type { TomorrowPlanItem } from '#lib/server/services/tomorrow.service.js';
@@ -64,7 +64,6 @@
 	}: Props = $props();
 
 	let focus = $derived(getFocusMeta(item.focusLevel));
-	let catColor = $derived(getCategoryColor(item.categoryColor));
 	let endTime = $derived(addMinutesToHm(item.time, item.estimatedMinutes));
 
 	let detailHref = $derived.by(() => {
@@ -178,7 +177,8 @@
 
 							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
 								{#if item.categoryName}
-									<span class="font-medium {catColor.textClass}">
+									<span class="inline-flex items-center gap-1">
+										<CategoryIcon icon={item.categoryIcon} class="size-3 opacity-80" />
 										{item.categoryName}
 									</span>
 								{/if}

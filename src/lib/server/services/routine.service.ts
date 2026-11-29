@@ -68,6 +68,7 @@ export interface RoutineView {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	focusLevel: FocusLevel;
 	timeSlot: TimeSlot;
 	preferredTime: string | null;
@@ -99,6 +100,7 @@ export interface RoutineSessionSummary {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	defaultTimeSlot: TimeSlot;
 	preferredTime: string | null;
 	totalTasks: number;
@@ -200,7 +202,12 @@ export async function getRoutinesPageData(
 			.from(routineCompletions)
 			.where(eq(routineCompletions.userId, userId)),
 		db
-			.select({ id: categories.id, name: categories.name, color: categories.color })
+			.select({
+				id: categories.id,
+				name: categories.name,
+				color: categories.color,
+				icon: categories.icon
+			})
 			.from(categories)
 			.where(eq(categories.userId, userId)),
 		listTags(userId)
@@ -289,6 +296,7 @@ export async function getRoutinesPageData(
 			categoryId: resolvedCategoryId,
 			categoryName: cat?.name ?? null,
 			categoryColor: cat?.color ?? 'slate',
+			categoryIcon: cat?.icon ?? 'folder',
 			focusLevel: r.focusLevel,
 			timeSlot: effectiveTimeSlot,
 			preferredTime: r.preferredTime,
@@ -376,6 +384,7 @@ export async function getRoutinesPageData(
 			categoryId: g.categoryId,
 			categoryName: g.categoryName,
 			categoryColor: g.categoryColor,
+			categoryIcon: g.categoryIcon,
 			defaultTimeSlot: g.defaultTimeSlot,
 			preferredTime: g.preferredTime,
 			totalTasks: list.length,
@@ -940,7 +949,12 @@ export async function getRoutineDetails(
 
 	const catRow = resolvedCategoryId
 		? await db
-				.select({ id: categories.id, name: categories.name, color: categories.color })
+				.select({
+					id: categories.id,
+					name: categories.name,
+					color: categories.color,
+					icon: categories.icon
+				})
 				.from(categories)
 				.where(and(eq(categories.id, resolvedCategoryId), eq(categories.userId, userId)))
 				.limit(1)
@@ -963,6 +977,7 @@ export async function getRoutineDetails(
 		categoryId: resolvedCategoryId,
 		categoryName: catRow?.name ?? null,
 		categoryColor: catRow?.color ?? 'slate',
+		categoryIcon: catRow?.icon ?? 'folder',
 		focusLevel: row.focusLevel,
 		timeSlot: effectiveTimeSlot,
 		preferredTime: row.preferredTime,

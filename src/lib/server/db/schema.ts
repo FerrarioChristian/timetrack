@@ -70,6 +70,7 @@ export const categories = pgTable(
 			.references(() => users.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		color: text('color').notNull().default('blue'),
+		icon: text('icon').notNull().default('folder'),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [

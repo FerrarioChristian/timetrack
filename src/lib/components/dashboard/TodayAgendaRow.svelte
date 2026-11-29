@@ -18,7 +18,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { getCategoryColor } from '#lib/utils/colors.js';
+	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
@@ -59,7 +59,6 @@
 	let checkedSteps = $state<Record<string, boolean>>({});
 
 	let focus = $derived(getFocusMeta(item.focusLevel));
-	let catColor = $derived(getCategoryColor(item.categoryColor));
 	let activeRoutineTimer = $derived(
 		item.kind === 'ROUTINE' && item.routineId ? routineTimer.getTimer(item.routineId) : null
 	);
@@ -258,7 +257,7 @@
 								{:else if item.kind === 'TODO'}
 									<a
 										href="/activities/{item.activityId}"
-										class="inline-flex h-5 items-center rounded-md border px-1.5 text-xs font-medium transition-colors hover:opacity-80 {catColor.badgeClass}"
+										class="inline-flex h-5 items-center rounded-md border border-blue-500/30 bg-blue-500/10 px-1.5 text-xs font-medium text-blue-700 hover:underline dark:text-blue-300"
 									>
 										{item.activityName}
 									</a>
@@ -274,7 +273,8 @@
 
 							<div class="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
 								{#if item.categoryName}
-									<span class="font-medium {catColor.textClass}">
+									<span class="inline-flex items-center gap-1">
+										<CategoryIcon icon={item.categoryIcon} class="size-3 opacity-80" />
 										{item.categoryName}
 									</span>
 								{/if}

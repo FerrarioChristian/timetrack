@@ -15,6 +15,7 @@ export interface RoutineGroupView {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	defaultTimeSlot: TimeSlot;
 	preferredTime: string | null;
 	sortOrder: number;
@@ -44,6 +45,7 @@ export async function listRoutineGroups(userId: string): Promise<RoutineGroupVie
 				categoryId: routineGroups.categoryId,
 				categoryName: categories.name,
 				categoryColor: categories.color,
+				categoryIcon: categories.icon,
 				defaultTimeSlot: routineGroups.defaultTimeSlot,
 				preferredTime: routineGroups.preferredTime,
 				sortOrder: routineGroups.sortOrder
@@ -71,6 +73,7 @@ export async function listRoutineGroups(userId: string): Promise<RoutineGroupVie
 		categoryId: g.categoryId,
 		categoryName: g.categoryName,
 		categoryColor: g.categoryColor ?? 'slate',
+		categoryIcon: g.categoryIcon ?? 'folder',
 		defaultTimeSlot: g.defaultTimeSlot,
 		preferredTime: g.preferredTime,
 		sortOrder: g.sortOrder,

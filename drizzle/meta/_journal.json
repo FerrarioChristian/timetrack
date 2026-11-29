@@ -43,6 +43,13 @@
       "when": 1795832322775,
       "tag": "0005_thankful_tattoo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795991075507,
+      "tag": "0006_polite_namorita",
+      "breakpoints": true
     }
   ]
 }

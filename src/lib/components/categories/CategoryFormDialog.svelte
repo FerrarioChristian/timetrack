@@ -5,18 +5,25 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { CATEGORY_COLORS, CATEGORY_COLOR_MAP, type CategoryColor } from '#lib/utils/colors.js';
+	import {
+		CATEGORY_ICONS,
+		normalizeCategoryIcon,
+		type CategoryIconKey
+	} from '#lib/utils/category-icons.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		open: boolean;
-		editing?: { id: string; name: string; color: string } | null;
+		editing?: { id: string; name: string; color: string; icon?: string | null } | null;
 		onClose: () => void;
 	}
 
 	let { open = $bindable(), editing = null, onClose }: Props = $props();
 	let name = $state('');
 	let selectedColor = $state<CategoryColor>('blue');
+	let selectedIcon = $state<CategoryIconKey>('folder');
 	let submitting = $state(false);
 
 	$effect(() => {
@@ -25,12 +32,13 @@
 			selectedColor = (
 				editing?.color && editing.color in CATEGORY_COLOR_MAP ? editing.color : 'blue'
 			) as CategoryColor;
+			selectedIcon = normalizeCategoryIcon(editing?.icon);
 		}
 	});
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing ? m.categories_edit() : m.categories_new()}
@@ -59,6 +67,7 @@
 				<input type="hidden" name="id" value={editing.id} />
 			{/if}
 			<input type="hidden" name="color" value={selectedColor} />
+			<input type="hidden" name="icon" value={selectedIcon} />
 
 			<div class="space-y-1.5">
 				<Label for="cat-name">{m.common_name()}</Label>
@@ -73,7 +82,27 @@
 			</div>
 
 			<div class="space-y-2">
-				<Label>{m.categories_color()}</Label>
+				<Label>Icon</Label>
+				<div class="grid grid-cols-8 gap-1.5">
+					{#each CATEGORY_ICONS as item (item.key)}
+						<button
+							type="button"
+							onclick={() => (selectedIcon = item.key)}
+							title={item.label}
+							aria-label={item.label}
+							class="flex h-9 items-center justify-center rounded-lg border transition-colors {selectedIcon ===
+							item.key
+								? 'border-foreground bg-muted text-foreground'
+								: 'border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground'}"
+						>
+							<CategoryIcon icon={item.key} class="size-4" />
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="space-y-2">
+				<Label>{m.categories_color()} (for stats &amp; charts)</Label>
 				<div class="grid grid-cols-4 gap-2">
 					{#each CATEGORY_COLORS as colorKey (colorKey)}
 						{@const token = CATEGORY_COLOR_MAP[colorKey]}
