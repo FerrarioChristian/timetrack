@@ -1,13 +1,13 @@
-# Architecture & Security Guide
+# Architecture, Product Flows & Security Guide
 
 ## 1. Layered Architecture
 
-TimeTrack follows a strict unidirectional dependency flow to keep business logic testable and UI files small:
+TimeTrack follows a strict unidirectional dependency flow to keep business logic testable, routes thin, and UI components reusable:
 
 ```text
 Routes (+page.svelte / +page.server.ts / +server.ts)
    │
-   ├──► UI Components (src/lib/components/<feature>/*)
+   ├──► Feature & Shared Components (src/lib/components/<feature>/*, shared/*)
    │       └──► shadcn-svelte Primitives (src/lib/components/ui/*)
    │
    ├──► Zod Schemas (src/lib/schemas/*)
@@ -17,75 +17,52 @@ Routes (+page.svelte / +page.server.ts / +server.ts)
            └──► Drizzle DB Client (src/lib/server/db/*)
 ```
 
-### Module Path Aliases (SvelteKit 3)
-
-This project runs on **SvelteKit 3**, which uses Node subpath imports defined in `package.json`:
-
-- `#lib/*` maps to `./src/lib/*` (always use `.js` extension in TypeScript imports, e.g. `#lib/server/db/index.js`, `#lib/utils/duration.js`).
-- Framework config (`adapter-node` and enforced Svelte 5 Runes mode) lives in `vite.config.ts` (there is no `svelte.config.js`).
-
-### Server / Client Import Boundary
-
-- Anything inside `src/lib/server/` is strictly server-only. Importing runtime values from `#lib/server/*` inside a `.svelte` file or client `.ts` module fails the production build (`server_only_import`).
-- Use `import type { ... }` in Svelte components when you only need a TypeScript interface from a service.
-- Pure logic needed by **both** server and client (such as `buildConsistencyHeatmap` in `src/lib/domain/heatmap.ts`, date helpers in `src/lib/utils/date.ts`, and duration formatters in `src/lib/utils/duration.ts`) MUST live outside `src/lib/server/`.
+- **Path aliases (SvelteKit 3)**: `#lib/*` maps to `./src/lib/*` (always use `.js` extensions in TypeScript imports). Framework config lives in `vite.config.ts` (enforced Svelte 5 Runes mode + `@sveltejs/adapter-node`).
+- **Server / Client boundary**: Never import runtime values from `#lib/server/*` inside `.svelte` or client modules (`import type` only). Shared pure logic belongs in `src/lib/domain/` or `src/lib/utils/`.
 
 ---
 
-## 2. Route Structure (`src/routes/`)
+## 2. Product Flows & Page Design Intent
 
-- `src/routes/+layout.svelte`: Root wrapper mounting `<ModeWatcher />`, `<Toaster />` (`svelte-sonner`), `layout.css`, and Paraglide locale links.
-- `src/routes/+error.svelte`: Clean Notion-style error boundary displaying HTTP status code and navigation actions.
-- `src/routes/(auth)/`: Public authentication routes without sidebar (`/login`, `/register`).
-- `src/routes/(app)/`: Authenticated application shell (`+layout.server.ts` + `+layout.svelte` with `AppSidebar`, `TopHeader`, `ActiveTimerPill`, `PomodoroOverlay`, `StartSessionDialog`, `FocusConflictDialog`, `SessionWrapUpDialog`):
-  - `/` — **Today Command Center** (conditional unlogged-sleep `Alert`, flat daily sleep/waking budget strip, focus-level filter, time-anchored schedule, planned todos, due routine groups with pull-forward/postpone, collapsible Completed & Postponed section with undoable todos/routines, active timers)
-  - `/calendar` — Unified Month & Week calendar + `DayAgendaSheet` (work targets, planned todos, tracked sessions, routines, events, sleep badge)
-  - `/stats` — Dedicated **Statistics** dashboard (wall-clock vs. attributed multitasked time, category breakdown, focus distribution, top activities & tracked todos, 14-day sleep trend & log editor, consistency heatmap)
-  - `/activities`, `/activities/[id]`, and `/activities/[id]/todos/[todoId]` — Collapsible Category-grouped Activities list, Project Detail with Todos backlog & session history, and dedicated Todo Detail subpage (notes, estimate, planned date/time slot, focus override, linked sessions)
-  - `/routines` and `/routines/[id]` — First-class Routine Groups management, Today Sessions (with pull-forward/postpone/skip), All Routines, Session Runner, Consistency Heatmap, and dedicated Routine Detail subpage (last completed, avg actual vs estimate + 1-click calibration, on-time %, streak, recent occurrences history)
-  - `/goals` — Weekly/monthly target and limit goals
-  - `/categories` — Color-coded categories management
-  - `/logout` — `POST`-only session invalidation action
-- `src/routes/api/`: Focused JSON endpoints for client-driven flows and Sonner **Undo** actions:
-  - `POST /api/sessions/start` — Focus-aware timer start (optional `todoId`, inline `newTodoTitle`, `stopActivityIds`)
-  - `POST /api/sessions/[activityId]/stop` — Stop session with optional wrap-up payload (`notes`, `markTodoDone`, `nextTodoTitle`, `nextTodoPlannedDate`)
-  - `POST /api/sessions/manual` — Used by `PomodoroStore` to persist completed blocks
-  - `POST /api/todos/[id]/toggle` — Quick todo completion toggle / Undo
-  - `POST /api/todos/[id]/reschedule` — Update or restore a todo's `plannedDate` (Undo postpone)
-  - `POST /api/plan-items/[id]/toggle` — Toggle / Undo daily plan item completion
-  - `POST /api/sleep` — Upsert nightly sleep log
-  - `PATCH /api/user/schedule` — Update default wake time, bedtime, and sleep target
-  - `POST /api/routines/complete-session` — Batch transactional completion from `SessionRunnerDialog`
-  - `POST /api/routines/[id]/undo` — Undo latest routine completion (Sonner Undo & detail page)
-  - `POST /api/routines/[id]/clear-schedule` — Clear postpone/pull schedule overrides (Sonner Undo)
-  - `PATCH /api/routines/[id]/estimate` — 1-click estimate calibration in `SessionRunnerDialog` and `/routines/[id]`
+Each main page has one clear primary job so features never compete for attention:
+
+1. **Today (`/`) — Execution & Live Tracking Command Center**:
+   - **Purpose**: Start/stop timers, see real-time day pacing (`DailyBudgetCard`: awake time left, scheduled done, upcoming load, free time left), and work through a deduplicated **Scheduled** + **Anytime Today** agenda (`TodayAgendaRow`).
+   - **Right sidebar**: `Quick Start` (favorite activities for 1-click timer start) and `Routine Groups` (batch session launchers + agenda filter).
+   - **Unified Timer & Pomodoro (`timerFlow` + `PomodoroStore`)**: Both regular timers and Pomodoro blocks share `StartSessionDialog`, `FocusConflictDialog`, and `SessionWrapUpDialog` (which supports marking `Activity Todo`, `Activity Block`, and `Event` items done on stop via `markTodoDone` / `markPlanItemDone`).
+
+2. **Tomorrow (`/tomorrow`) — Next-Day Builder & Capacity Balancer**:
+   - **Purpose**: Evening planning of `tomorrowStr = addDays(activeDateStr, 1)` (respecting overnight `day-cycle`), focused on balancing workload (`PlanningBudgetStrip`: Work vs Routines vs Events, Free buffer, Focus mix, and time-block overlap detection) rather than starting timers.
+   - **Left column**: `Scheduled` (day-cycle ordered, click time/duration to edit, local `Start after previous` action in context/actions menu to snap one block without shifting fixed commitments) and `Anytime Tomorrow` (`↑`/`↓` priority reorder + 1-click `Time` anchor).
+   - **Right sidebar (`Planning Inbox`)**: `Unfinished Today` (evening triage: Move or Skip so unfinished items don't auto-pollute Tomorrow), `Todo Backlog`, `Upcoming Routines (+2..4d)` with 1-click `Pull`, and `Tomorrow's Routine Groups`.
+
+3. **Calendar (`/calendar`) — Multi-Week / Month Overview**:
+   - Month & Week grids + `DayAgendaSheet` using the exact same 3 plan item types (`Activity Block`, `Activity Todo`, `Event`) and unified terminology (`Duration (min)`, `Start time (opt.)`) as Tomorrow.
+
+4. **Statistics (`/stats`) — Retrospective Analytics**:
+   - Uses real local calendar days (never overnight day-cycle) with `DateRangePicker`, wall-clock vs multitasked raw time, category breakdown, focus distribution, sleep trend, and consistency heatmap.
+
+5. **Management & Detail Subpages**:
+   - `/activities`, `/activities/[id]`, `/activities/[id]/todos/[todoId]`
+   - `/routines`, `/routines/[id]`
+   - `/goals`, `/categories` (Categories with icon + stats color; Context Tags with editable colors).
 
 ---
 
 ## 3. Authentication & Multi-Tenant Security
 
-### Session Lifecycle (`src/lib/server/auth/` + `src/hooks.server.ts`)
-
-- **Passwords (`password.ts`)**: Salted `node:crypto` `scrypt` (`scrypt$<saltHex>$<hashHex>`) verified with constant-time `timingSafeEqual`. Works identically across Bun and Node runtimes with zero native addons.
-- **Sessions (`session.ts`)**: Stateful PostgreSQL sessions (`auth_sessions` table). The browser receives a 32-byte random `base64url` token in an `HttpOnly`, `SameSite=Lax` cookie (`tt_session`); only its SHA-256 hash is stored in the database.
-- **Sliding expiry**: 30-day TTL, automatically extended when fewer than 15 days remain.
-- **Central guard (`src/hooks.server.ts`)**: `sequence(handleParaglide, handleAuth)` populates `event.locals.user` and `event.locals.sessionId`. Unauthenticated requests to protected pages redirect `303` to `/login`; unauthenticated requests to `/api/*` receive `401 JSON`.
-
-### Anti-IDOR Invariant
-
-Every service function in `src/lib/server/services/` takes `userId: string` as its first parameter and enforces ownership at the SQL level:
-
-1. All `SELECT`, `UPDATE`, and `DELETE` queries filter with `and(eq(table.id, id), eq(table.userId, userId))`.
-2. Any optional cross-entity reference (`categoryId`, `activityId`) is explicitly verified to belong to `userId` before insert/update.
-3. Never trust client-supplied `userId` or `Referer` headers for redirects.
+- **Passwords (`src/lib/server/auth/password.ts`)**: Salted `node:crypto` `scrypt` verified with constant-time `timingSafeEqual`.
+- **Sessions (`src/lib/server/auth/session.ts`)**: Stateful PostgreSQL sessions (`tt_session` `HttpOnly`, `SameSite=Lax` cookie; SHA-256 hash stored in DB; 30-day sliding expiry).
+- **Central guard (`src/hooks.server.ts`)**: `sequence(handleParaglide, handleAuth)` protects `(app)` routes (`303` -> `/login`) and `/api/*` (`401 JSON`).
+- **Anti-IDOR Invariant**: Every service function takes `userId: string` first, scopes all `SELECT`/`UPDATE`/`DELETE` queries by `eq(table.userId, userId)`, and verifies ownership of every referenced foreign key (`categoryId`, `activityId`, `planItemId`, `todoId`). Never trust client-supplied `userId` or `Referer`.
 
 ---
 
 ## 4. Adding a New Feature Module (Checklist)
 
 1. Define Zod input schemas in `src/lib/schemas/<feature>.ts`.
-2. Put pure calculations in `src/lib/server/domain/` (or `src/lib/domain/` if shared with client) and add unit tests in `tests/domain/`.
+2. Put pure calculations in `src/lib/server/domain/` (or `src/lib/domain/` if shared) and add unit tests in `tests/domain/`.
 3. Implement `userId`-scoped Drizzle queries/mutations in `src/lib/server/services/<feature>.service.ts`.
 4. Add UI strings to `messages/en.json` and run `bun run i18n:compile`.
-5. Build focused components in `src/lib/components/<feature>/` and wire them in a thin `src/routes/(app)/<feature>/+page.svelte` + `+page.server.ts`.
-6. Register navigation in `src/lib/components/layout/AppSidebar.svelte` and title in `TopHeader.svelte`.
+5. Build reusable components in `src/lib/components/<feature>/` (or `shared/` if reused across 2+ pages) and wire them in a thin `+page.svelte` + `+page.server.ts`.
+6. Register navigation in `AppSidebar.svelte` and breadcrumbs in `TopHeader.svelte`.

@@ -5,7 +5,7 @@
 
 ## Project Summary
 
-TimeTrack is a multi-user personal productivity web app unifying live time tracking, Pomodoro blocks, weekly/monthly goals, cyclic routines (with dual-mode Session Runner & GitHub-style Consistency Heatmap), and a unified Month/Week calendar planner.
+TimeTrack is a multi-user personal productivity web app unifying live time tracking, Pomodoro blocks, weekly/monthly goals, cyclic routines (with dual-mode Session Runner & GitHub-style Consistency Heatmap), a real-time Today command center, an evening Tomorrow planner (with overnight day-cycle support), and a Month/Week calendar.
 
 - **Runtime & Package Manager**: Bun (`bun`, `bunx`, `bun test`)
 - **Framework**: SvelteKit 3 + Svelte 5 (**Runes mode enforced** via `vite.config.ts`)
@@ -44,11 +44,12 @@ bun run db:seed      # Seed idempotent demo workspace (demo / demo1234)
 
 Read the relevant topic guide before editing that area:
 
-| Topic                      | File                                                         | When to read                                                                                            |
-| -------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| **Architecture & Auth**    | [docs/architecture.md](docs/architecture.md)                 | Adding routes, API endpoints, services, auth/hooks, or understanding `#lib/*` & layer rules             |
-| **Database & Docker**      | [docs/database.md](docs/database.md)                         | Editing Drizzle schema, constraints, migrations, Demo Seeder, or Docker self-hosting                    |
-| **UI, Theme & Charts**     | [docs/ui.md](docs/ui.md)                                     | Adding `shadcn-svelte` primitives, `rhea` preset defaults, Sidebar, global timers, or LayerChart        |
-| **Internationalization**   | [docs/internationalization.md](docs/internationalization.md) | Adding/editing UI messages in Paraglide JS or adding a new locale (e.g. `it`)                           |
-| **Domain Logic & Testing** | [docs/domain-and-testing.md](docs/domain-and-testing.md)     | Modifying recurrence rules, calendar projections, heatmap, midnight splitting, Session Runner, or tests |
-| **LLM Wiki Guide**         | [docs/llm.md](docs/llm.md)                                   | Understanding how this wiki works, how LLMs navigate it, and how to keep docs in sync with code         |
+| Topic                      | File                                                         | When to read                                                                                                |
+| -------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Architecture & Auth**    | [docs/architecture.md](docs/architecture.md)                 | Adding routes, API endpoints, services, auth/hooks, or understanding `#lib/*` & layer rules                 |
+| **Database & Docker**      | [docs/database.md](docs/database.md)                         | Editing Drizzle schema, constraints, migrations, Demo Seeder, or Docker self-hosting                        |
+| **UI, Theme & Charts**     | [docs/ui.md](docs/ui.md)                                     | Adding `shadcn-svelte` primitives, `rhea` preset defaults, Sidebar, global timers, or LayerChart            |
+| **Internationalization**   | [docs/internationalization.md](docs/internationalization.md) | Adding/editing UI messages in Paraglide JS or adding a new locale (e.g. `it`)                               |
+| **Domain Logic & Testing** | [docs/domain-and-testing.md](docs/domain-and-testing.md)     | Modifying recurrence rules, day-cycle, planner, calendar projections, heatmap, midnight splitting, or tests |
+| **Keyboard Shortcuts**     | [docs/shortcuts-roadmap.md](docs/shortcuts-roadmap.md)       | Planned Linear-style shortcut registry & `Cmd+K` command palette architecture                               |
+| **LLM Wiki Guide**         | [docs/llm.md](docs/llm.md)                                   | Understanding how this wiki works, how LLMs navigate it, and how to keep docs in sync with code             |

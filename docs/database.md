@@ -1,93 +1,41 @@
-# Database, Migrations & Docker Guide
+# Domain Glossary, Database & Docker Guide
 
-## 1. Stack & Connection
-
-- **Database**: PostgreSQL 17 (`postgres:17-alpine` in `compose.yaml`)
-- **ORM**: Drizzle ORM (`drizzle-orm`, `drizzle-kit`, `postgres` driver)
-- **Schema file**: `src/lib/server/db/schema.ts`
-- **Client file**: `src/lib/server/db/index.ts`
-- **Migrations folder**: `drizzle/` (versioned SQL files committed to Git)
-
-### Lazy DB Initialization (Important Pitfall)
-
-`src/lib/server/db/index.ts` exports `db` via a lazy `Proxy` and `getPgClient()` helper so `DATABASE_URL` is only read on the first actual query.
-
-- **Why**: SvelteKit's `vite build` imports server modules during route analysis, and Docker's `builder` stage runs without a live database or `DATABASE_URL`. Never revert `index.ts` to throw eagerly at top-level module evaluation.
+> **Single source of truth for columns & constraints**: read `src/lib/server/db/schema.ts` directly. This guide documents the **conceptual entity model**, **design rationale**, and **persistence/deployment rules** so we never duplicate raw schema inventories.
 
 ---
 
-## 2. Schema Overview (`src/lib/server/db/schema.ts`)
+## 1. Domain Glossary & Entity Model
 
-All primary keys are PostgreSQL `uuid` (`defaultRandom()`), except `auth_sessions.id` (SHA-256 hex text). All enums use `pgEnum` (never integer ordinals).
+TimeTrack is built around **4 core concepts** so **Today**, **Tomorrow**, and **Calendar** share one clean mental model:
 
-| Table                       | Purpose                                                                                                                | Key Constraints & Indexes                                                                                            |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `users`                     | User accounts, IANA `timezone`, `wake_time`, `bed_time`, sleep target                                                  | `UNIQUE(username)`, `CHECK(sleep_target_minutes BETWEEN 180 AND 960)`                                                |
-| `auth_sessions`             | Stateful session tokens (SHA-256)                                                                                      | `FK(user_id) CASCADE`, `INDEX(user_id)`                                                                              |
-| `categories`                | Color-coded life areas (`color` token)                                                                                 | `UNIQUE(user_id, name)`                                                                                              |
-| `tags`                      | Flexible context/location tags (`#train`, `#outside`, `#studio`, ...)                                                  | `UNIQUE(user_id, name)`, `INDEX(user_id)`                                                                            |
-| `activity_tags`             | Many-to-many tags assigned to activities                                                                               | `PK(activity_id, tag_id)`, `FK(activity_id) CASCADE`, `FK(tag_id) CASCADE`                                           |
-| `routine_tags`              | Many-to-many tags assigned to routines                                                                                 | `PK(routine_id, tag_id)`, `FK(routine_id) CASCADE`, `FK(tag_id) CASCADE`                                             |
-| `activities`                | Trackable projects/activities (`focus_level`, `default_estimated_minutes`, `archived_at`)                              | `FK(category_id) SET NULL`, `INDEX(user_id, archived_at)`                                                            |
-| `activity_todos`            | Per-activity backlog & planned work tasks (`planned_date`, `time_slot`, `focus_level_override`)                        | `FK(activity_id) CASCADE`, `INDEX(user_id, planned_date)`, `INDEX(activity_id, status, sort_order)`                  |
-| `activity_sessions`         | Live (`end_at IS NULL`) and completed blocks, optional `todo_id`                                                       | **Partial unique index** `UNIQUE(activity_id) WHERE end_at IS NULL`, `FK(todo_id) SET NULL`, `INDEX(todo_id)`        |
-| `goals`                     | `WEEKLY`/`MONTHLY` `TARGET`/`LIMIT` goals                                                                              | `CHECK(target_minutes > 0)`, `CHECK(NOT (category_id IS NOT NULL AND activity_id IS NOT NULL))`                      |
-| `routine_groups`            | Optional editable/renamable routine playlists linked to Categories                                                     | `UNIQUE(user_id, name)`, `FK(category_id) SET NULL`, `default_time_slot`, `INDEX(user_id, sort_order)`               |
-| `routines`                  | Cyclic habits with optional direct `category_id`, `focus_level`, `time_slot`, `preferred_time`, and schedule overrides | `FK(category_id) SET NULL`, `FK(activity_id) SET NULL`, `target_days_of_week smallint[]`, `last_completed_date date` |
-| `routine_group_memberships` | Many-to-many join allowing a routine to belong to 0 (standalone), 1, or multiple session groups                        | `PK(routine_id, group_id)`, `FK(routine_id) CASCADE`, `FK(group_id) CASCADE`, `INDEX(group_id, sort_order)`          |
-| `routine_checklist_items`   | Ordered sub-steps per routine                                                                                          | `FK(routine_id) CASCADE`, `INDEX(routine_id, sort_order)`                                                            |
-| `routine_completions`       | Completion history & actual duration                                                                                   | `completed_date date`, `FK(linked_activity_session_id) SET NULL` (enables atomic Undo)                               |
-| `daily_plan_items`          | Calendar `WORK_TARGET`, `EVENT`, `PERSONAL` items                                                                      | `date date`, optional `start_time`, `sort_order`, `FK(activity_id) SET NULL`                                         |
-| `sleep_logs`                | Nightly sleep duration, `bed_at`/`wake_at`, optional `quality` (1–5)                                                   | `UNIQUE(user_id, date)`, `CHECK(duration_minutes BETWEEN 1 AND 1440)`                                                |
-
-### Key Design Decisions
-
-- **Concurrent tracking**: The partial unique index on `activity_sessions` prevents two simultaneous running sessions on the _same_ activity, while allowing multiple _different_ activities to be tracked concurrently.
-- **Safe deletion**: Deleting a `category` sets `activities.category_id = NULL` instead of wiping activity history. Deleting an `activity` sets `routines.activity_id = NULL` and `daily_plan_items.activity_id = NULL` to avoid FK crashes.
-- **`completed_date` (`date`) alongside `completed_at` (`timestamptz`)**: Stores the user's local calendar date (`YYYY-MM-DD`) at completion time, eliminating UTC midnight drift on heatmaps and streaks.
+1. **Activity** (`activities`) — Continuous project or life area (e.g. _TimeTrack_, _Portfolio_, _Groceries_). Activities have no date of their own; you track live sessions against them and group them under **Categories** (with an icon + stats color) and **Context Tags** (`#train`, `#outside`, `#studio`).
+2. **Activity Todo** (`activity_todos`) — A concrete, completable task inside an Activity (e.g. _"Implement wrap-up checkbox"_). Supports duration estimates, optional `plannedDate` / `preferredTime` / `timeSlot`, `focusLevelOverride`, and `OPEN` / `IN_PROGRESS` / `DONE` status.
+3. **Routine & Routine Groups** (`routines`, `routine_groups`) — Cyclic habits (`DAYS_INTERVAL` or `WEEKLY_DAYS`) that auto-project onto days, optionally belonging to 0 (standalone), 1, or multiple Routine Groups (playlists with optional `defaultTimeSlot` and `preferredTime`).
+4. **Daily Plan Items** (`daily_plan_items`) — Lightweight day-specific items in two unified forms:
+   - **Activity Block** (`WORK_TARGET`): _"Dedicate X minutes to this Activity on this day"_ without creating a formal Todo. **Has no separate title** (displays the Activity's name directly; if you need a specific task title, create an **Activity Todo** instead).
+   - **Event** (`EVENT`): External commitment or appointment not tied to an Activity (e.g. _Dentist 15:00_), with optional start time and optional duration. _(Legacy `PERSONAL` rows are treated identically to `Event` in the UI; do not re-introduce a separate "Personal Task" or "Work Target / Work Block" label.)_
 
 ---
 
-## 3. Migration Workflow
+## 2. Database Stack & Key Design Decisions
 
-Whenever you modify `src/lib/server/db/schema.ts`:
-
-```bash
-# 1. Generate a versioned SQL migration in drizzle/
-bun run db:generate
-
-# 2. Inspect the generated SQL in drizzle/000X_*.sql before applying
-
-# 3. Apply migrations to the database pointed to by DATABASE_URL
-bun run db:migrate
-
-# Optional: inspect data visually
-bun run db:studio
-```
-
-- **Production migrations**: `src/lib/server/db/migrate.ts` runs programmatically using `drizzle-orm/postgres-js/migrator`, so the Docker `runner` image does **not** need `drizzle-kit` in production dependencies.
-- **Runtime dependencies**: Keep `drizzle-orm`, `postgres`, and `zod` in `package.json` `"dependencies"` (not `devDependencies`) so `bun install --production` inside `Dockerfile` includes them.
+- **Stack**: PostgreSQL 17 + Drizzle ORM (`src/lib/server/db/schema.ts`, migrations in `drizzle/`).
+- **Lazy DB proxy (`src/lib/server/db/index.ts`)**: `DATABASE_URL` is read lazily on the first query, never at top-level module evaluation, so `vite build` and Docker's `builder` stage succeed without a live database.
+- **Concurrent tracking**: A partial unique index on `activity_sessions` (`WHERE end_at IS NULL`) prevents two simultaneous running sessions on the _same_ activity while allowing multiple _different_ activities to be tracked concurrently.
+- **Safe deletion**: Deleting a `category` or `activity` uses `ON DELETE SET NULL` on historical references (`activities.category_id`, `routines.activity_id`, `daily_plan_items.activity_id`) rather than wiping history.
+- **Local calendar date (`completed_date`)**: Stored as `'YYYY-MM-DD'` alongside `timestamptz` (`completed_at`) so heatmaps and streaks never suffer UTC midnight drift.
 
 ---
 
-## 4. Demo Seeder (`demo` / `demo1234`)
+## 3. Migration & Demo Seeder Rules
 
-- Implementation: `src/lib/server/services/demo-seeder.service.ts` + CLI runner `src/lib/server/db/seed.ts`.
-- Triggered either via `bun run db:seed` or automatically when clicking **"Sign in as Demo"** on `/login`.
-- **Strict isolation**: Every existence check is scoped to `eq(table.userId, demoUser.id)` — never global `count()`. Safe to run alongside real user accounts.
-- `ensureFreshDemoSessions` keeps the demo user's current week populated whenever `demo` visits `/`.
+- **Schema changes**: Edit `src/lib/server/db/schema.ts` -> run `bun run db:generate` -> inspect the generated SQL (always non-destructive!) -> run `bun run db:migrate`. Never wipe or alter personal user accounts.
+- **Production migrations**: `src/lib/server/db/migrate.ts` runs programmatically at container startup (`bun run src/lib/server/db/migrate.ts && exec bun build/index.js`), so `drizzle-orm`, `postgres`, and `zod` must stay in `"dependencies"` in `package.json`.
+- **Demo Seeder (`demo` / `demo1234`)**: `src/lib/server/services/demo-seeder.service.ts` scopes every existence check to `eq(table.userId, demoUser.id)`. It is safe to run alongside real user accounts.
 
 ---
 
-## 5. Docker & Home-Server Self-Hosting
+## 4. Docker & Self-Hosting
 
-- `compose.yaml` defines two services:
-  - `db`: `postgres:17-alpine` with `pg_isready` healthcheck and persistent `pgdata` volume.
-  - `app`: Multi-stage `Dockerfile` (`oven/bun:1-alpine`), waits for healthy `db`, automatically executes `bun run src/lib/server/db/migrate.ts` on startup, then launches `bun build/index.js`.
-- **Deploy command**:
-  ```bash
-  cp .env.example .env
-  # Edit POSTGRES_PASSWORD and ORIGIN (e.g. https://timetrack.yourdomain.com)
-  docker compose up -d --build
-  ```
-- **Local dev with Docker DB only**: `bun run db:start` starts just the `db` container.
+- **Local dev DB**: `compose.yaml` (`bun run db:start` starts Postgres on port `5433`).
+- **Production (`compose.prod.yaml` on homelab)**: Binds the app strictly to `127.0.0.1:<port>:3000` behind Nginx HTTPS, keeps Postgres internal to the Compose bridge network (avoiding host port collisions), sets `ORIGIN=https://...` for SvelteKit CSRF protection, and sets `SEED_DEMO_ON_START=false` when restoring an existing database.
