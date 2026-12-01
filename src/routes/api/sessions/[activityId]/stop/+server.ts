@@ -12,6 +12,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 		| {
 				notes?: string | null;
 				markTodoDone?: boolean;
+				markPlanItemDone?: boolean;
 				nextTodoTitle?: string | null;
 				nextTodoPlannedDate?: string | null;
 				nextTodoEstimatedMinutes?: number | null;

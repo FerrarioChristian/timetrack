@@ -15,6 +15,7 @@
 
 	let notes = $state('');
 	let markTodoDone = $state(false);
+	let markPlanItemDone = $state(false);
 	let nextTodoTitle = $state('');
 	let nextTodoPlannedDate = $state('');
 	let nextTodoEstimatedMinutes = $state('');
@@ -23,6 +24,7 @@
 		if (!timerFlow.wrapUpDialogOpen) return;
 		notes = '';
 		markTodoDone = false;
+		markPlanItemDone = false;
 		nextTodoTitle = '';
 		nextTodoPlannedDate = '';
 		nextTodoEstimatedMinutes = '';
@@ -45,6 +47,7 @@
 		timerFlow.confirmStop({
 			notes: notes.trim() || null,
 			markTodoDone,
+			markPlanItemDone,
 			nextTodoTitle: nextTodoTitle.trim() || null,
 			nextTodoPlannedDate: nextTodoPlannedDate.trim() || null,
 			nextTodoEstimatedMinutes: est && Number.isFinite(est) && est > 0 ? est : null
@@ -89,6 +92,20 @@
 						<Checkbox checked={markTodoDone} onCheckedChange={(v) => (markTodoDone = Boolean(v))} />
 						<span class="flex-1">
 							Mark <strong>{timerFlow.stoppingSession.todoTitle}</strong> as done
+						</span>
+					</label>
+				{/if}
+
+				{#if timerFlow.stoppingSession.planItemId}
+					<label
+						class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-muted/25 px-3 py-2.5 text-sm"
+					>
+						<Checkbox
+							checked={markPlanItemDone}
+							onCheckedChange={(v) => (markPlanItemDone = Boolean(v))}
+						/>
+						<span class="flex-1">
+							Mark <strong>{timerFlow.stoppingSession.activityName}</strong> as done
 						</span>
 					</label>
 				{/if}

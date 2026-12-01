@@ -322,6 +322,7 @@ class TimerFlowStore {
 	async confirmStop(opts?: {
 		notes?: string | null;
 		markTodoDone?: boolean;
+		markPlanItemDone?: boolean;
 		nextTodoTitle?: string | null;
 		nextTodoPlannedDate?: string | null;
 		nextTodoEstimatedMinutes?: number | null;

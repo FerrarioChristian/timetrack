@@ -324,6 +324,7 @@ export async function stopActivitySession(
 	opts?: {
 		notes?: string | null;
 		markTodoDone?: boolean;
+		markPlanItemDone?: boolean;
 		nextTodoTitle?: string | null;
 		nextTodoPlannedDate?: string | null;
 		nextTodoEstimatedMinutes?: number | null;
@@ -335,7 +336,8 @@ export async function stopActivitySession(
 				id: activitySessions.id,
 				activityId: activitySessions.activityId,
 				startAt: activitySessions.startAt,
-				todoId: activitySessions.todoId
+				todoId: activitySessions.todoId,
+				planItemId: activitySessions.planItemId
 			})
 			.from(activitySessions)
 			.where(
@@ -378,6 +380,13 @@ export async function stopActivitySession(
 						)
 					);
 			}
+		}
+
+		if (active.planItemId && opts?.markPlanItemDone) {
+			await tx
+				.update(dailyPlanItems)
+				.set({ completed: true })
+				.where(and(eq(dailyPlanItems.id, active.planItemId), eq(dailyPlanItems.userId, userId)));
 		}
 
 		if (active.activityId && opts?.nextTodoTitle && opts.nextTodoTitle.trim().length > 0) {
