@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import DiemLogo from '#lib/components/shared/DiemLogo.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -34,7 +34,7 @@
 	<div
 		class="flex size-10 items-center justify-center rounded-2xl bg-primary text-primary-foreground"
 	>
-		<UserPlus class="size-5" />
+		<DiemLogo class="size-5" />
 	</div>
 	<h1 class="text-xl font-semibold tracking-tight">{m.auth_register_title()}</h1>
 	<p class="text-sm text-muted-foreground">{m.auth_register_subtitle()}</p>

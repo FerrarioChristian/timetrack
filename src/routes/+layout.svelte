@@ -13,7 +13,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>TimeTrack</title>
+	<title>Diem</title>
 </svelte:head>
 
 <ModeWatcher />
