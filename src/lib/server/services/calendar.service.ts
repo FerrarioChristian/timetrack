@@ -10,9 +10,15 @@ import {
 } from '#lib/server/db/schema.js';
 import { computeWallClockSecondsInRange, splitSessionByDay } from '#lib/server/domain/duration.js';
 import {
+	computePlannedDayBudget,
+	type PlannerCapacityStatus,
+	type PlannedBudgetItem
+} from '#lib/server/domain/planner.js';
+import {
 	projectRoutinesForRange,
 	type ProjectedRoutineEvent
 } from '#lib/server/domain/projection.js';
+import type { FocusLevel } from '#lib/utils/focus.js';
 import { getRoutinesAndCompletionsForCalendar } from './routine.service.js';
 import { listPlannedTodosForRange, type ActivityTodoView } from './todo.service.js';
 import { getSleepLogsForRange } from './sleep.service.js';
@@ -36,6 +42,10 @@ export interface CalendarWorkTargetView {
 	startTime: string | null;
 	activityId: string | null;
 	activityName: string | null;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryIcon: string;
+	focusLevel: FocusLevel;
 	notes: string | null;
 	sortOrder: number;
 }
@@ -50,6 +60,8 @@ export interface CalendarPlanEventView {
 	categoryId: string | null;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
+	focusLevel: FocusLevel;
 	completed: boolean;
 	notes: string | null;
 	sortOrder: number;
@@ -61,6 +73,7 @@ export interface CalendarTrackedSessionView {
 	activityName: string;
 	categoryName: string | null;
 	categoryColor: string;
+	categoryIcon: string;
 	startTimeLabel: string;
 	durationSeconds: number;
 	isActive: boolean;
@@ -73,6 +86,10 @@ export interface CalendarDayView {
 	isToday: boolean;
 	trackedSeconds: number;
 	targetMinutes: number;
+	plannedTotalMinutes: number;
+	wakingCapacityMinutes: number;
+	utilizationPercent: number;
+	capacityStatus: PlannerCapacityStatus;
 	workProgressPercent: number;
 	workTargets: CalendarWorkTargetView[];
 	plannedTodos: ActivityTodoView[];
@@ -86,6 +103,9 @@ export interface CalendarRangeView {
 	view: 'month' | 'week';
 	anchorDate: string;
 	todayStr: string;
+	tomorrowStr: string;
+	wakeTime: string;
+	bedTime: string;
 	periodLabel: string;
 	prevDate: string;
 	nextDate: string;
@@ -96,6 +116,7 @@ export interface CalendarRangeView {
 		totalTrackedSeconds: number;
 		totalTargetMinutes: number;
 		routinesCompleted: number;
+		routinesTotal: number;
 		eventsCompleted: number;
 		eventsTotal: number;
 	};
@@ -145,10 +166,13 @@ export async function getCalendarRangeView(params: {
 	timeZone: string;
 	view: 'month' | 'week';
 	anchorDate?: string | null;
+	wakeTime?: string;
+	bedTime?: string;
 }): Promise<CalendarRangeView> {
-	const { userId, timeZone, view } = params;
+	const { userId, timeZone, view, wakeTime = '08:00', bedTime = '23:30' } = params;
 	const now = new Date();
 	const todayStr = toLocalDateString(now, timeZone);
+	const tomorrowStr = addDays(todayStr, 1);
 	const anchorDate =
 		params.anchorDate && /^\d{4}-\d{2}-\d{2}$/.test(params.anchorDate)
 			? params.anchorDate
@@ -195,6 +219,7 @@ export async function getCalendarRangeView(params: {
 	const fetchFromUtc = zonedDateTimeToUtc(addDays(gridStart, -1), 0, 0, 0, timeZone);
 	const fetchToUtc = zonedDateTimeToUtc(addDays(gridEnd, 1), 23, 59, 59, timeZone);
 
+	const actCategories = alias(categories, 'act_categories');
 	const planCategories = alias(categories, 'plan_categories');
 	const sessionPlanCategories = alias(categories, 'session_plan_categories');
 
@@ -209,9 +234,14 @@ export async function getCalendarRangeView(params: {
 					plannedMinutes: dailyPlanItems.plannedMinutes,
 					activityId: dailyPlanItems.activityId,
 					activityName: activities.name,
+					activityFocus: activities.focusLevel,
+					actCategoryId: activities.categoryId,
+					actCategoryName: actCategories.name,
+					actCategoryIcon: actCategories.icon,
 					categoryId: dailyPlanItems.categoryId,
 					categoryName: planCategories.name,
 					categoryColor: planCategories.color,
+					categoryIcon: planCategories.icon,
 					startTime: dailyPlanItems.startTime,
 					completed: dailyPlanItems.completed,
 					sortOrder: dailyPlanItems.sortOrder,
@@ -219,6 +249,7 @@ export async function getCalendarRangeView(params: {
 				})
 				.from(dailyPlanItems)
 				.leftJoin(activities, eq(dailyPlanItems.activityId, activities.id))
+				.leftJoin(actCategories, eq(activities.categoryId, actCategories.id))
 				.leftJoin(planCategories, eq(dailyPlanItems.categoryId, planCategories.id))
 				.where(
 					and(
@@ -239,9 +270,11 @@ export async function getCalendarRangeView(params: {
 					activityName: activities.name,
 					categoryName: categories.name,
 					categoryColor: categories.color,
+					categoryIcon: categories.icon,
 					planTitle: dailyPlanItems.title,
 					planCategoryName: sessionPlanCategories.name,
 					planCategoryColor: sessionPlanCategories.color,
+					planCategoryIcon: sessionPlanCategories.icon,
 					startAt: activitySessions.startAt,
 					endAt: activitySessions.endAt
 				})
@@ -295,6 +328,10 @@ export async function getCalendarRangeView(params: {
 				startTime: p.startTime,
 				activityId: p.activityId,
 				activityName: p.activityName,
+				categoryId: p.actCategoryId ?? p.categoryId ?? null,
+				categoryName: p.actCategoryName ?? p.categoryName ?? null,
+				categoryIcon: p.actCategoryIcon ?? p.categoryIcon ?? 'folder',
+				focusLevel: p.activityFocus ?? 'HIGH',
 				notes: p.notes,
 				sortOrder: p.sortOrder
 			});
@@ -311,6 +348,8 @@ export async function getCalendarRangeView(params: {
 				categoryId: p.categoryId,
 				categoryName: p.categoryName,
 				categoryColor: p.categoryColor ?? 'slate',
+				categoryIcon: p.categoryIcon ?? 'folder',
+				focusLevel: 'MEDIUM',
 				completed: p.completed,
 				notes: p.notes,
 				sortOrder: p.sortOrder
@@ -332,6 +371,7 @@ export async function getCalendarRangeView(params: {
 				activityName: s.activityName ?? s.planTitle ?? 'Event',
 				categoryName: s.categoryName ?? s.planCategoryName ?? null,
 				categoryColor: s.categoryColor ?? s.planCategoryColor ?? 'slate',
+				categoryIcon: s.categoryIcon ?? s.planCategoryIcon ?? 'folder',
 				startTimeLabel:
 					slice.date === toLocalDateString(s.startAt, timeZone)
 						? formatTimeHm(s.startAt, timeZone)
@@ -347,6 +387,7 @@ export async function getCalendarRangeView(params: {
 	let totalTrackedSeconds = 0;
 	let totalTargetMinutes = 0;
 	let routinesCompleted = 0;
+	let routinesTotal = 0;
 	let eventsCompleted = 0;
 	let eventsTotal = 0;
 
@@ -377,10 +418,35 @@ export async function getCalendarRangeView(params: {
 				? Math.min(100, Math.round((trackedSeconds / (targetMinutes * 60)) * 100))
 				: 0;
 
+		const workloadItems: PlannedBudgetItem[] = [
+			...workTargets.map((wt) => ({
+				category: 'WORK' as const,
+				minutes: wt.plannedMinutes,
+				focusLevel: wt.focusLevel
+			})),
+			...plannedTodos.map((t) => ({
+				category: 'WORK' as const,
+				minutes: t.estimatedMinutes ?? 0,
+				focusLevel: t.focusLevel
+			})),
+			...dayRoutines.map((r) => ({
+				category: 'ROUTINE' as const,
+				minutes: r.estimatedMinutes,
+				focusLevel: r.focusLevel
+			})),
+			...events.map((ev) => ({
+				category: 'EVENT' as const,
+				minutes: ev.plannedMinutes ?? 0,
+				focusLevel: ev.focusLevel
+			}))
+		];
+		const dayBudget = computePlannedDayBudget({ wakeTime, bedTime, items: workloadItems });
+
 		if (isCurrentPeriod) {
 			totalTrackedSeconds += trackedSeconds;
 			totalTargetMinutes += targetMinutes;
 			routinesCompleted += dayRoutines.filter((r) => r.status === 'COMPLETED').length;
+			routinesTotal += dayRoutines.length;
 			eventsTotal += events.length;
 			eventsCompleted += events.filter((e) => e.completed).length;
 		}
@@ -392,6 +458,10 @@ export async function getCalendarRangeView(params: {
 			isToday: cursor === todayStr,
 			trackedSeconds,
 			targetMinutes,
+			plannedTotalMinutes: dayBudget.totalPlannedMinutes,
+			wakingCapacityMinutes: dayBudget.wakingCapacityMinutes,
+			utilizationPercent: dayBudget.utilizationPercent,
+			capacityStatus: dayBudget.status,
 			workProgressPercent,
 			workTargets,
 			plannedTodos,
@@ -408,6 +478,9 @@ export async function getCalendarRangeView(params: {
 		view,
 		anchorDate,
 		todayStr,
+		tomorrowStr,
+		wakeTime,
+		bedTime,
 		periodLabel,
 		prevDate,
 		nextDate,
@@ -418,6 +491,7 @@ export async function getCalendarRangeView(params: {
 			totalTrackedSeconds,
 			totalTargetMinutes,
 			routinesCompleted,
+			routinesTotal,
 			eventsCompleted,
 			eventsTotal
 		}

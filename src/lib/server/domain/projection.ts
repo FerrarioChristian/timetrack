@@ -1,4 +1,5 @@
 import { addDays, getIsoWeekday } from '#lib/utils/date.js';
+import type { FocusLevel } from '#lib/utils/focus.js';
 import {
 	evaluateRoutine,
 	normalizeTargetWeekdays,
@@ -12,6 +13,11 @@ export interface ProjectableRoutine {
 	name: string;
 	sessionGroup: string;
 	estimatedMinutes: number;
+	preferredTime?: string | null;
+	categoryId?: string | null;
+	categoryName?: string | null;
+	categoryIcon?: string;
+	focusLevel?: FocusLevel;
 	recurrenceType: RoutineRecurrenceType;
 	frequencyDays: number | null;
 	targetDaysOfWeek: number[] | null;
@@ -33,10 +39,38 @@ export interface ProjectedRoutineEvent {
 	name: string;
 	sessionGroup: string;
 	estimatedMinutes: number;
+	preferredTime: string | null;
+	categoryId: string | null;
+	categoryName: string | null;
+	categoryIcon: string;
+	focusLevel: FocusLevel;
 	status: CalendarRoutineEventStatus;
 	actualDurationSeconds: number | null;
 	onTime: boolean;
 	isPulledEarly?: boolean;
+}
+
+function toProjectedEvent(
+	routine: ProjectableRoutine,
+	overrides: {
+		status: CalendarRoutineEventStatus;
+		actualDurationSeconds: number | null;
+		onTime: boolean;
+		isPulledEarly?: boolean;
+	}
+): ProjectedRoutineEvent {
+	return {
+		routineId: routine.id,
+		name: routine.name,
+		sessionGroup: routine.sessionGroup,
+		estimatedMinutes: routine.estimatedMinutes,
+		preferredTime: routine.preferredTime ?? null,
+		categoryId: routine.categoryId ?? null,
+		categoryName: routine.categoryName ?? null,
+		categoryIcon: routine.categoryIcon ?? 'folder',
+		focusLevel: routine.focusLevel ?? 'LOW',
+		...overrides
+	};
 }
 
 /**
@@ -72,15 +106,14 @@ export function projectRoutinesForRange(params: {
 			completedTodayIds.add(routine.id);
 		}
 
-		pushEvent(comp.completedDate, {
-			routineId: routine.id,
-			name: routine.name,
-			sessionGroup: routine.sessionGroup,
-			estimatedMinutes: routine.estimatedMinutes,
-			status: 'COMPLETED',
-			actualDurationSeconds: comp.actualDurationSeconds,
-			onTime: comp.onTime
-		});
+		pushEvent(
+			comp.completedDate,
+			toProjectedEvent(routine, {
+				status: 'COMPLETED',
+				actualDurationSeconds: comp.actualDurationSeconds,
+				onTime: comp.onTime
+			})
+		);
 	}
 
 	// 2. Today's due / overdue / pulled routines (not already completed today)
@@ -89,15 +122,14 @@ export function projectRoutinesForRange(params: {
 			if (completedTodayIds.has(routine.id)) continue;
 			const evaluation = evaluateRoutine(routine, todayStr);
 			if (evaluation.status === 'DUE_TODAY' || evaluation.status === 'OVERDUE') {
-				pushEvent(todayStr, {
-					routineId: routine.id,
-					name: routine.name,
-					sessionGroup: routine.sessionGroup,
-					estimatedMinutes: routine.estimatedMinutes,
-					status: evaluation.status,
-					actualDurationSeconds: null,
-					onTime: evaluation.status === 'DUE_TODAY'
-				});
+				pushEvent(
+					todayStr,
+					toProjectedEvent(routine, {
+						status: evaluation.status,
+						actualDurationSeconds: null,
+						onTime: evaluation.status === 'DUE_TODAY'
+					})
+				);
 			}
 		}
 	}
@@ -122,16 +154,15 @@ export function projectRoutinesForRange(params: {
 
 				let cursor: string;
 				if (futurePullDate) {
-					pushEvent(futurePullDate, {
-						routineId: routine.id,
-						name: routine.name,
-						sessionGroup: routine.sessionGroup,
-						estimatedMinutes: routine.estimatedMinutes,
-						status: 'PROJECTED_FUTURE',
-						actualDurationSeconds: null,
-						onTime: true,
-						isPulledEarly: true
-					});
+					pushEvent(
+						futurePullDate,
+						toProjectedEvent(routine, {
+							status: 'PROJECTED_FUTURE',
+							actualDurationSeconds: null,
+							onTime: true,
+							isPulledEarly: true
+						})
+					);
 					cursor = addDays(futurePullDate, interval);
 				} else {
 					cursor = evaluation.nextDueDate;
@@ -143,15 +174,14 @@ export function projectRoutinesForRange(params: {
 
 				while (cursor <= rangeEnd) {
 					if (cursor >= projectionStart) {
-						pushEvent(cursor, {
-							routineId: routine.id,
-							name: routine.name,
-							sessionGroup: routine.sessionGroup,
-							estimatedMinutes: routine.estimatedMinutes,
-							status: 'PROJECTED_FUTURE',
-							actualDurationSeconds: null,
-							onTime: true
-						});
+						pushEvent(
+							cursor,
+							toProjectedEvent(routine, {
+								status: 'PROJECTED_FUTURE',
+								actualDurationSeconds: null,
+								onTime: true
+							})
+						);
 					}
 					cursor = addDays(cursor, interval);
 				}
@@ -159,16 +189,15 @@ export function projectRoutinesForRange(params: {
 				const weekdaySet = new Set(normalizeTargetWeekdays(routine.targetDaysOfWeek));
 
 				if (futurePullDate) {
-					pushEvent(futurePullDate, {
-						routineId: routine.id,
-						name: routine.name,
-						sessionGroup: routine.sessionGroup,
-						estimatedMinutes: routine.estimatedMinutes,
-						status: 'PROJECTED_FUTURE',
-						actualDurationSeconds: null,
-						onTime: true,
-						isPulledEarly: true
-					});
+					pushEvent(
+						futurePullDate,
+						toProjectedEvent(routine, {
+							status: 'PROJECTED_FUTURE',
+							actualDurationSeconds: null,
+							onTime: true,
+							isPulledEarly: true
+						})
+					);
 				}
 
 				const minFutureDate = futurePullDate
@@ -188,29 +217,27 @@ export function projectRoutinesForRange(params: {
 					evaluation.nextDueDate <= rangeEnd &&
 					!weekdaySet.has(getIsoWeekday(evaluation.nextDueDate))
 				) {
-					pushEvent(evaluation.nextDueDate, {
-						routineId: routine.id,
-						name: routine.name,
-						sessionGroup: routine.sessionGroup,
-						estimatedMinutes: routine.estimatedMinutes,
-						status: 'PROJECTED_FUTURE',
-						actualDurationSeconds: null,
-						onTime: true
-					});
+					pushEvent(
+						evaluation.nextDueDate,
+						toProjectedEvent(routine, {
+							status: 'PROJECTED_FUTURE',
+							actualDurationSeconds: null,
+							onTime: true
+						})
+					);
 				}
 
 				let cursor = minFutureDate > projectionStart ? minFutureDate : projectionStart;
 				while (cursor <= rangeEnd) {
 					if (weekdaySet.has(getIsoWeekday(cursor))) {
-						pushEvent(cursor, {
-							routineId: routine.id,
-							name: routine.name,
-							sessionGroup: routine.sessionGroup,
-							estimatedMinutes: routine.estimatedMinutes,
-							status: 'PROJECTED_FUTURE',
-							actualDurationSeconds: null,
-							onTime: true
-						});
+						pushEvent(
+							cursor,
+							toProjectedEvent(routine, {
+								status: 'PROJECTED_FUTURE',
+								actualDurationSeconds: null,
+								onTime: true
+							})
+						);
 					}
 					cursor = addDays(cursor, 1);
 				}

@@ -1254,12 +1254,16 @@ export async function getRoutinesAndCompletionsForCalendar(
 	rangeStart: string,
 	rangeEnd: string
 ) {
-	const [userRoutines, memberships, completions] = await Promise.all([
+	const [userRoutines, memberships, completions, categoryRows] = await Promise.all([
 		db
 			.select({
 				id: routines.id,
 				name: routines.name,
 				estimatedMinutes: routines.estimatedMinutes,
+				preferredTime: routines.preferredTime,
+				focusLevel: routines.focusLevel,
+				routineCategoryId: routines.categoryId,
+				activityCategoryId: activities.categoryId,
 				recurrenceType: routines.recurrenceType,
 				frequencyDays: routines.frequencyDays,
 				targetDaysOfWeek: routines.targetDaysOfWeek,
@@ -1269,12 +1273,15 @@ export async function getRoutinesAndCompletionsForCalendar(
 				pulledToDate: routines.pulledToDate
 			})
 			.from(routines)
+			.leftJoin(activities, eq(routines.activityId, activities.id))
 			.where(and(eq(routines.userId, userId), isNull(routines.archivedAt)))
 			.orderBy(asc(routines.name)),
 		db
 			.select({
 				routineId: routineGroupMemberships.routineId,
-				groupName: routineGroups.name
+				groupId: routineGroups.id,
+				groupName: routineGroups.name,
+				groupCategoryId: routineGroups.categoryId
 			})
 			.from(routineGroupMemberships)
 			.innerJoin(routineGroups, eq(routineGroupMemberships.groupId, routineGroups.id))
@@ -1293,21 +1300,50 @@ export async function getRoutinesAndCompletionsForCalendar(
 					eq(routineCompletions.userId, userId),
 					gte(routineCompletions.completedDate, rangeStart)
 				)
-			)
+			),
+		db
+			.select({ id: categories.id, name: categories.name, icon: categories.icon })
+			.from(categories)
+			.where(eq(categories.userId, userId))
 	]);
 
+	const catMap = new Map(categoryRows.map((c) => [c.id, c]));
 	const groupNamesByRoutine = new Map<string, string[]>();
+	const groupCatsByRoutine = new Map<string, Array<{ categoryId: string | null }>>();
 	for (const m of memberships) {
 		const list = groupNamesByRoutine.get(m.routineId) ?? [];
 		list.push(m.groupName);
 		groupNamesByRoutine.set(m.routineId, list);
+		const catList = groupCatsByRoutine.get(m.routineId) ?? [];
+		catList.push({ categoryId: m.groupCategoryId });
+		groupCatsByRoutine.set(m.routineId, catList);
 	}
 
 	return {
 		routines: userRoutines.map((r) => {
 			const gNames = groupNamesByRoutine.get(r.id) ?? [];
+			const resolvedCatId = resolveRoutineCategoryId({
+				routineCategoryId: r.routineCategoryId,
+				groups: groupCatsByRoutine.get(r.id) ?? [],
+				activityCategoryId: r.activityCategoryId
+			});
+			const cat = resolvedCatId ? catMap.get(resolvedCatId) : undefined;
 			return {
-				...r,
+				id: r.id,
+				name: r.name,
+				estimatedMinutes: r.estimatedMinutes,
+				preferredTime: r.preferredTime,
+				focusLevel: r.focusLevel,
+				categoryId: resolvedCatId,
+				categoryName: cat?.name ?? null,
+				categoryIcon: cat?.icon ?? 'folder',
+				recurrenceType: r.recurrenceType,
+				frequencyDays: r.frequencyDays,
+				targetDaysOfWeek: r.targetDaysOfWeek,
+				lastCompletedDate: r.lastCompletedDate,
+				postponedUntil: r.postponedUntil,
+				skippedUntil: r.skippedUntil,
+				pulledToDate: r.pulledToDate,
 				sessionGroup: gNames.length > 0 ? gNames.join(', ') : 'Standalone'
 			};
 		}),

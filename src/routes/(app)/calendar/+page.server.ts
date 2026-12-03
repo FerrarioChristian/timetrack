@@ -12,21 +12,32 @@ import {
 	togglePlanItem,
 	updatePlanItem
 } from '#lib/server/services/calendar.service.js';
-import { completeRoutine } from '#lib/server/services/routine.service.js';
-import { createTodo, toggleTodoStatus } from '#lib/server/services/todo.service.js';
+import {
+	completeRoutine,
+	postponeRoutine,
+	pullRoutineToDate,
+	skipRoutineOccurrence
+} from '#lib/server/services/routine.service.js';
+import {
+	createTodo,
+	listUnscheduledOpenTodos,
+	toggleTodoStatus
+} from '#lib/server/services/todo.service.js';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = locals.user!;
 	const viewParam = url.searchParams.get('view');
-	const view: 'month' | 'week' = viewParam === 'week' ? 'week' : 'month';
+	const view: 'month' | 'week' = viewParam === 'month' ? 'month' : 'week';
 	const dateParam = url.searchParams.get('date');
 
-	const [calendar, userActivities, userCategories] = await Promise.all([
+	const [calendar, userActivities, userCategories, backlogTodos] = await Promise.all([
 		getCalendarRangeView({
 			userId: user.id,
 			timeZone: user.timezone,
 			view,
-			anchorDate: dateParam
+			anchorDate: dateParam,
+			wakeTime: user.wakeTime,
+			bedTime: user.bedTime
 		}),
 		db
 			.select({
@@ -41,10 +52,16 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			.where(and(eq(activities.userId, user.id), isNull(activities.archivedAt)))
 			.orderBy(asc(activities.name)),
 		db
-			.select({ id: categories.id, name: categories.name, color: categories.color })
+			.select({
+				id: categories.id,
+				name: categories.name,
+				color: categories.color,
+				icon: categories.icon
+			})
 			.from(categories)
 			.where(eq(categories.userId, user.id))
-			.orderBy(asc(categories.name))
+			.orderBy(asc(categories.name)),
+		listUnscheduledOpenTodos(user.id)
 	]);
 
 	return {
@@ -53,7 +70,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			...a,
 			categoryColor: a.categoryColor ?? 'slate'
 		})),
-		categories: userCategories
+		categories: userCategories,
+		backlogTodos
 	};
 };
 
@@ -198,6 +216,43 @@ export const actions: Actions = {
 		const todoId = String(fd.get('todoId') ?? '');
 		const res = await toggleTodoStatus(locals.user!.id, todoId);
 		if (!res.ok) return fail(404, { error: 'Todo not found' });
+		return { ok: true };
+	},
+
+	postponeRoutine: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const untilDate = String(fd.get('untilDate') ?? '').trim();
+		if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(untilDate)) {
+			return fail(400, { error: 'Invalid routine or date' });
+		}
+		const res = await postponeRoutine(locals.user!.id, id, untilDate);
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	},
+
+	pullRoutine: async ({ locals, request }) => {
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const targetDate = String(fd.get('targetDate') ?? '').trim();
+		if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+			return fail(400, { error: 'Invalid routine or date' });
+		}
+		const res = await pullRoutineToDate(locals.user!.id, id, targetDate);
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
+		return { ok: true };
+	},
+
+	skipRoutine: async ({ locals, request }) => {
+		const user = locals.user!;
+		const fd = await request.formData();
+		const id = String(fd.get('id') ?? '');
+		const targetDate = String(fd.get('targetDate') ?? '').trim();
+		if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+			return fail(400, { error: 'Invalid routine or date' });
+		}
+		const res = await skipRoutineOccurrence(user.id, id, user.timezone, targetDate);
+		if (!res.ok) return fail(404, { error: 'Routine not found' });
 		return { ok: true };
 	}
 };

@@ -35,6 +35,8 @@
 	interface Props {
 		open: boolean;
 		defaultDate: string;
+		defaultStartTime?: string;
+		defaultMode?: DialogMode;
 		activities: Array<{
 			id: string;
 			name: string;
@@ -54,6 +56,8 @@
 	let {
 		open = $bindable(),
 		defaultDate,
+		defaultStartTime = '',
+		defaultMode = 'WORK_BLOCK',
 		activities,
 		categories,
 		editing = null,
@@ -109,12 +113,15 @@
 			} else {
 				const firstId = activities[0]?.id ?? '';
 				date = defaultDate;
-				mode = 'WORK_BLOCK';
+				mode = defaultMode;
 				title = '';
 				activityId = firstId;
 				categoryId = '__none__';
-				durationMinutes = defaultDurationForActivity(firstId, '60');
-				startTime = '';
+				durationMinutes =
+					defaultMode === 'EVENT'
+						? '30'
+						: defaultDurationForActivity(firstId, defaultMode === 'TODO' ? '45' : '60');
+				startTime = defaultStartTime;
 				timeSlot = 'FLEXIBLE';
 				notes = '';
 			}
