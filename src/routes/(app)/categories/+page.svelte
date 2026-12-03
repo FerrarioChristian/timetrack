@@ -139,10 +139,9 @@
 
 	<section class="space-y-4">
 		<div>
-			<h2 class="text-lg font-semibold tracking-tight">Context Tags</h2>
+			<h2 class="text-lg font-semibold tracking-tight">{m.tags_heading()}</h2>
 			<p class="text-sm text-muted-foreground">
-				Tag activities and routines by context or location (e.g. #train, #outside, #studio, #phone)
-				to filter what you can do anywhere.
+				{m.tags_subtitle()}
 			</p>
 		</div>
 
@@ -197,22 +196,21 @@
 			</div>
 			<Button type="submit" size="sm" disabled={addingTag}>
 				<Plus class="size-4" />
-				Add Tag
+				{m.tags_add_btn()}
 			</Button>
 		</form>
 
 		{#if data.tags.length === 0}
 			<p class="py-6 text-sm text-muted-foreground">
-				No tags yet. Create one above, or type a new tag directly while creating an activity or
-				routine.
+				{m.tags_empty()}
 			</p>
 		{:else}
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						<Table.Head>Tag</Table.Head>
-						<Table.Head class="text-right">Activities</Table.Head>
-						<Table.Head class="text-right">Routines</Table.Head>
+						<Table.Head>{m.tags_col_tag()}</Table.Head>
+						<Table.Head class="text-right">{m.tags_col_activities()}</Table.Head>
+						<Table.Head class="text-right">{m.tags_col_routines()}</Table.Head>
 						<Table.Head class="w-20 text-right">{m.common_actions()}</Table.Head>
 					</Table.Row>
 				</Table.Header>
@@ -278,7 +276,7 @@
 >
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>Edit tag</Dialog.Title>
+			<Dialog.Title>{m.tags_edit_title()}</Dialog.Title>
 		</Dialog.Header>
 
 		<form
@@ -378,10 +376,9 @@
 >
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Delete tag?</AlertDialog.Title>
+			<AlertDialog.Title>{m.tags_delete_title()}</AlertDialog.Title>
 			<AlertDialog.Description>
-				This tag will be removed from all activities and routines. Your activities and routines will
-				not be deleted.
+				{m.tags_delete_desc()}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

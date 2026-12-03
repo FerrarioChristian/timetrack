@@ -10,6 +10,7 @@
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		showSearch?: boolean;
@@ -37,7 +38,7 @@
 	let {
 		showSearch = true,
 		search = $bindable(''),
-		searchPlaceholder = 'Search...',
+		searchPlaceholder = m.common_search(),
 		typeOptions,
 		selectedType = $bindable('all'),
 		categories,
@@ -88,13 +89,15 @@
 	let categoryOptions = $derived<ComboboxOption[]>(
 		categories
 			? [
-					{ value: 'all', label: 'All categories' },
+					{ value: 'all', label: m.common_all_categories() },
 					...categories.map((c) => ({
 						value: c.id,
 						label: c.name,
 						dotClass: getCategoryColor(c.color).dotClass
 					})),
-					...(includeUncategorized ? [{ value: 'uncategorized', label: 'Uncategorized' }] : [])
+					...(includeUncategorized
+						? [{ value: 'uncategorized', label: m.common_uncategorized() }]
+						: [])
 				]
 			: []
 	);
@@ -102,9 +105,9 @@
 	let groupOptions = $derived<ComboboxOption[]>(
 		groups
 			? [
-					{ value: 'all', label: 'All groups' },
+					{ value: 'all', label: m.common_all_groups() },
 					...(includeStandalone
-						? [{ value: '__standalone__', label: 'Standalone (no group)' }]
+						? [{ value: '__standalone__', label: m.common_standalone_no_group() }]
 						: []),
 					...groups.map((g) => ({
 						value: g.id,
@@ -118,7 +121,7 @@
 	let tagOptions = $derived<ComboboxOption[]>(
 		tags
 			? [
-					{ value: 'all', label: 'All tags' },
+					{ value: 'all', label: m.common_all_tags() },
 					...tags.map((t) => ({
 						value: t.id,
 						label: `#${t.name}`,
@@ -129,24 +132,24 @@
 	);
 
 	let typeTriggerLabel = $derived(
-		typeOptions?.find((opt) => opt.value === selectedType)?.label ?? 'All types'
+		typeOptions?.find((opt) => opt.value === selectedType)?.label ?? m.common_all_types()
 	);
 
 	let focusTriggerLabel = $derived.by(() => {
 		if (selectedFocusLevels.length === 0 || selectedFocusLevels.length === FOCUS_LEVELS.length) {
-			return 'All focus levels';
+			return m.common_all_focus_levels();
 		}
 		if (selectedFocusLevels.length === 1) {
 			return FOCUS_LEVEL_META[selectedFocusLevels[0]].label;
 		}
-		return `${selectedFocusLevels.length} focus levels`;
+		return m.filter_focus_count({ count: String(selectedFocusLevels.length) });
 	});
 </script>
 
 {#snippet filterControls()}
 	{#if typeOptions && typeOptions.length > 0}
 		<Select.Root type="single" bind:value={selectedType}>
-			<Select.Trigger class="h-8 w-full sm:w-44" aria-label="Filter by type">
+			<Select.Trigger class="h-8 w-full sm:w-44" aria-label={m.filter_by_type()}>
 				<span data-slot="select-value">{typeTriggerLabel}</span>
 			</Select.Trigger>
 			<Select.Content>
@@ -161,10 +164,10 @@
 		<Combobox
 			bind:value={selectedCategoryId}
 			options={categoryOptions}
-			placeholder="All categories"
-			searchPlaceholder="Search categories..."
+			placeholder={m.common_all_categories()}
+			searchPlaceholder={m.filter_search_categories()}
 			class="h-8 w-full sm:w-44"
-			ariaLabel="Filter by category"
+			ariaLabel={m.filter_by_category()}
 		/>
 	{/if}
 
@@ -172,10 +175,10 @@
 		<Combobox
 			bind:value={selectedGroupId}
 			options={groupOptions}
-			placeholder="All groups"
-			searchPlaceholder="Search groups..."
+			placeholder={m.common_all_groups()}
+			searchPlaceholder={m.filter_search_groups()}
 			class="h-8 w-full sm:w-44"
-			ariaLabel="Filter by group"
+			ariaLabel={m.filter_by_group()}
 		/>
 	{/if}
 
@@ -183,16 +186,16 @@
 		<Combobox
 			bind:value={selectedTagId}
 			options={tagOptions}
-			placeholder="All tags"
-			searchPlaceholder="Search tags..."
+			placeholder={m.common_all_tags()}
+			searchPlaceholder={m.filter_search_tags()}
 			class="h-8 w-full sm:w-44"
-			ariaLabel="Filter by tag"
+			ariaLabel={m.filter_by_tag()}
 		/>
 	{/if}
 
 	{#if showFocus}
 		<Select.Root type="multiple" bind:value={selectedFocusLevels}>
-			<Select.Trigger class="h-8 w-full sm:w-44" aria-label="Filter by focus level">
+			<Select.Trigger class="h-8 w-full sm:w-44" aria-label={m.filter_by_focus()}>
 				<span data-slot="select-value" class="flex items-center gap-1.5 truncate">
 					{#if selectedFocusLevels.length > 0 && selectedFocusLevels.length < FOCUS_LEVELS.length}
 						<span class="flex items-center gap-1">
@@ -245,10 +248,10 @@
 							class="h-8 shrink-0 gap-1.5 sm:hidden"
 							onclick={() => (mobileFiltersOpen = !mobileFiltersOpen)}
 							aria-expanded={mobileFiltersOpen}
-							aria-label="Toggle filters"
+							aria-label={m.filter_toggle()}
 						>
 							<SlidersHorizontal class="size-3.5" />
-							<span>Filters</span>
+							<span>{m.common_filters()}</span>
 							{#if activeDropdownCount > 0}
 								<span
 									class="inline-flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground tabular-nums"
@@ -274,7 +277,7 @@
 							type="button"
 							onclick={onClearGroupBadge}
 							class="ml-0.5 hover:text-foreground"
-							aria-label="Clear group filter"
+							aria-label={m.filter_clear_group()}
 						>
 							×
 						</button>
@@ -283,7 +286,7 @@
 			{/if}
 
 			{#if hasActiveFilters && onReset}
-				<Button variant="ghost" size="xs" onclick={onReset}>Reset</Button>
+				<Button variant="ghost" size="xs" onclick={onReset}>{m.common_reset()}</Button>
 			{/if}
 		</div>
 

@@ -120,15 +120,17 @@
 									<Badge
 										variant="outline"
 										class="h-5 gap-1 border-amber-500/40 bg-amber-500/10 px-1.5 text-xs font-medium text-amber-700 dark:text-amber-300"
-										title="Overlaps with: {item.overlappingWith.join(', ')}"
+										title={m.tomorrow_row_overlaps({ title: item.overlappingWith.join(', ') })}
 									>
 										<AlertTriangle class="size-2.5" />
-										Overlaps {item.overlappingWith[0]}
+										{m.tomorrow_row_overlaps({ title: item.overlappingWith[0] })}
 									</Badge>
 								{/if}
 
 								{#if item.isPulledEarly}
-									<Badge variant="secondary" class="h-5 px-1.5 text-xs">Pulled early</Badge>
+									<Badge variant="secondary" class="h-5 px-1.5 text-xs">
+										{m.routines_pulled_early()}
+									</Badge>
 								{/if}
 
 								{#if item.kind === 'ROUTINE'}
@@ -186,10 +188,12 @@
 									type="button"
 									onclick={() => onEditEstimate(item)}
 									class="inline-flex items-center gap-1 rounded px-1 py-0.5 tabular-nums transition-colors hover:bg-muted hover:text-foreground"
-									title="Edit duration"
+									title={m.tomorrow_row_edit_duration()}
 								>
 									<Clock class="size-3" />
-									{item.estimatedMinutes ? `~${item.estimatedMinutes}m` : '+ Duration'}
+									{item.estimatedMinutes
+										? `~${item.estimatedMinutes}m`
+										: m.tomorrow_row_add_duration()}
 								</button>
 								{#if !showTimeColumn && item.timeSlot !== 'FLEXIBLE'}
 									<span>{getTimeSlotMeta(item.timeSlot).label}</span>
@@ -210,10 +214,10 @@
 								size="xs"
 								class="text-muted-foreground"
 								onclick={() => onChangeTime(item)}
-								title="Assign a time for tomorrow"
+								title={m.tomorrow_row_assign_time()}
 							>
 								<Clock class="size-3" />
-								Time
+								{m.tomorrow_row_time_btn()}
 							</Button>
 						{/if}
 
@@ -225,7 +229,7 @@
 									class="size-7 text-muted-foreground"
 									disabled={!canMoveUp}
 									onclick={() => onMoveUp?.(item)}
-									aria-label="Move up"
+									aria-label={m.tomorrow_row_move_up()}
 								>
 									<ArrowUp class="size-3.5" />
 								</Button>
@@ -235,7 +239,7 @@
 									class="size-7 text-muted-foreground"
 									disabled={!canMoveDown}
 									onclick={() => onMoveDown?.(item)}
-									aria-label="Move down"
+									aria-label={m.tomorrow_row_move_down()}
 								>
 									<ArrowDown class="size-3.5" />
 								</Button>
@@ -260,43 +264,43 @@
 								{#if snapAfterTime && onSnapToTime}
 									<DropdownMenu.Item onclick={() => onSnapToTime(item, snapAfterTime)}>
 										<ArrowDownToLine class="size-4" />
-										Start after previous ({snapAfterTime})
+										{m.tomorrow_row_start_after_prev({ time: snapAfterTime })}
 									</DropdownMenu.Item>
 								{/if}
 								<DropdownMenu.Item onclick={() => onChangeTime(item)}>
 									<Clock class="size-4" />
-									{item.time ? 'Change start time...' : 'Set start time...'}
+									{item.time ? m.tomorrow_row_change_start_time() : m.tomorrow_row_set_start_time()}
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onEditEstimate(item)}>
 									<SlidersHorizontal class="size-4" />
-									Edit duration...
+									{m.tomorrow_row_edit_duration_menu()}
 								</DropdownMenu.Item>
 								<DropdownMenu.Separator />
 								<DropdownMenu.Item onclick={() => onPostponePlusOne(item)}>
 									<CalendarArrowUp class="size-4" />
-									Push to day after (+1d)
+									{m.tomorrow_row_push_day_after()}
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onPostponeDate(item)}>
 									<CalendarDays class="size-4" />
-									Move to date...
+									{m.tomorrow_row_move_to_date()}
 								</DropdownMenu.Item>
 								{#if item.kind === 'TODO' && onUnplanTodo}
 									<DropdownMenu.Item onclick={() => onUnplanTodo(item)}>
 										<CalendarOff class="size-4" />
-										Move back to backlog
+										{m.tomorrow_row_move_to_backlog()}
 									</DropdownMenu.Item>
 								{/if}
 								{#if item.kind === 'ROUTINE' && onSkipRoutine}
 									<DropdownMenu.Item onclick={() => onSkipRoutine(item)}>
 										<FastForward class="size-4" />
-										Skip tomorrow's occurrence
+										{m.tomorrow_row_skip_tomorrow()}
 									</DropdownMenu.Item>
 								{/if}
 								{#if detailHref}
 									<DropdownMenu.Separator />
 									<DropdownMenu.Item onclick={() => goto(detailHref!)}>
 										<ExternalLink class="size-4" />
-										Open details
+										{m.tomorrow_row_open_details()}
 									</DropdownMenu.Item>
 								{/if}
 								{#if item.kind === 'PLAN' && onDeletePlanItem}
@@ -318,43 +322,43 @@
 		{#if snapAfterTime && onSnapToTime}
 			<ContextMenu.Item onclick={() => onSnapToTime(item, snapAfterTime)}>
 				<ArrowDownToLine class="size-4" />
-				Start after previous ({snapAfterTime})
+				{m.tomorrow_row_start_after_prev({ time: snapAfterTime })}
 			</ContextMenu.Item>
 		{/if}
 		<ContextMenu.Item onclick={() => onChangeTime(item)}>
 			<Clock class="size-4" />
-			{item.time ? 'Change start time...' : 'Set start time...'}
+			{item.time ? m.tomorrow_row_change_start_time() : m.tomorrow_row_set_start_time()}
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onEditEstimate(item)}>
 			<SlidersHorizontal class="size-4" />
-			Edit duration...
+			{m.tomorrow_row_edit_duration_menu()}
 		</ContextMenu.Item>
 		<ContextMenu.Separator />
 		<ContextMenu.Item onclick={() => onPostponePlusOne(item)}>
 			<CalendarArrowUp class="size-4" />
-			Push to day after (+1d)
+			{m.tomorrow_row_push_day_after()}
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onPostponeDate(item)}>
 			<CalendarDays class="size-4" />
-			Move to date...
+			{m.tomorrow_row_move_to_date()}
 		</ContextMenu.Item>
 		{#if item.kind === 'TODO' && onUnplanTodo}
 			<ContextMenu.Item onclick={() => onUnplanTodo(item)}>
 				<CalendarOff class="size-4" />
-				Move back to backlog
+				{m.tomorrow_row_move_to_backlog()}
 			</ContextMenu.Item>
 		{/if}
 		{#if item.kind === 'ROUTINE' && onSkipRoutine}
 			<ContextMenu.Item onclick={() => onSkipRoutine(item)}>
 				<FastForward class="size-4" />
-				Skip tomorrow's occurrence
+				{m.tomorrow_row_skip_tomorrow()}
 			</ContextMenu.Item>
 		{/if}
 		{#if detailHref}
 			<ContextMenu.Separator />
 			<ContextMenu.Item onclick={() => goto(detailHref!)}>
 				<ExternalLink class="size-4" />
-				Open details
+				{m.tomorrow_row_open_details()}
 			</ContextMenu.Item>
 		{/if}
 		{#if item.kind === 'PLAN' && onDeletePlanItem}

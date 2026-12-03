@@ -553,7 +553,7 @@
 	<!-- Filter & Add Toolbar -->
 	<FilterBar
 		bind:search={searchQuery}
-		searchPlaceholder="Filter tomorrow..."
+		searchPlaceholder={m.tomorrow_filter_placeholder()}
 		typeOptions={TOMORROW_TYPE_OPTIONS}
 		bind:selectedType
 		categories={data.tomorrow.categories}
@@ -581,17 +581,15 @@
 				>
 					<Sparkles class="size-7 text-muted-foreground/70" />
 					<p class="text-sm font-medium">
-						{hasActiveFilters
-							? 'No items match the current filters.'
-							: 'Tomorrow is a blank canvas.'}
+						{hasActiveFilters ? m.tomorrow_empty_filtered_title() : m.tomorrow_empty_blank_title()}
 					</p>
 					<p class="text-xs text-muted-foreground">
-						{hasActiveFilters
-							? 'Try resetting your filters.'
-							: 'Add a todo, pull items from your backlog, or schedule a work block.'}
+						{hasActiveFilters ? m.tomorrow_empty_filtered_desc() : m.tomorrow_empty_blank_desc()}
 					</p>
 					{#if hasActiveFilters}
-						<Button variant="outline" size="xs" onclick={clearFilters}>Clear filters</Button>
+						<Button variant="outline" size="xs" onclick={clearFilters}>
+							{m.tomorrow_clear_filters()}
+						</Button>
 					{/if}
 				</div>
 			{:else}
@@ -599,9 +597,9 @@
 					<section class="space-y-2">
 						<div class="flex items-center justify-between">
 							<h2 class="text-sm font-semibold tracking-tight">
-								Scheduled ({filteredScheduled.length})
+								{m.tomorrow_scheduled_heading({ count: String(filteredScheduled.length) })}
 							</h2>
-							<span class="text-xs text-muted-foreground"> Click any time to move </span>
+							<span class="text-xs text-muted-foreground">{m.tomorrow_scheduled_hint()}</span>
 						</div>
 
 						<div class="divide-y border-t">
@@ -634,10 +632,10 @@
 					<section class="space-y-2">
 						<div class="flex items-center justify-between">
 							<h2 class="text-sm font-semibold tracking-tight">
-								Anytime Tomorrow ({filteredFlexible.length})
+								{m.tomorrow_anytime_heading({ count: String(filteredFlexible.length) })}
 							</h2>
 							<span class="text-xs text-muted-foreground">
-								Reorder todos/blocks with ↑↓ or click Time to anchor
+								{m.tomorrow_anytime_hint()}
 							</span>
 						</div>
 
@@ -677,13 +675,15 @@
 						<div class="flex items-center gap-1.5">
 							<AlertCircle class="size-3.5 text-amber-500" />
 							<h2 class="text-sm font-semibold tracking-tight">
-								Unfinished Today ({data.tomorrow.unfinishedToday.length})
+								{m.tomorrow_unfinished_heading({
+									count: String(data.tomorrow.unfinishedToday.length)
+								})}
 							</h2>
 						</div>
-						<Button href="/" variant="ghost" size="xs">Today</Button>
+						<Button href="/" variant="ghost" size="xs">{m.common_today()}</Button>
 					</div>
 					<p class="text-xs text-muted-foreground">
-						Decide what to roll into tomorrow before ending your day.
+						{m.tomorrow_unfinished_desc()}
 					</p>
 
 					<div class="max-h-64 divide-y overflow-y-auto border-y">
@@ -708,10 +708,10 @@
 										variant="outline"
 										size="xs"
 										onclick={() => moveUnfinishedToTomorrow(item)}
-										title="Move to tomorrow"
+										title={m.tomorrow_move_title()}
 									>
 										<ArrowRight class="size-3" />
-										Move
+										{m.tomorrow_move_btn()}
 									</Button>
 									{#if item.kind === 'ROUTINE'}
 										<Button
@@ -719,7 +719,7 @@
 											size="icon-sm"
 											class="size-6 text-muted-foreground"
 											onclick={() => skipUnfinishedTodayRoutine(item)}
-											title="Skip today's occurrence"
+											title={m.tomorrow_skip_today_title()}
 										>
 											<FastForward class="size-3" />
 										</Button>
@@ -737,31 +737,31 @@
 					<div class="flex items-center gap-1.5">
 						<ListTodo class="size-3.5 text-blue-500" />
 						<h2 class="text-sm font-semibold tracking-tight">
-							Todo Backlog ({data.tomorrow.backlogTodos.length})
+							{m.tomorrow_backlog_heading({ count: String(data.tomorrow.backlogTodos.length) })}
 						</h2>
 					</div>
-					<Button href="/activities" variant="ghost" size="xs">Activities</Button>
+					<Button href="/activities" variant="ghost" size="xs">{m.nav_activities()}</Button>
 				</div>
 
 				{#if data.tomorrow.backlogTodos.length === 0}
 					<p class="py-2 text-xs text-muted-foreground">
-						No unscheduled todos. Use "+ Activity Todo" to create one directly for tomorrow.
+						{m.tomorrow_backlog_empty()}
 					</p>
 				{:else}
 					<div class="flex items-center gap-1.5">
 						<Input
 							bind:value={backlogSearch}
-							placeholder="Search backlog..."
+							placeholder={m.tomorrow_backlog_search()}
 							class="h-7 flex-1 text-xs"
-							aria-label="Search backlog todos"
+							aria-label={m.tomorrow_backlog_search()}
 						/>
 						<Combobox
 							bind:value={backlogActivityId}
 							options={backlogActivityOptions}
-							placeholder="All"
-							searchPlaceholder="Filter activity..."
+							placeholder={m.common_all()}
+							searchPlaceholder={m.tomorrow_backlog_filter_activity()}
 							class="h-7 w-32 text-xs"
-							ariaLabel="Filter backlog by activity"
+							ariaLabel={m.tomorrow_backlog_filter_activity()}
 						/>
 					</div>
 
@@ -793,7 +793,7 @@
 									onclick={() => planBacklogTodoForTomorrow(todo)}
 								>
 									<Plus class="size-3" />
-									Plan
+									{m.tomorrow_plan_btn()}
 								</Button>
 							</div>
 						{/each}
@@ -808,13 +808,15 @@
 						<div class="flex items-center gap-1.5">
 							<CalendarPlus class="size-3.5 text-emerald-500" />
 							<h2 class="text-sm font-semibold tracking-tight">
-								Upcoming Routines ({data.tomorrow.upcomingRoutines.length})
+								{m.tomorrow_upcoming_heading({
+									count: String(data.tomorrow.upcomingRoutines.length)
+								})}
 							</h2>
 						</div>
-						<Button href="/routines" variant="ghost" size="xs">Routines</Button>
+						<Button href="/routines" variant="ghost" size="xs">{m.nav_routines()}</Button>
 					</div>
 					<p class="text-xs text-muted-foreground">
-						Due over the next few days — pull forward to bundle with tomorrow.
+						{m.tomorrow_upcoming_desc()}
 					</p>
 
 					<div class="max-h-60 divide-y overflow-y-auto border-y">
@@ -843,7 +845,7 @@
 									onclick={() => pullUpcomingRoutineToTomorrow(up.id, up.name)}
 								>
 									<CalendarPlus class="size-3" />
-									Pull
+									{m.tomorrow_pull_btn()}
 								</Button>
 							</div>
 						{/each}
@@ -856,7 +858,7 @@
 				<section class="space-y-2.5">
 					<div class="flex items-center gap-1.5">
 						<Layers class="size-3.5 text-indigo-500" />
-						<h2 class="text-sm font-semibold tracking-tight">Tomorrow's Routine Groups</h2>
+						<h2 class="text-sm font-semibold tracking-tight">{m.tomorrow_groups_heading()}</h2>
 					</div>
 
 					<div class="space-y-1.5">

@@ -105,9 +105,9 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="sm:max-w-lg">
 		<Dialog.Header>
-			<Dialog.Title>Add to Tomorrow</Dialog.Title>
+			<Dialog.Title>{m.tomorrow_quick_add_title()}</Dialog.Title>
 			<Dialog.Description>
-				Schedule an activity block, an activity todo, or an event for {tomorrowStr}.
+				{m.tomorrow_quick_add_desc({ date: tomorrowStr })}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -124,7 +124,7 @@
 					: 'border-border hover:bg-muted/40'}"
 			>
 				<Briefcase class="size-4" />
-				<span>Activity Block</span>
+				<span>{m.calendar_type_work_target()}</span>
 			</button>
 
 			<button
@@ -139,7 +139,7 @@
 					: 'border-border hover:bg-muted/40'}"
 			>
 				<ListTodo class="size-4" />
-				<span>Activity Todo</span>
+				<span>{m.calendar_type_todo()}</span>
 			</button>
 
 			<button
@@ -154,7 +154,7 @@
 					: 'border-border hover:bg-muted/40'}"
 			>
 				<CalendarClock class="size-4" />
-				<span>Event</span>
+				<span>{m.calendar_type_event()}</span>
 			</button>
 		</div>
 
@@ -198,18 +198,18 @@
 
 			{#if mode === 'TODO' || mode === 'WORK_BLOCK'}
 				<div class="space-y-1.5">
-					<Label for="qa-activity">Activity</Label>
+					<Label for="qa-activity">{m.tomorrow_activity_label()}</Label>
 					{#if activities.length === 0}
 						<p class="text-xs text-muted-foreground">
-							Create an activity first in the Activities section.
+							{m.tomorrow_create_activity_first()}
 						</p>
 					{:else}
 						<Combobox
 							id="qa-activity"
 							bind:value={activityId}
 							options={activityOptions}
-							placeholder="Select activity..."
-							searchPlaceholder="Search activities..."
+							placeholder={m.tomorrow_select_activity()}
+							searchPlaceholder={m.tomorrow_search_activities()}
 							class="w-full"
 						/>
 					{/if}
@@ -234,13 +234,15 @@
 
 			{#if mode === 'EVENT' && categories.length > 0}
 				<div class="space-y-1.5">
-					<Label for="qa-category">Category ({m.common_optional()})</Label>
+					<Label for="qa-category">
+						{m.tomorrow_category_optional({ optional: m.common_optional() })}
+					</Label>
 					<Combobox
 						id="qa-category"
 						bind:value={categoryId}
 						options={categoryOptions}
 						placeholder={m.common_none()}
-						searchPlaceholder="Search categories..."
+						searchPlaceholder={m.filter_search_categories()}
 						class="w-full"
 					/>
 				</div>
@@ -249,7 +251,9 @@
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="qa-est">
-						{mode === 'WORK_BLOCK' ? 'Duration (min)' : 'Duration (min, optional)'}
+						{mode === 'WORK_BLOCK'
+							? m.tomorrow_duration_required()
+							: m.tomorrow_duration_optional()}
 					</Label>
 					<Input
 						id="qa-est"
@@ -309,7 +313,7 @@
 					type="submit"
 					disabled={submitting || ((mode === 'TODO' || mode === 'WORK_BLOCK') && !activityId)}
 				>
-					Add to Tomorrow
+					{m.tomorrow_add_btn()}
 				</Button>
 			</Dialog.Footer>
 		</form>

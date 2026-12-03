@@ -9,6 +9,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { cn } from '#lib/utils.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	export interface TagOption {
 		id: string;
@@ -30,7 +31,7 @@
 		selectedNames = $bindable<string[]>([]),
 		name,
 		id,
-		placeholder = 'Add tags (e.g. train, outside, studio)...',
+		placeholder = m.picker_add_tags(),
 		class: className = ''
 	}: Props = $props();
 
@@ -95,7 +96,7 @@
 						type="button"
 						onclick={() => removeTag(tagName)}
 						class="ml-0.5 rounded-full p-0.5 opacity-75 hover:bg-muted hover:opacity-100"
-						aria-label={`Remove tag ${tagName}`}
+						aria-label={m.picker_remove_tag({ name: tagName })}
 					>
 						<X class="size-3" />
 					</button>
@@ -131,7 +132,7 @@
 			<Command.Root class="rounded-2xl">
 				<Command.Input
 					bind:value={query}
-					placeholder="Search or create tag..."
+					placeholder={m.picker_search_or_create_tag()}
 					onkeydown={(e) => {
 						if (e.key === 'Enter' && canCreateNew) {
 							e.preventDefault();

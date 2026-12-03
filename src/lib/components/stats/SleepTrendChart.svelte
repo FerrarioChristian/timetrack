@@ -3,6 +3,7 @@
 	import * as Chart from '#lib/components/ui/chart/index.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import type { SleepTrendPoint } from '#lib/server/services/sleep.service.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		data: SleepTrendPoint[];
@@ -14,7 +15,7 @@
 	let hasData = $derived(data.some((d) => d.durationMinutes > 0));
 	const chartConfig = {
 		hours: {
-			label: 'Sleep (h)',
+			label: `${m.stats_sleep_label()} (h)`,
 			color: '#6366f1'
 		}
 	} satisfies Chart.ChartConfig;
@@ -22,7 +23,7 @@
 
 {#if !hasData}
 	<div class="flex h-48 items-center justify-center text-sm text-muted-foreground">
-		No sleep logs recorded in the last 14 days.
+		{m.stats_sleep_empty()}
 	</div>
 {:else}
 	<div class="space-y-2">
@@ -31,7 +32,7 @@
 				{data}
 				x="label"
 				y="hours"
-				series={[{ key: 'hours', label: 'Sleep', color: '#6366f1' }]}
+				series={[{ key: 'hours', label: m.stats_sleep_label(), color: '#6366f1' }]}
 				props={{
 					bars: { radius: 6, rounded: 'top', strokeWidth: 0, fillOpacity: 0.9 },
 					grid: { y: true, x: false },
@@ -43,7 +44,7 @@
 						{#snippet formatter({ item })}
 							{@const hours = Number(item.value ?? 0)}
 							<div class="flex w-full items-center justify-between gap-4">
-								<span class="text-muted-foreground">Slept</span>
+								<span class="text-muted-foreground">{m.stats_sleep_slept()}</span>
 								<span class="font-mono font-medium tabular-nums">
 									{formatDuration(Math.round(hours * 3600))}
 								</span>
@@ -54,7 +55,8 @@
 			</BarChart>
 		</Chart.Container>
 		<p class="text-right text-xs text-muted-foreground">
-			Daily sleep target: <span class="font-mono font-medium text-foreground">
+			{m.stats_sleep_daily_target()}
+			<span class="font-mono font-medium text-foreground">
 				{formatDuration(targetMinutes * 60)}
 			</span>
 		</p>

@@ -4,6 +4,7 @@
 	import type { DailyTrendPoint } from '#lib/server/domain/stats.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		data: DailyTrendPoint[];
@@ -25,7 +26,7 @@
 
 {#if !hasData}
 	<div class="flex h-44 items-center justify-center text-sm text-muted-foreground">
-		No tracked time in the last 14 days.
+		{m.stats_activity_empty()}
 	</div>
 {:else}
 	<Chart.Container config={chartConfig} class="h-48 w-full">

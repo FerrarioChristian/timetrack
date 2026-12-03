@@ -6,6 +6,7 @@
 	import { RangeCalendar } from '#lib/components/ui/range-calendar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		from: string;
@@ -21,7 +22,7 @@
 		to,
 		isActive = false,
 		class: className = '',
-		ariaLabel = 'Select date range',
+		ariaLabel = m.picker_select_range(),
 		onRangeSelect
 	}: Props = $props();
 
@@ -104,14 +105,14 @@
 				{#if draftRange?.start && draftRange?.end}
 					{draftRange.start.toString()} → {draftRange.end.toString()}
 				{:else if draftRange?.start}
-					Select end date...
+					{m.picker_select_end_date()}
 				{:else}
-					Select start date...
+					{m.picker_select_start_date()}
 				{/if}
 			</span>
 			<div class="flex items-center gap-1.5">
 				<Button type="button" variant="ghost" size="xs" onclick={() => (open = false)}>
-					Cancel
+					{m.common_cancel()}
 				</Button>
 				<Button
 					type="button"

@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { formatDuration, formatMinutes } from '#lib/utils/duration.js';
 	import type { CalendarDayView } from '#lib/server/services/calendar.service.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		days: CalendarDayView[];
@@ -14,7 +15,15 @@
 
 	let { days, onSelectDay, onAddForDate }: Props = $props();
 
-	const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+	const DAY_NAMES = [
+		() => m.calendar_day_mon(),
+		() => m.calendar_day_tue(),
+		() => m.calendar_day_wed(),
+		() => m.calendar_day_thu(),
+		() => m.calendar_day_fri(),
+		() => m.calendar_day_sat(),
+		() => m.calendar_day_sun()
+	];
 </script>
 
 <div class="grid gap-3 md:grid-cols-7">
@@ -27,7 +36,7 @@
 					class="flex items-center gap-1.5 text-left hover:opacity-80"
 				>
 					<span class="text-xs font-medium text-muted-foreground uppercase">
-						{DAY_NAMES[idx]}
+						{DAY_NAMES[idx]()}
 					</span>
 					<span
 						class="inline-flex size-7 items-center justify-center rounded-full text-sm font-semibold tabular-nums {day.isToday
@@ -78,8 +87,10 @@
 				{#if day.routines.length > 0}
 					<div class="space-y-1.5">
 						<p class="text-xs font-medium text-muted-foreground">
-							Routines ({day.routines.filter((r) => r.status === 'COMPLETED').length}/{day.routines
-								.length})
+							{m.calendar_routines_count({
+								done: String(day.routines.filter((r) => r.status === 'COMPLETED').length),
+								total: String(day.routines.length)
+							})}
 						</p>
 						{#each day.routines.slice(0, 4) as r (r.routineId + r.status)}
 							<div
@@ -97,14 +108,16 @@
 							</div>
 						{/each}
 						{#if day.routines.length > 4}
-							<p class="px-1 text-xs text-muted-foreground">+{day.routines.length - 4} more</p>
+							<p class="px-1 text-xs text-muted-foreground">
+								{m.calendar_more_count({ count: String(day.routines.length - 4) })}
+							</p>
 						{/if}
 					</div>
 				{/if}
 
 				{#if day.events.length > 0}
 					<div class="space-y-1.5">
-						<p class="text-xs font-medium text-muted-foreground">Plans</p>
+						<p class="text-xs font-medium text-muted-foreground">{m.calendar_section_plans()}</p>
 						{#each day.events.slice(0, 4) as ev (ev.id)}
 							<div
 								class="truncate rounded-md bg-violet-500/10 px-2 py-1 text-xs text-violet-700 dark:text-violet-300 {ev.completed

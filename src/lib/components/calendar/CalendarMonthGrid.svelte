@@ -2,6 +2,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { formatDuration, formatMinutes } from '#lib/utils/duration.js';
 	import type { CalendarDayView } from '#lib/server/services/calendar.service.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		days: CalendarDayView[];
@@ -10,14 +11,22 @@
 
 	let { days, onSelectDay }: Props = $props();
 
-	const HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+	const HEADERS = [
+		() => m.calendar_day_mon(),
+		() => m.calendar_day_tue(),
+		() => m.calendar_day_wed(),
+		() => m.calendar_day_thu(),
+		() => m.calendar_day_fri(),
+		() => m.calendar_day_sat(),
+		() => m.calendar_day_sun()
+	];
 </script>
 
 <Card.Root class="gap-0 py-0">
 	<div class="grid grid-cols-7 border-b bg-muted/35">
-		{#each HEADERS as dayName (dayName)}
+		{#each HEADERS as dayName, idx (idx)}
 			<div class="px-2 py-2.5 text-center text-xs font-medium text-muted-foreground uppercase">
-				{dayName}
+				{dayName()}
 			</div>
 		{/each}
 	</div>
@@ -68,7 +77,10 @@
 								? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
 								: 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}"
 						>
-							{routinesDone}/{routinesTotal} routines
+							{m.calendar_routines_fraction({
+								done: String(routinesDone),
+								total: String(routinesTotal)
+							})}
 						</div>
 					{/if}
 
@@ -87,7 +99,7 @@
 
 					{#if day.events.length > 2}
 						<span class="px-1 text-xs text-muted-foreground">
-							+{day.events.length - 2} more
+							{m.calendar_more_count({ count: String(day.events.length - 2) })}
 						</span>
 					{/if}
 				</div>

@@ -608,7 +608,9 @@
 							: m.dashboard_today_routines_empty()}
 					</p>
 					{#if hasActiveFilters}
-						<Button variant="outline" size="xs" onclick={clearFilters}>Clear filters</Button>
+						<Button variant="outline" size="xs" onclick={clearFilters}>
+							{m.tomorrow_clear_filters()}
+						</Button>
 					{/if}
 				</div>
 			{:else}
@@ -616,7 +618,7 @@
 					<section class="space-y-2">
 						<div class="flex items-center justify-between">
 							<h2 class="text-sm font-semibold tracking-tight">
-								Scheduled ({filteredScheduled.length})
+								{m.today_scheduled_heading({ count: String(filteredScheduled.length) })}
 							</h2>
 						</div>
 
@@ -644,10 +646,10 @@
 					<section class="space-y-2">
 						<div class="flex items-center justify-between">
 							<h2 class="text-sm font-semibold tracking-tight">
-								Anytime Today ({filteredFlexible.length})
+								{m.today_anytime_heading({ count: String(filteredFlexible.length) })}
 							</h2>
 							<span class="text-xs text-muted-foreground">
-								Flexible routines, todos &amp; plan items
+								{m.today_anytime_hint()}
 							</span>
 						</div>
 
@@ -679,7 +681,7 @@
 						>
 							<span class="inline-flex items-center gap-2">
 								<CheckCircle2 class="size-3.5 text-emerald-500" />
-								Completed today ({totalCompletedCount})
+								{m.today_completed_heading({ count: String(totalCompletedCount) })}
 							</span>
 							<ChevronDown
 								class="size-3.5 transition-transform {completedOpen ? 'rotate-180' : ''}"
@@ -700,7 +702,7 @@
 										onclick={() => undoRoutineCompletion(r.id, r.name)}
 									>
 										<Undo2 class="size-3.5" />
-										Undo
+										{m.today_undo_btn()}
 									</Button>
 								</div>
 							{/each}
@@ -715,7 +717,7 @@
 									</a>
 									<Button variant="ghost" size="xs" onclick={() => reopenTodo(t.id, t.title)}>
 										<Undo2 class="size-3.5" />
-										Undo
+										{m.today_undo_btn()}
 									</Button>
 								</div>
 							{/each}
@@ -732,19 +734,21 @@
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
 						<Star class="size-3.5 fill-amber-400 text-amber-400" />
-						<h2 class="text-sm font-semibold tracking-tight">Quick Start</h2>
+						<h2 class="text-sm font-semibold tracking-tight">{m.today_quick_start_heading()}</h2>
 					</div>
-					<Button href="/activities" variant="ghost" size="xs">All activities</Button>
+					<Button href="/activities" variant="ghost" size="xs">
+						{m.today_all_activities_btn()}
+					</Button>
 				</div>
 
 				{#if !data.today.hasFavoriteActivities && data.today.quickActivities.length > 0}
 					<p class="text-xs text-muted-foreground">
-						Star your go-to activities to customize this list.
+						{m.today_quick_start_hint()}
 					</p>
 				{/if}
 
 				{#if displayedQuickActivities.length === 0}
-					<p class="py-3 text-xs text-muted-foreground">No matching activities.</p>
+					<p class="py-3 text-xs text-muted-foreground">{m.today_quick_start_empty()}</p>
 				{:else}
 					<div class="divide-y border-y">
 						{#each displayedQuickActivities as act (act.id)}
@@ -887,12 +891,12 @@
 									</ContextMenu.Item>
 									<ContextMenu.Item onclick={() => toggleQuickFavorite(act)}>
 										<Star class="size-4 {act.isFavorite ? 'fill-amber-400 text-amber-400' : ''}" />
-										{act.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+										{act.isFavorite ? m.today_unpin_quick_start() : m.today_pin_quick_start()}
 									</ContextMenu.Item>
 									<ContextMenu.Separator />
 									<ContextMenu.Item onclick={() => goto(`/activities/${act.id}`)}>
 										<ExternalLink class="size-4" />
-										Open details
+										{m.tomorrow_row_open_details()}
 									</ContextMenu.Item>
 								</ContextMenu.Content>
 							</ContextMenu.Root>
@@ -906,13 +910,13 @@
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
 						<Layers class="size-3.5 text-indigo-500" />
-						<h2 class="text-sm font-semibold tracking-tight">Routine Groups</h2>
+						<h2 class="text-sm font-semibold tracking-tight">{m.today_routine_groups_heading()}</h2>
 					</div>
-					<Button href="/routines" variant="ghost" size="xs">Manage</Button>
+					<Button href="/routines" variant="ghost" size="xs">{m.today_manage_btn()}</Button>
 				</div>
 
 				{#if filteredRoutineGroups.length === 0}
-					<p class="py-2 text-xs text-muted-foreground">No routine groups due today.</p>
+					<p class="py-2 text-xs text-muted-foreground">{m.today_routine_groups_empty()}</p>
 				{:else}
 					<div class="space-y-2">
 						{#each filteredRoutineGroups as grp (grp.groupId)}
@@ -949,13 +953,17 @@
 										</div>
 										<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
 											{#if grp.dueTasks > 0}
-												<span class="font-medium text-foreground">{grp.dueTasks} due</span>
+												<span class="font-medium text-foreground">
+													{m.today_due_count({ count: String(grp.dueTasks) })}
+												</span>
 												<span class="tabular-nums">~{grp.totalEstimatedMinutesDue}m</span>
 											{:else}
-												<span>0 due today</span>
+												<span>{m.today_zero_due()}</span>
 											{/if}
 											{#if grp.upcomingSoonRoutines.length > 0}
-												<span>· +{grp.upcomingSoonRoutines.length} soon</span>
+												<span>
+													{m.today_soon_count({ count: String(grp.upcomingSoonRoutines.length) })}
+												</span>
 											{/if}
 										</div>
 									</button>

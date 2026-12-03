@@ -79,7 +79,9 @@
 										title="Open Pomodoro countdown"
 									>
 										<Timer class="size-3" />
-										{pomoRem > 0 ? `${formatMinSec(pomoRem)} left` : 'Block complete'}
+										{pomoRem > 0
+											? m.active_sessions_pomo_left({ time: formatMinSec(pomoRem) })
+											: m.active_sessions_block_complete()}
 									</button>
 								{/if}
 								{#if s.todoTitle}
@@ -130,7 +132,7 @@
 									variant="outline"
 									class="hidden h-4.5 shrink-0 px-1.5 text-xs font-normal text-muted-foreground sm:inline-flex"
 								>
-									Routine
+									{m.active_sessions_routine_badge()}
 								</Badge>
 							</div>
 							<div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs">
@@ -151,10 +153,12 @@
 										title="Open routine countdown"
 									>
 										<Timer class="size-3" />
-										{status === 'completed' ? "Time's up" : `${formatMinSec(remaining)} left`}
+										{status === 'completed'
+											? m.active_sessions_times_up()
+											: m.active_sessions_pomo_left({ time: formatMinSec(remaining) })}
 									</button>
 								{:else if status === 'paused'}
-									<span class="text-xs text-muted-foreground">· Paused</span>
+									<span class="text-xs text-muted-foreground">{m.active_sessions_paused()}</span>
 								{/if}
 								{#if rt.checklistItems.length > 0}
 									<span class="text-xs text-muted-foreground tabular-nums">

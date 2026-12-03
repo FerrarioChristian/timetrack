@@ -6,6 +6,7 @@
 	import { Calendar } from '#lib/components/ui/calendar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		value: string;
@@ -23,7 +24,7 @@
 		value = $bindable(''),
 		name,
 		id,
-		placeholder = 'Pick a date',
+		placeholder = m.common_pick_date(),
 		clearable = true,
 		disabled = false,
 		class: className = '',
@@ -119,7 +120,7 @@
 							}
 						}}
 						class="ml-1 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-						aria-label="Clear date"
+						aria-label={m.picker_clear_date()}
 					>
 						<X class="size-3.5" />
 					</span>
@@ -138,12 +139,16 @@
 		/>
 		<div class="flex items-center justify-between gap-1 border-t px-3 py-2">
 			<div class="flex items-center gap-1">
-				<Button type="button" variant="ghost" size="xs" onclick={selectToday}>Today</Button>
-				<Button type="button" variant="ghost" size="xs" onclick={selectTomorrow}>Tomorrow</Button>
+				<Button type="button" variant="ghost" size="xs" onclick={selectToday}>
+					{m.common_today()}
+				</Button>
+				<Button type="button" variant="ghost" size="xs" onclick={selectTomorrow}>
+					{m.nav_tomorrow()}
+				</Button>
 			</div>
 			{#if clearable && value}
 				<Button type="button" variant="ghost" size="xs" onclick={() => setDateString('')}>
-					Clear
+					{m.common_clear()}
 				</Button>
 			{/if}
 		</div>

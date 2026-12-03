@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { cn } from '#lib/utils.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		value: string;
@@ -185,7 +186,7 @@
 				type="button"
 				onclick={() => commit('')}
 				class="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-				aria-label="Clear time"
+				aria-label={m.picker_clear_time()}
 			>
 				<X class="size-3.5" />
 			</button>
@@ -199,7 +200,7 @@
 						type="button"
 						{disabled}
 						class="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-						aria-label="Open time selector"
+						aria-label={m.picker_open_time()}
 					>
 						<Clock class="size-3.5" />
 					</button>
@@ -276,7 +277,7 @@
 										open = false;
 									}}
 								>
-									Clear
+									{m.common_clear()}
 								</Button>
 							{/if}
 							<Button

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { BarChart } from 'layerchart';
 	import * as Chart from '#lib/components/ui/chart/index.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		data: Array<{ group: string; count: number }>;
@@ -18,7 +19,7 @@
 
 {#if data.length === 0}
 	<div class="flex h-48 items-center justify-center text-sm text-muted-foreground">
-		No completions recorded this week yet.
+		{m.stats_routine_empty()}
 	</div>
 {:else}
 	<Chart.Container config={chartConfig} class="h-52 w-full">

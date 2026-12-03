@@ -6,6 +6,7 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import type { DailyBudgetResult, DayPaceStatus } from '#lib/server/domain/budget.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		formattedDate: string;
@@ -43,29 +44,29 @@
 	);
 	let freePct = $derived(Math.max(0, 100 - elapsedPct - upcomingPct));
 
-	const PACE_META: Record<DayPaceStatus, { label: string; className: string }> = {
+	const PACE_META: Record<DayPaceStatus, { label: () => string; className: string }> = {
 		IDLE: {
-			label: 'Open day',
+			label: () => m.budget_pace_idle(),
 			className: 'border-border text-muted-foreground'
 		},
 		ALL_DONE: {
-			label: 'All tasks done',
+			label: () => m.budget_pace_all_done(),
 			className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
 		},
 		AHEAD: {
-			label: 'Ahead of pace',
+			label: () => m.budget_pace_ahead(),
 			className: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
 		},
 		ON_TRACK: {
-			label: 'On track',
+			label: () => m.budget_pace_on_track(),
 			className: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
 		},
 		BEHIND: {
-			label: 'Behind pace',
+			label: () => m.budget_pace_behind(),
 			className: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
 		},
 		OVERBOOKED: {
-			label: 'Tight schedule',
+			label: () => m.budget_pace_overbooked(),
 			className: 'border-destructive/40 bg-destructive/10 text-destructive'
 		}
 	};
@@ -83,12 +84,12 @@
 		<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 			<h1 class="text-xl font-semibold tracking-tight">{formattedDate}</h1>
 			<Badge variant="outline" class="h-5 px-2 text-xs font-medium {pace.className}">
-				{pace.label}
+				{pace.label()}
 			</Badge>
 			{#if isAfterMidnightNow}
 				<Badge variant="outline" class="h-5 gap-1 px-2 text-xs font-normal text-muted-foreground">
 					<Moon class="size-3 text-indigo-500" />
-					Late night · resets {rolloverHHMM}
+					{m.budget_late_night({ time: rolloverHHMM })}
 				</Badge>
 			{/if}
 			<span class="text-xs text-muted-foreground tabular-nums">
@@ -100,19 +101,21 @@
 			{#if budget.isSleepLogged}
 				<Button variant="ghost" size="xs" onclick={onOpenSleep}>
 					<Moon class="size-3.5 text-indigo-500" />
-					<span class="tabular-nums">{formatDuration(budget.sleepMinutes * 60)} sleep</span>
+					<span class="tabular-nums">
+						{m.budget_sleep_chip({ duration: formatDuration(budget.sleepMinutes * 60) })}
+					</span>
 				</Button>
 			{/if}
 			<Button variant="ghost" size="xs" onclick={onOpenSchedule}>
 				<SlidersHorizontal class="size-3.5" />
-				Schedule
+				{m.budget_schedule_btn()}
 			</Button>
 		</div>
 	</div>
 
 	<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-4">
 		<div>
-			<p class="text-xs text-muted-foreground">Awake time left</p>
+			<p class="text-xs text-muted-foreground">{m.budget_awake_left()}</p>
 			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
 				<span class="text-base font-semibold">
 					{formatDuration(budget.wakingRemainingMinutes * 60)}
@@ -122,20 +125,26 @@
 				</span>
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
-				{formatDuration(budget.wakingElapsedMinutes * 60)} elapsed ({budget.dayElapsedPercent}%)
+				{m.budget_elapsed_line({
+					duration: formatDuration(budget.wakingElapsedMinutes * 60),
+					percent: String(budget.dayElapsedPercent)
+				})}
 			</p>
 		</div>
 
 		<div>
-			<p class="text-xs text-muted-foreground">Scheduled done</p>
+			<p class="text-xs text-muted-foreground">{m.budget_scheduled_done()}</p>
 			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
 				<span class="text-base font-semibold">{budget.taskCompletionPercent}%</span>
 				<span class="text-xs text-muted-foreground">
-					{budget.completedItemCount}/{budget.totalItemCount} tasks
+					{m.budget_tasks_count({
+						done: String(budget.completedItemCount),
+						total: String(budget.totalItemCount)
+					})}
 				</span>
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
-				{formatDuration(budget.trackedWallClockMinutes * 60)} tracked
+				{m.budget_tracked_line({ duration: formatDuration(budget.trackedWallClockMinutes * 60) })}
 				{#if budget.multitaskedBonusMinutes > 0}
 					<span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
 						· <Sparkles class="size-3" />+{formatDuration(budget.multitaskedBonusMinutes * 60)}
@@ -145,23 +154,25 @@
 		</div>
 
 		<div>
-			<p class="text-xs text-muted-foreground">Upcoming load</p>
+			<p class="text-xs text-muted-foreground">{m.budget_upcoming_load()}</p>
 			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
 				<span class="text-base font-semibold">
 					{formatDuration(budget.plannedRemainingMinutes * 60)}
 				</span>
 				<span class="text-xs text-muted-foreground">
-					{budget.remainingLoadPercent}% of time left
+					{m.budget_of_time_left({ percent: String(budget.remainingLoadPercent) })}
 				</span>
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
-				of {formatDuration(budget.plannedTotalMinutes * 60)} planned today
+				{m.budget_planned_today({ duration: formatDuration(budget.plannedTotalMinutes * 60) })}
 			</p>
 		</div>
 
 		<div>
 			<p class="text-xs text-muted-foreground">
-				{budget.remainingOverbookedMinutes > 0 ? 'Over bedtime' : 'Free time left'}
+				{budget.remainingOverbookedMinutes > 0
+					? m.budget_over_bedtime()
+					: m.budget_free_time_left()}
 			</p>
 			<div class="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
 				<span
@@ -175,14 +186,14 @@
 				</span>
 				{#if budget.remainingOverbookedMinutes === 0 && budget.wakingRemainingMinutes > 0}
 					<span class="text-xs text-muted-foreground">
-						{freeRemainingPercent}% of time left
+						{m.budget_of_time_left({ percent: String(freeRemainingPercent) })}
 					</span>
 				{/if}
 			</div>
 			<p class="text-xs text-muted-foreground tabular-nums">
 				{budget.remainingOverbookedMinutes > 0
-					? 'Trim or postpone tasks'
-					: `unscheduled until ${bedTime}`}
+					? m.budget_trim_tasks()
+					: m.budget_unscheduled_until({ time: bedTime })}
 			</p>
 		</div>
 	</div>
@@ -221,7 +232,7 @@
 			<div class="flex flex-wrap items-center gap-3.5 tabular-nums">
 				<span class="inline-flex items-center gap-1.5">
 					<span class="size-2 rounded-full bg-foreground/30"></span>
-					Elapsed {budget.dayElapsedPercent}%
+					{m.budget_bar_elapsed({ percent: String(budget.dayElapsedPercent) })}
 				</span>
 				<span class="inline-flex items-center gap-1.5">
 					<span
@@ -229,11 +240,13 @@
 							? 'bg-destructive'
 							: 'bg-blue-500'}"
 					></span>
-					Next tasks {formatDuration(budget.plannedRemainingMinutes * 60)}
+					{m.budget_bar_next_tasks({
+						duration: formatDuration(budget.plannedRemainingMinutes * 60)
+					})}
 				</span>
 				<span class="inline-flex items-center gap-1.5">
 					<span class="size-2 rounded-full bg-emerald-500/60"></span>
-					Free {formatDuration(budget.remainingTrulyFreeMinutes * 60)}
+					{m.budget_bar_free({ duration: formatDuration(budget.remainingTrulyFreeMinutes * 60) })}
 				</span>
 			</div>
 			<span class="tabular-nums">

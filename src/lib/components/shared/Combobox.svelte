@@ -5,6 +5,7 @@
 	import * as Command from '#lib/components/ui/command/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	export interface ComboboxOption {
 		value: string;
@@ -32,9 +33,9 @@
 		options,
 		value = $bindable(''),
 		id,
-		placeholder = 'Select an option...',
-		searchPlaceholder = 'Search...',
-		emptyText = 'No matches found.',
+		placeholder = m.common_select_option(),
+		searchPlaceholder = m.common_search(),
+		emptyText = m.common_no_matches(),
 		disabled = false,
 		class: className = '',
 		popoverClass = '',

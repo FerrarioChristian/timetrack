@@ -12,6 +12,7 @@
 	import { formatClock } from '#lib/utils/duration.js';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let notes = $state('');
 	let markTodoDone = $state(false);
@@ -60,7 +61,7 @@
 		{#if timerFlow.stoppingSession}
 			<Dialog.Header>
 				<div class="flex items-center justify-between gap-2 pr-6">
-					<Dialog.Title>Session wrap-up</Dialog.Title>
+					<Dialog.Title>{m.session_wrap_title()}</Dialog.Title>
 					<Badge variant="secondary" class="font-mono tabular-nums">
 						{formatClock(elapsedSeconds)}
 					</Badge>
@@ -75,13 +76,13 @@
 
 			<form onsubmit={handleSave} class="space-y-4 pt-1">
 				<div class="space-y-1.5">
-					<Label for="wrap-notes">What did you work on? (Optional)</Label>
+					<Label for="wrap-notes">{m.session_wrap_notes_label()}</Label>
 					<Textarea
 						id="wrap-notes"
 						rows={2}
 						maxlength={1000}
 						bind:value={notes}
-						placeholder="Short summary of progress or decisions..."
+						placeholder={m.session_wrap_notes_placeholder()}
 					/>
 				</div>
 
@@ -91,7 +92,7 @@
 					>
 						<Checkbox checked={markTodoDone} onCheckedChange={(v) => (markTodoDone = Boolean(v))} />
 						<span class="flex-1">
-							Mark <strong>{timerFlow.stoppingSession.todoTitle}</strong> as done
+							{m.session_wrap_mark_todo({ title: timerFlow.stoppingSession.todoTitle })}
 						</span>
 					</label>
 				{/if}
@@ -105,37 +106,37 @@
 							onCheckedChange={(v) => (markPlanItemDone = Boolean(v))}
 						/>
 						<span class="flex-1">
-							Mark <strong>{timerFlow.stoppingSession.activityName}</strong> as done
+							{m.session_wrap_mark_todo({ title: timerFlow.stoppingSession.activityName })}
 						</span>
 					</label>
 				{/if}
 
 				<div class="space-y-2 rounded-xl border p-3">
 					<Label for="wrap-next-todo" class="text-muted-foreground">
-						Add follow-up todo for next session (Optional)
+						{m.session_wrap_next_todo_label()}
 					</Label>
 					<Input
 						id="wrap-next-todo"
 						bind:value={nextTodoTitle}
 						maxlength={180}
-						placeholder="e.g. Write tests for focus conflict dialog"
+						placeholder={m.session_wrap_next_todo_placeholder()}
 					/>
 					{#if nextTodoTitle.trim().length > 0}
 						<div class="grid grid-cols-2 gap-2 pt-1">
 							<div class="space-y-1">
 								<Label for="wrap-next-date" class="text-xs text-muted-foreground">
-									Planned date
+									{m.session_wrap_planned_date()}
 								</Label>
 								<DatePicker
 									id="wrap-next-date"
 									bind:value={nextTodoPlannedDate}
-									placeholder="Pick a date"
+									placeholder={m.common_pick_date()}
 									class="w-full"
 								/>
 							</div>
 							<div class="space-y-1">
 								<Label for="wrap-next-est" class="text-xs text-muted-foreground">
-									Estimate (min)
+									{m.session_wrap_estimate_min()}
 								</Label>
 								<Input
 									id="wrap-next-est"
@@ -158,11 +159,11 @@
 						onclick={() => timerFlow.confirmStop()}
 					>
 						<Square class="size-3.5 fill-current" />
-						Skip & Stop
+						{m.session_wrap_skip_stop()}
 					</Button>
 					<Button type="submit" disabled={timerFlow.busy}>
 						<Check class="size-4" />
-						Save & Stop
+						{m.session_wrap_save_stop()}
 					</Button>
 				</Dialog.Footer>
 			</form>

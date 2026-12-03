@@ -3,6 +3,7 @@
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { FOCUS_LEVEL_META } from '#lib/utils/focus.js';
 	import type { FocusBreakdownItem } from '#lib/server/services/analytics.service.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
 		breakdown: FocusBreakdownItem[];
@@ -14,13 +15,13 @@
 
 <Card.Root>
 	<Card.Header>
-		<Card.Title>Focus Level Distribution</Card.Title>
-		<Card.Description>Time split across Deep Focus, Medium, and No Brain</Card.Description>
+		<Card.Title>{m.stats_focus_title()}</Card.Title>
+		<Card.Description>{m.stats_focus_desc()}</Card.Description>
 	</Card.Header>
 	<Card.Content>
 		{#if !hasData}
 			<div class="flex h-44 items-center justify-center text-sm text-muted-foreground">
-				No tracked sessions in this period yet.
+				{m.stats_focus_empty()}
 			</div>
 		{:else}
 			<div class="space-y-4">

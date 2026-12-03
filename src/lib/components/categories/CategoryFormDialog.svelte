@@ -82,7 +82,7 @@
 			</div>
 
 			<div class="space-y-2">
-				<Label>Icon</Label>
+				<Label>{m.categories_icon_label()}</Label>
 				<div class="grid grid-cols-8 gap-1.5">
 					{#each CATEGORY_ICONS as item (item.key)}
 						<button
@@ -102,7 +102,7 @@
 			</div>
 
 			<div class="space-y-2">
-				<Label>{m.categories_color()} (for stats &amp; charts)</Label>
+				<Label>{m.categories_color_stats_label({ label: m.categories_color() })}</Label>
 				<div class="grid grid-cols-4 gap-2">
 					{#each CATEGORY_COLORS as colorKey (colorKey)}
 						{@const token = CATEGORY_COLOR_MAP[colorKey]}
