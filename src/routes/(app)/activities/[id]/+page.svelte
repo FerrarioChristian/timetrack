@@ -23,6 +23,8 @@
 	import ActivityTodosPanel from '#lib/components/activities/ActivityTodosPanel.svelte';
 	import SessionHistoryTable from '#lib/components/activities/SessionHistoryTable.svelte';
 	import ManualSessionDialog from '#lib/components/activities/ManualSessionDialog.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
@@ -86,6 +88,33 @@
 				)
 			: 0
 	);
+
+	useShortcuts({
+		'workspace.edit': {
+			run: () => {
+				editActivityOpen = true;
+			},
+			label: () => m.activities_edit()
+		},
+		'activities.favorite': () => {
+			void handleToggleFavorite();
+		},
+		'workspace.timer': {
+			run: () => {
+				if (isRunning) {
+					void timerFlow.requestStopByActivityId(data.activity.id, data.activity.name);
+				} else {
+					void timerFlow.requestStart({
+						activityId: data.activity.id,
+						activityName: data.activity.name,
+						focusLevel: data.activity.focusLevel,
+						openTodos: openTodosCompact
+					});
+				}
+			},
+			when: () => !data.activity.archivedAt
+		}
+	});
 </script>
 
 <svelte:head>
@@ -218,6 +247,9 @@
 							class="size-4 {data.activity.isFavorite ? 'fill-amber-400 text-amber-400' : ''}"
 						/>
 						{data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+						<DropdownMenu.Shortcut>
+							<ShortcutHint id="activities.favorite" variant="menu" />
+						</DropdownMenu.Shortcut>
 					</DropdownMenu.Item>
 					<DropdownMenu.Item
 						onclick={() => {
@@ -231,6 +263,9 @@
 					<DropdownMenu.Item onclick={() => (editActivityOpen = true)}>
 						<Pencil class="size-4" />
 						{m.common_edit()}
+						<DropdownMenu.Shortcut>
+							<ShortcutHint id="workspace.edit" variant="menu" />
+						</DropdownMenu.Shortcut>
 					</DropdownMenu.Item>
 					<DropdownMenu.Item onclick={() => archiveForm?.requestSubmit()}>
 						{#if data.activity.archivedAt}

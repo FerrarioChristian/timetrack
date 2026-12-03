@@ -22,6 +22,8 @@
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
@@ -41,11 +43,13 @@
 	interface Props {
 		groups: ActivityCategoryGroup[];
 		nowMs: number;
+		selectedId?: string | null;
+		onSelect?: (id: string) => void;
 		onEdit: (activity: ActivitySummaryItem) => void;
 		onDelete: (activity: ActivitySummaryItem) => void;
 	}
 
-	let { groups, nowMs, onEdit, onDelete }: Props = $props();
+	let { groups, nowMs, selectedId = null, onSelect, onEdit, onDelete }: Props = $props();
 
 	let collapsedKeys = $state<Record<string, boolean>>({});
 	let archiveForm: HTMLFormElement | undefined = $state();
@@ -150,7 +154,13 @@
 									<ContextMenu.Root>
 										<ContextMenu.Trigger>
 											{#snippet child({ props })}
-												<Table.Row {...props} class={activity.archivedAt ? 'opacity-60' : ''}>
+												<Table.Row
+													{...props}
+													data-shortcut-row={activity.id}
+													data-selected={selectedId === activity.id ? 'true' : undefined}
+													onclick={() => onSelect?.(activity.id)}
+													class="{activity.archivedAt ? 'opacity-60' : ''} {SHORTCUT_ROW_CLASS}"
+												>
 													<Table.Cell>
 														<div class="flex items-center gap-2">
 															<span
@@ -301,10 +311,16 @@
 																		{activity.isFavorite
 																			? 'Remove from Quick Start'
 																			: 'Pin to Quick Start'}
+																		<DropdownMenu.Shortcut>
+																			<ShortcutHint id="activities.favorite" variant="menu" />
+																		</DropdownMenu.Shortcut>
 																	</DropdownMenu.Item>
 																	<DropdownMenu.Item onclick={() => onEdit(activity)}>
 																		<Pencil class="size-4" />
 																		{m.common_edit()}
+																		<DropdownMenu.Shortcut>
+																			<ShortcutHint id="workspace.edit" variant="menu" />
+																		</DropdownMenu.Shortcut>
 																	</DropdownMenu.Item>
 																	<DropdownMenu.Item onclick={() => triggerArchive(activity)}>
 																		{#if activity.archivedAt}
@@ -339,6 +355,9 @@
 													>
 														<Square class="size-4 fill-current text-destructive" />
 														{m.activities_stop()}
+														<ContextMenu.Shortcut>
+															<ShortcutHint id="workspace.timer" variant="menu" />
+														</ContextMenu.Shortcut>
 													</ContextMenu.Item>
 												{:else}
 													<ContextMenu.Item
@@ -352,6 +371,9 @@
 													>
 														<Play class="size-4" />
 														{m.activities_start()}
+														<ContextMenu.Shortcut>
+															<ShortcutHint id="workspace.timer" variant="menu" />
+														</ContextMenu.Shortcut>
 													</ContextMenu.Item>
 												{/if}
 												<ContextMenu.Item
@@ -368,6 +390,9 @@
 											<ContextMenu.Item onclick={() => goto(`/activities/${activity.id}`)}>
 												<ExternalLink class="size-4" />
 												Open details
+												<ContextMenu.Shortcut>
+													<ShortcutHint id="list.open" variant="menu" />
+												</ContextMenu.Shortcut>
 											</ContextMenu.Item>
 											<ContextMenu.Separator />
 											<ContextMenu.Item onclick={() => toggleFavorite(activity)}>
@@ -377,10 +402,16 @@
 														: ''}"
 												/>
 												{activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+												<ContextMenu.Shortcut>
+													<ShortcutHint id="activities.favorite" variant="menu" />
+												</ContextMenu.Shortcut>
 											</ContextMenu.Item>
 											<ContextMenu.Item onclick={() => onEdit(activity)}>
 												<Pencil class="size-4" />
 												{m.common_edit()}
+												<ContextMenu.Shortcut>
+													<ShortcutHint id="workspace.edit" variant="menu" />
+												</ContextMenu.Shortcut>
 											</ContextMenu.Item>
 											<ContextMenu.Item onclick={() => triggerArchive(activity)}>
 												{#if activity.archivedAt}

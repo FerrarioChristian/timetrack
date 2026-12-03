@@ -40,6 +40,8 @@
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import type { RoutineSessionSummary } from '#lib/server/services/routine.service.js';
 	import type {
 		QuickStartActivityView,
@@ -138,6 +140,92 @@
 
 	let filteredScheduled = $derived(data.today.agendaScheduled.filter(matchesAgendaFilters));
 	let filteredFlexible = $derived(data.today.agendaFlexible.filter(matchesAgendaFilters));
+	let selectableAgendaItems = $derived([...filteredScheduled, ...filteredFlexible]);
+
+	function getAgendaDetailHref(item: TodayAgendaItem): string | null {
+		if (item.kind === 'ROUTINE' && item.routineId) return `/routines/${item.routineId}`;
+		if (item.kind === 'TODO' && item.todoId && item.activityId) {
+			return `/activities/${item.activityId}/todos/${item.todoId}`;
+		}
+		if (item.kind === 'PLAN' && item.activityId) return `/activities/${item.activityId}`;
+		return null;
+	}
+
+	function handleToggleAgendaTimer(item: TodayAgendaItem) {
+		if (item.kind === 'ROUTINE') {
+			handleOpenRoutineTimer(item);
+			return;
+		}
+		if (item.kind === 'PLAN' && item.planItemId) {
+			const running = timerFlow.activeSessions.some((s) => s.planItemId === item.planItemId);
+			if (running) {
+				void timerFlow.requestStopByPlanItemId(item.planItemId, item.title);
+			} else {
+				void timerFlow.requestStartPlanItem({
+					planItemId: item.planItemId,
+					activityId: item.activityId,
+					title: item.title,
+					focusLevel: item.focusLevel
+				});
+			}
+			return;
+		}
+		if (item.activityId) {
+			const running = timerFlow.activeSessions.some((s) => s.activityId === item.activityId);
+			if (running) {
+				void timerFlow.requestStopByActivityId(item.activityId, item.activityName ?? item.title);
+			} else {
+				void timerFlow.requestStart({
+					activityId: item.activityId,
+					activityName: item.activityName ?? item.title,
+					focusLevel: item.focusLevel,
+					preselectedTodoId: item.todoId
+				});
+			}
+		}
+	}
+
+	const agendaNav = createListNavigation({
+		getItems: () => selectableAgendaItems,
+		getId: (item) => item.id,
+		onOpen: (item) => {
+			const href = getAgendaDetailHref(item);
+			if (href) void goto(href);
+		}
+	});
+
+	useShortcuts(
+		{
+			'today.complete': () => {
+				if (agendaNav.selectedItem) handleCompleteItem(agendaNav.selectedItem);
+			},
+			'today.timer': {
+				run: () => {
+					if (agendaNav.selectedItem) handleToggleAgendaTimer(agendaNav.selectedItem);
+				},
+				when: () => {
+					const item = agendaNav.selectedItem;
+					return Boolean(item && (item.kind === 'ROUTINE' || item.activityId || item.planItemId));
+				}
+			},
+			'today.changeTime': () => {
+				if (agendaNav.selectedItem) handleOpenChangeTime(agendaNav.selectedItem);
+			},
+			'today.postponeTomorrow': () => {
+				if (agendaNav.selectedItem) handlePostponeTomorrow(agendaNav.selectedItem);
+			},
+			'today.postponeDate': () => {
+				if (agendaNav.selectedItem) handleOpenPostponeDate(agendaNav.selectedItem);
+			},
+			'today.skipRoutine': {
+				run: () => {
+					if (agendaNav.selectedItem) handleSkipRoutine(agendaNav.selectedItem);
+				},
+				when: () => agendaNav.selectedItem?.kind === 'ROUTINE'
+			}
+		},
+		{ when: () => agendaNav.selectedItem !== null }
+	);
 
 	let nextScheduledId = $derived(
 		filteredScheduled.find(
@@ -628,6 +716,8 @@
 									{item}
 									isNext={item.id === nextScheduledId}
 									showTimeColumn={true}
+									selected={agendaNav.isSelected(item.id)}
+									onSelect={() => agendaNav.select(item.id)}
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}
@@ -658,6 +748,8 @@
 								<TodayAgendaRow
 									{item}
 									showTimeColumn={false}
+									selected={agendaNav.isSelected(item.id)}
+									onSelect={() => agendaNav.select(item.id)}
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}

@@ -8,6 +8,9 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import GoalCard from '#lib/components/goals/GoalCard.svelte';
 	import GoalFormDialog from '#lib/components/goals/GoalFormDialog.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import type { GoalProgressView } from '#lib/server/services/goal.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -17,6 +20,34 @@
 	let dialogOpen = $state(false);
 	let editing = $state<GoalProgressView | null>(null);
 	let deleting = $state<GoalProgressView | null>(null);
+
+	const goalNav = createListNavigation({
+		getItems: () => data.goals,
+		getId: (g) => g.id,
+		onOpen: (g) => {
+			editing = g;
+			dialogOpen = true;
+		}
+	});
+
+	useShortcuts({
+		'page.create': {
+			run: () => {
+				editing = null;
+				dialogOpen = true;
+			},
+			label: () => m.goals_new()
+		},
+		'workspace.edit': {
+			run: () => {
+				if (goalNav.selectedItem) {
+					editing = goalNav.selectedItem;
+					dialogOpen = true;
+				}
+			},
+			when: () => goalNav.selectedItem !== null
+		}
+	});
 </script>
 
 <svelte:head>
@@ -37,6 +68,11 @@
 		>
 			<Plus class="size-4" />
 			{m.goals_new()}
+			<ShortcutHint
+				id="page.create"
+				variant="kbd"
+				class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+			/>
 		</Button>
 	</div>
 
@@ -68,6 +104,8 @@
 			{#each data.goals as goal (goal.id)}
 				<GoalCard
 					{goal}
+					selected={goalNav.isSelected(goal.id)}
+					onSelect={() => goalNav.select(goal.id)}
 					onEdit={(g) => {
 						editing = g;
 						dialogOpen = true;

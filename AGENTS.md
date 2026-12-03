@@ -51,5 +51,5 @@ Read the relevant topic guide before editing that area:
 | **UI, Theme & Charts**     | [docs/ui.md](docs/ui.md)                                     | Adding `shadcn-svelte` primitives, `rhea` preset defaults, Sidebar, global timers, or LayerChart            |
 | **Internationalization**   | [docs/internationalization.md](docs/internationalization.md) | Adding/editing UI messages in Paraglide JS or adding a new locale (e.g. `it`)                               |
 | **Domain Logic & Testing** | [docs/domain-and-testing.md](docs/domain-and-testing.md)     | Modifying recurrence rules, day-cycle, planner, calendar projections, heatmap, midnight splitting, or tests |
-| **Keyboard Shortcuts**     | [docs/shortcuts-roadmap.md](docs/shortcuts-roadmap.md)       | Planned Linear-style shortcut registry & `Cmd+K` command palette architecture                               |
+| **Keyboard Shortcuts**     | [docs/shortcuts-roadmap.md](docs/shortcuts-roadmap.md)       | Linear-style & Vim keyboard shortcuts, `Mod+K` command palette, and registry guide                          |
 | **LLM Wiki Guide**         | [docs/llm.md](docs/llm.md)                                   | Understanding how this wiki works, how LLMs navigate it, and how to keep docs in sync with code             |

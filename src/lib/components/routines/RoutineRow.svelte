@@ -23,6 +23,8 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatMinSec } from '#lib/utils/duration.js';
@@ -35,6 +37,8 @@
 		routine: RoutineView;
 		actionPrefix?: string;
 		showCategoryBadge?: boolean;
+		selected?: boolean;
+		onSelect?: () => void;
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
 		onDelete?: (routine: RoutineView) => void;
@@ -44,6 +48,8 @@
 		routine,
 		actionPrefix = '',
 		showCategoryBadge = false,
+		selected = false,
+		onSelect,
 		onOpenTimer,
 		onEdit,
 		onDelete
@@ -157,7 +163,13 @@
 <ContextMenu.Root>
 	<ContextMenu.Trigger>
 		{#snippet child({ props })}
-			<div {...props} class="flex flex-wrap items-start justify-between gap-3 py-3">
+			<div
+				{...props}
+				data-shortcut-row={routine.id}
+				data-selected={selected ? 'true' : undefined}
+				onclick={() => onSelect?.()}
+				class="-mx-2 flex flex-wrap items-start justify-between gap-3 rounded-lg px-2 py-3 transition-colors {SHORTCUT_ROW_CLASS}"
+			>
 				<div class="flex min-w-0 flex-1 items-start gap-3">
 					<form
 						bind:this={completeForm}
@@ -305,6 +317,9 @@
 								<DropdownMenu.Item onclick={() => submitPostpone('')}>
 									<CalendarArrowUp class="size-4" />
 									{m.routines_postpone_tomorrow()}
+									<DropdownMenu.Shortcut>
+										<ShortcutHint id="routines.postpone" variant="menu" />
+									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
 								<DropdownMenu.Item
 									onclick={() => {
@@ -335,6 +350,9 @@
 							<DropdownMenu.Item onclick={() => onEdit(routine)}>
 								<Pencil class="size-4" />
 								{m.common_edit()}
+								<DropdownMenu.Shortcut>
+									<ShortcutHint id="workspace.edit" variant="menu" />
+								</DropdownMenu.Shortcut>
 							</DropdownMenu.Item>
 							{#if onDelete}
 								<DropdownMenu.Item variant="destructive" onclick={() => onDelete(routine)}>
@@ -353,20 +371,32 @@
 		<ContextMenu.Item onclick={() => completeForm?.requestSubmit()}>
 			<Check class="size-4 text-emerald-600" />
 			{m.routines_quick_complete()}
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="routines.complete" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onOpenTimer(routine)}>
 			<Timer class="size-4" />
 			{m.routines_timer()}
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="workspace.timer" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => goto(`/routines/${routine.id}`)}>
 			<ExternalLink class="size-4" />
 			Open details
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="list.open" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Separator />
 		{#if routine.isDueOrOverdue}
 			<ContextMenu.Item onclick={() => submitPostpone('')}>
 				<CalendarArrowUp class="size-4" />
 				{m.routines_postpone_tomorrow()}
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="routines.postpone" variant="menu" />
+				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
 			<ContextMenu.Item
 				onclick={() => {
@@ -397,6 +427,9 @@
 		<ContextMenu.Item onclick={() => onEdit(routine)}>
 			<Pencil class="size-4" />
 			{m.common_edit()}
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="workspace.edit" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		{#if onDelete}
 			<ContextMenu.Item variant="destructive" onclick={() => onDelete(routine)}>

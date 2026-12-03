@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -26,6 +26,9 @@
 	} from '#lib/components/tomorrow/QuickAddTomorrowDialog.svelte';
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { addDays, addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
@@ -143,6 +146,99 @@
 	// Reorderable flexible subset (Todos & Plan items — routines have fixed recurrence ordering)
 	let reorderableFlexible = $derived(
 		filteredFlexible.filter((item) => item.kind === 'TODO' || item.kind === 'PLAN')
+	);
+
+	let selectableItems = $derived([...filteredScheduled, ...filteredFlexible]);
+
+	function getTomorrowDetailHref(item: TomorrowPlanItem): string | null {
+		if (item.kind === 'ROUTINE' && item.routineId) return `/routines/${item.routineId}`;
+		if (item.kind === 'TODO' && item.todoId && item.activityId) {
+			return `/activities/${item.activityId}/todos/${item.todoId}`;
+		}
+		if (item.kind === 'PLAN' && item.activityId) return `/activities/${item.activityId}`;
+		return null;
+	}
+
+	function getSnapAfterTimeForItem(item: TomorrowPlanItem): string | null {
+		const idx = filteredScheduled.findIndex((x) => x.id === item.id);
+		if (idx <= 0) return null;
+		const prevItem = filteredScheduled[idx - 1];
+		const prevEndTime = addMinutesToHm(prevItem.time, prevItem.estimatedMinutes);
+		return prevEndTime && prevEndTime !== item.time ? prevEndTime : null;
+	}
+
+	function canReorderSelected(direction: -1 | 1): boolean {
+		const item = planNav.selectedItem;
+		if (!item) return false;
+		const idx = reorderableFlexible.findIndex((x) => x.id === item.id);
+		if (idx < 0) return false;
+		const targetIdx = idx + direction;
+		return targetIdx >= 0 && targetIdx < reorderableFlexible.length;
+	}
+
+	const planNav = createListNavigation({
+		getItems: () => selectableItems,
+		getId: (item) => item.id,
+		onOpen: (item) => {
+			const href = getTomorrowDetailHref(item);
+			if (href) void goto(href);
+		}
+	});
+
+	useShortcuts({
+		'page.create': {
+			run: () => openQuickAdd('WORK_BLOCK'),
+			label: () => m.common_add()
+		}
+	});
+
+	useShortcuts(
+		{
+			'tomorrow.snapAfterPrev': {
+				run: () => {
+					const item = planNav.selectedItem;
+					const nextTime = item ? getSnapAfterTimeForItem(item) : null;
+					if (item && nextTime) void updateItemTime(item, nextTime);
+				},
+				when: () => Boolean(planNav.selectedItem && getSnapAfterTimeForItem(planNav.selectedItem))
+			},
+			'tomorrow.changeTime': () => {
+				if (planNav.selectedItem) handleOpenChangeTime(planNav.selectedItem);
+			},
+			'tomorrow.editDuration': () => {
+				if (planNav.selectedItem) handleOpenEditEstimate(planNav.selectedItem);
+			},
+			'tomorrow.pushNextDay': () => {
+				if (planNav.selectedItem) handlePostponePlusOne(planNav.selectedItem);
+			},
+			'tomorrow.moveDate': () => {
+				if (planNav.selectedItem) handleOpenPostponeDate(planNav.selectedItem);
+			},
+			'tomorrow.moveDown': {
+				run: () => {
+					if (planNav.selectedItem) void reorderFlexible(planNav.selectedItem, 1);
+				},
+				when: () => canReorderSelected(1)
+			},
+			'tomorrow.moveUp': {
+				run: () => {
+					if (planNav.selectedItem) void reorderFlexible(planNav.selectedItem, -1);
+				},
+				when: () => canReorderSelected(-1)
+			},
+			'tomorrow.removeOrUnplan': () => {
+				const item = planNav.selectedItem;
+				if (!item) return;
+				if (item.kind === 'PLAN') {
+					handleDeletePlanItem(item);
+				} else if (item.kind === 'TODO') {
+					void handleUnplanTodo(item);
+				} else if (item.kind === 'ROUTINE') {
+					handleSkipRoutineTomorrow(item);
+				}
+			}
+		},
+		{ when: () => planNav.selectedItem !== null }
 	);
 
 	let overlapCount = $derived(
@@ -568,6 +664,11 @@
 			<Button onclick={() => openQuickAdd('WORK_BLOCK')}>
 				<Plus class="size-4" />
 				{m.common_add()}
+				<ShortcutHint
+					id="page.create"
+					variant="kbd"
+					class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+				/>
 			</Button>
 		{/snippet}
 	</FilterBar>
@@ -611,6 +712,8 @@
 								<TomorrowPlanRow
 									{item}
 									showTimeColumn={true}
+									selected={planNav.isSelected(item.id)}
+									onSelect={() => planNav.select(item.id)}
 									snapAfterTime={prevEndTime && prevEndTime !== item.time ? prevEndTime : null}
 									onChangeTime={handleOpenChangeTime}
 									onSnapToTime={(target, nextTime) => updateItemTime(target, nextTime)}
@@ -645,6 +748,8 @@
 								<TomorrowPlanRow
 									{item}
 									showTimeColumn={false}
+									selected={planNav.isSelected(item.id)}
+									onSelect={() => planNav.select(item.id)}
 									canMoveUp={reorderIdx > 0}
 									canMoveDown={reorderIdx >= 0 && reorderIdx < reorderableFlexible.length - 1}
 									onMoveUp={(i) => reorderFlexible(i, -1)}

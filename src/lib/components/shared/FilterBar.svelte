@@ -8,6 +8,8 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { FOCUS_LEVELS, FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -59,6 +61,47 @@
 	}: Props = $props();
 
 	let mobileFiltersOpen = $state(false);
+	let searchInputEl = $state<HTMLInputElement | null>(null);
+	let searchFocused = $state(false);
+	let ignoreNextSlash = false;
+
+	useShortcuts(
+		{
+			'page.focusSearch': () => {
+				ignoreNextSlash = true;
+				requestAnimationFrame(() => {
+					searchInputEl?.focus();
+					searchInputEl?.select();
+					setTimeout(() => {
+						ignoreNextSlash = false;
+					}, 50);
+				});
+			}
+		},
+		{ when: () => showSearch }
+	);
+
+	function handleSearchInput(event: Event) {
+		if (!ignoreNextSlash) return;
+		ignoreNextSlash = false;
+		const input = event.currentTarget as HTMLInputElement;
+		if (input.value === '/') {
+			search = '';
+			input.value = '';
+		}
+	}
+
+	function handleSearchKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			if (search.length > 0) {
+				search = '';
+			} else {
+				searchInputEl?.blur();
+			}
+		}
+	}
 
 	let hasAnyDropdownFilter = $derived(
 		Boolean(
@@ -232,11 +275,23 @@
 								class="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
 							/>
 							<Input
+								bind:ref={searchInputEl}
 								bind:value={search}
 								placeholder={searchPlaceholder}
-								class="h-8 pl-8 text-sm"
+								class="h-8 pr-8 pl-8 text-sm"
 								aria-label={searchPlaceholder}
+								onfocus={() => (searchFocused = true)}
+								onblur={() => (searchFocused = false)}
+								oninput={handleSearchInput}
+								onkeydown={handleSearchKeydown}
 							/>
+							{#if !searchFocused && search.length === 0}
+								<ShortcutHint
+									id="page.focusSearch"
+									variant="kbd"
+									class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+								/>
+							{/if}
 						</div>
 					{/if}
 

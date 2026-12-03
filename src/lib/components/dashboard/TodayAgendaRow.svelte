@@ -19,6 +19,8 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
@@ -31,6 +33,8 @@
 		item: TodayAgendaItem;
 		isNext?: boolean;
 		showTimeColumn?: boolean;
+		selected?: boolean;
+		onSelect?: () => void;
 		onCompleteItem: (item: TodayAgendaItem) => void;
 		onLogDuration: (item: TodayAgendaItem) => void;
 		onOpenRoutineTimer: (item: TodayAgendaItem) => void;
@@ -45,6 +49,8 @@
 		item,
 		isNext = false,
 		showTimeColumn = false,
+		selected = false,
+		onSelect,
 		onCompleteItem,
 		onLogDuration,
 		onOpenRoutineTimer,
@@ -108,7 +114,13 @@
 <ContextMenu.Root>
 	<ContextMenu.Trigger>
 		{#snippet child({ props })}
-			<div {...props} class="py-3 transition-colors hover:bg-muted/20">
+			<div
+				{...props}
+				data-shortcut-row={item.id}
+				data-selected={selected ? 'true' : undefined}
+				onclick={() => onSelect?.()}
+				class="-mx-2 rounded-lg px-2 py-3 transition-colors hover:bg-muted/20 {SHORTCUT_ROW_CLASS}"
+			>
 				<div class="flex flex-wrap items-start justify-between gap-3">
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
 						{#if showTimeColumn}
@@ -328,6 +340,9 @@
 									<DropdownMenu.Item onclick={() => onCompleteItem(item)}>
 										<Check class="size-4 text-emerald-600" />
 										{m.routines_quick_complete()}
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="today.complete" variant="menu" />
+										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
 									<DropdownMenu.Item onclick={() => onLogDuration(item)}>
 										<Clock class="size-4" />
@@ -336,6 +351,9 @@
 									<DropdownMenu.Item onclick={() => onOpenRoutineTimer(item)}>
 										<Timer class="size-4" />
 										{m.routines_timer()}
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="today.timer" variant="menu" />
+										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
 									{#each item.groups as grp (grp.id)}
 										<DropdownMenu.Item onclick={() => onRunGroup(grp.id)}>
@@ -348,11 +366,17 @@
 										<DropdownMenu.Item onclick={startActivityTimer}>
 											<Play class="size-4" />
 											Start Timer
+											<DropdownMenu.Shortcut>
+												<ShortcutHint id="today.timer" variant="menu" />
+											</DropdownMenu.Shortcut>
 										</DropdownMenu.Item>
 									{/if}
 									<DropdownMenu.Item onclick={() => onCompleteItem(item)}>
 										<Check class="size-4 text-emerald-600" />
 										Mark done
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="today.complete" variant="menu" />
+										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
 								{/if}
 
@@ -360,19 +384,31 @@
 								<DropdownMenu.Item onclick={() => onChangeTime(item)}>
 									<Clock class="size-4" />
 									{item.time ? 'Change time...' : 'Set time for today...'}
+									<DropdownMenu.Shortcut>
+										<ShortcutHint id="today.changeTime" variant="menu" />
+									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onPostponeTomorrow(item)}>
 									<CalendarArrowUp class="size-4" />
 									Postpone to tomorrow
+									<DropdownMenu.Shortcut>
+										<ShortcutHint id="today.postponeTomorrow" variant="menu" />
+									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onPostponeDate(item)}>
 									<CalendarDays class="size-4" />
 									Postpone until date...
+									<DropdownMenu.Shortcut>
+										<ShortcutHint id="today.postponeDate" variant="menu" />
+									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
 								{#if item.kind === 'ROUTINE'}
 									<DropdownMenu.Item onclick={() => onSkipRoutine(item)}>
 										<FastForward class="size-4" />
 										{m.routines_skip_occurrence()}
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="today.skipRoutine" variant="menu" />
+										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
 								{/if}
 
@@ -381,6 +417,9 @@
 									<DropdownMenu.Item onclick={() => goto(detailHref!)}>
 										<ExternalLink class="size-4" />
 										Open details
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="list.open" variant="menu" />
+										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
 								{/if}
 							</DropdownMenu.Content>
@@ -414,6 +453,9 @@
 			<ContextMenu.Item onclick={() => onCompleteItem(item)}>
 				<Check class="size-4 text-emerald-600" />
 				{m.routines_quick_complete()}
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="today.complete" variant="menu" />
+				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
 			<ContextMenu.Item onclick={() => onLogDuration(item)}>
 				<Clock class="size-4" />
@@ -422,6 +464,9 @@
 			<ContextMenu.Item onclick={() => onOpenRoutineTimer(item)}>
 				<Timer class="size-4" />
 				{m.routines_timer()}
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="today.timer" variant="menu" />
+				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
 			{#each item.groups as grp (grp.id)}
 				<ContextMenu.Item onclick={() => onRunGroup(grp.id)}>
@@ -434,11 +479,17 @@
 				<ContextMenu.Item onclick={startActivityTimer}>
 					<Play class="size-4" />
 					Start Timer
+					<ContextMenu.Shortcut>
+						<ShortcutHint id="today.timer" variant="menu" />
+					</ContextMenu.Shortcut>
 				</ContextMenu.Item>
 			{/if}
 			<ContextMenu.Item onclick={() => onCompleteItem(item)}>
 				<Check class="size-4 text-emerald-600" />
 				Mark done
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="today.complete" variant="menu" />
+				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
 		{/if}
 
@@ -446,19 +497,31 @@
 		<ContextMenu.Item onclick={() => onChangeTime(item)}>
 			<Clock class="size-4" />
 			{item.time ? 'Change time...' : 'Set time for today...'}
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="today.changeTime" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onPostponeTomorrow(item)}>
 			<CalendarArrowUp class="size-4" />
 			Postpone to tomorrow
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="today.postponeTomorrow" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onPostponeDate(item)}>
 			<CalendarDays class="size-4" />
 			Postpone until date...
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="today.postponeDate" variant="menu" />
+			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		{#if item.kind === 'ROUTINE'}
 			<ContextMenu.Item onclick={() => onSkipRoutine(item)}>
 				<FastForward class="size-4" />
 				{m.routines_skip_occurrence()}
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="today.skipRoutine" variant="menu" />
+				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
 		{/if}
 
@@ -467,6 +530,9 @@
 			<ContextMenu.Item onclick={() => goto(detailHref!)}>
 				<ExternalLink class="size-4" />
 				Open details
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="list.open" variant="menu" />
+				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
 		{/if}
 	</ContextMenu.Content>

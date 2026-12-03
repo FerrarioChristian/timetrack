@@ -15,6 +15,9 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import CategoryFormDialog from '#lib/components/categories/CategoryFormDialog.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { CATEGORY_COLORS, CATEGORY_COLOR_MAP, getCategoryColor } from '#lib/utils/colors.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -49,6 +52,25 @@
 		editTagName = tag.name;
 		editTagColor = tag.color in CATEGORY_COLOR_MAP ? tag.color : 'slate';
 	}
+
+	const catNav = createListNavigation({
+		getItems: () => data.categories,
+		getId: (c) => c.id,
+		onOpen: (c) => openEdit(c)
+	});
+
+	useShortcuts({
+		'page.create': {
+			run: openCreate,
+			label: () => m.categories_new()
+		},
+		'workspace.edit': {
+			run: () => {
+				if (catNav.selectedItem) openEdit(catNav.selectedItem);
+			},
+			when: () => catNav.selectedItem !== null
+		}
+	});
 </script>
 
 <svelte:head>
@@ -65,6 +87,11 @@
 			<Button onclick={openCreate}>
 				<Plus class="size-4" />
 				{m.categories_new()}
+				<ShortcutHint
+					id="page.create"
+					variant="kbd"
+					class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+				/>
 			</Button>
 		</div>
 
@@ -93,7 +120,12 @@
 					<Table.Body>
 						{#each data.categories as cat (cat.id)}
 							{@const token = getCategoryColor(cat.color)}
-							<Table.Row>
+							<Table.Row
+								data-shortcut-row={cat.id}
+								data-selected={catNav.isSelected(cat.id) ? 'true' : undefined}
+								onclick={() => catNav.select(cat.id)}
+								class={SHORTCUT_ROW_CLASS}
+							>
 								<Table.Cell class="font-medium">
 									<div class="flex items-center gap-2.5">
 										<CategoryIcon icon={cat.icon} class="size-4 shrink-0 text-muted-foreground" />

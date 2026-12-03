@@ -23,6 +23,9 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { TIME_SLOTS, TIME_SLOT_META, type FocusLevel, type TimeSlot } from '#lib/utils/focus.js';
 	import { addDays } from '#lib/utils/date.js';
 	import { formatDuration } from '#lib/utils/duration.js';
@@ -42,6 +45,7 @@
 	let { activityId, activityName, activityFocusLevel, activeTodoId, todos }: Props = $props();
 
 	let showDone = $state(false);
+	let newTitleInputEl = $state<HTMLInputElement | null>(null);
 	let newTitle = $state('');
 	let newEstimate = $state('');
 	let newPlannedDate = $state('');
@@ -105,6 +109,61 @@
 			preselectedTodoId: todo.id
 		});
 	}
+
+	const todoNav = createListNavigation({
+		getItems: () => displayedTodos,
+		getId: (t) => t.id,
+		onOpen: (t) => {
+			void goto(`/activities/${activityId}/todos/${t.id}`);
+		}
+	});
+
+	useShortcuts({
+		'page.create': {
+			run: () => {
+				newTitleInputEl?.focus();
+				newTitleInputEl?.scrollIntoView({ block: 'nearest' });
+			},
+			label: () => m.todos_add_placeholder()
+		}
+	});
+
+	useShortcuts(
+		{
+			'today.complete': () => {
+				if (todoNav.selectedItem) triggerToggle(todoNav.selectedItem);
+			},
+			'workspace.timer': {
+				run: () => {
+					if (todoNav.selectedItem) startTodoTimer(todoNav.selectedItem);
+				},
+				when: () =>
+					Boolean(
+						todoNav.selectedItem &&
+						todoNav.selectedItem.status !== 'DONE' &&
+						activeTodoId !== todoNav.selectedItem.id
+					)
+			},
+			'today.postponeTomorrow': {
+				run: () => {
+					if (todoNav.selectedItem) {
+						void rescheduleTodoTo(todoNav.selectedItem, tomorrowStr(), 'tomorrow');
+					}
+				},
+				when: () => Boolean(todoNav.selectedItem && todoNav.selectedItem.status !== 'DONE')
+			},
+			'today.postponeDate': {
+				run: () => {
+					if (todoNav.selectedItem) {
+						postponeTarget = todoNav.selectedItem;
+						postponeDate = todoNav.selectedItem.plannedDate ?? '';
+					}
+				},
+				when: () => Boolean(todoNav.selectedItem && todoNav.selectedItem.status !== 'DONE')
+			}
+		},
+		{ when: () => todoNav.selectedItem !== null }
+	);
 </script>
 
 <form
@@ -193,6 +252,7 @@
 	>
 		<input type="hidden" name="timeSlot" value={newTimeSlot} />
 		<Input
+			bind:ref={newTitleInputEl}
 			name="title"
 			required
 			maxlength={180}
@@ -244,7 +304,13 @@
 				<ContextMenu.Root>
 					<ContextMenu.Trigger>
 						{#snippet child({ props })}
-							<div {...props} class="flex flex-wrap items-center justify-between gap-3 py-3">
+							<div
+								{...props}
+								data-shortcut-row={todo.id}
+								data-selected={todoNav.isSelected(todo.id) ? 'true' : undefined}
+								onclick={() => todoNav.select(todo.id)}
+								class="-mx-2 flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors {SHORTCUT_ROW_CLASS}"
+							>
 								<div class="flex min-w-0 flex-1 items-start gap-2.5">
 									<Checkbox
 										checked={todo.status === 'DONE'}
@@ -336,6 +402,9 @@
 													<Check class="size-4 text-emerald-600" />
 													Mark done
 												{/if}
+												<DropdownMenu.Shortcut>
+													<ShortcutHint id="today.complete" variant="menu" />
+												</DropdownMenu.Shortcut>
 											</DropdownMenu.Item>
 											{#if todo.status !== 'DONE'}
 												<DropdownMenu.Item
@@ -343,6 +412,9 @@
 												>
 													<CalendarArrowUp class="size-4" />
 													Postpone to tomorrow
+													<DropdownMenu.Shortcut>
+														<ShortcutHint id="today.postponeTomorrow" variant="menu" />
+													</DropdownMenu.Shortcut>
 												</DropdownMenu.Item>
 												<DropdownMenu.Item
 													onclick={() => {
@@ -352,6 +424,9 @@
 												>
 													<CalendarDays class="size-4" />
 													Postpone until date...
+													<DropdownMenu.Shortcut>
+														<ShortcutHint id="today.postponeDate" variant="menu" />
+													</DropdownMenu.Shortcut>
 												</DropdownMenu.Item>
 											{/if}
 											<DropdownMenu.Item
@@ -359,6 +434,9 @@
 											>
 												<ExternalLink class="size-4" />
 												Open details
+												<DropdownMenu.Shortcut>
+													<ShortcutHint id="list.open" variant="menu" />
+												</DropdownMenu.Shortcut>
 											</DropdownMenu.Item>
 											<DropdownMenu.Separator />
 											<DropdownMenu.Item
@@ -380,6 +458,9 @@
 							<ContextMenu.Item onclick={() => startTodoTimer(todo)}>
 								<Play class="size-4" />
 								Start Timer
+								<ContextMenu.Shortcut>
+									<ShortcutHint id="workspace.timer" variant="menu" />
+								</ContextMenu.Shortcut>
 							</ContextMenu.Item>
 						{/if}
 						<ContextMenu.Item onclick={() => triggerToggle(todo)}>
@@ -390,16 +471,25 @@
 								<Check class="size-4 text-emerald-600" />
 								Mark done
 							{/if}
+							<ContextMenu.Shortcut>
+								<ShortcutHint id="today.complete" variant="menu" />
+							</ContextMenu.Shortcut>
 						</ContextMenu.Item>
 						<ContextMenu.Item onclick={() => goto(`/activities/${activityId}/todos/${todo.id}`)}>
 							<ExternalLink class="size-4" />
 							Open details
+							<ContextMenu.Shortcut>
+								<ShortcutHint id="list.open" variant="menu" />
+							</ContextMenu.Shortcut>
 						</ContextMenu.Item>
 						{#if todo.status !== 'DONE'}
 							<ContextMenu.Separator />
 							<ContextMenu.Item onclick={() => rescheduleTodoTo(todo, tomorrowStr(), 'tomorrow')}>
 								<CalendarArrowUp class="size-4" />
 								Postpone to tomorrow
+								<ContextMenu.Shortcut>
+									<ShortcutHint id="today.postponeTomorrow" variant="menu" />
+								</ContextMenu.Shortcut>
 							</ContextMenu.Item>
 							<ContextMenu.Item
 								onclick={() => {
@@ -409,6 +499,9 @@
 							>
 								<CalendarDays class="size-4" />
 								Postpone until date...
+								<ContextMenu.Shortcut>
+									<ShortcutHint id="today.postponeDate" variant="menu" />
+								</ContextMenu.Shortcut>
 							</ContextMenu.Item>
 						{/if}
 						<ContextMenu.Separator />

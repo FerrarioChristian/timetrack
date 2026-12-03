@@ -9,6 +9,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import type { GoalProgressView } from '#lib/server/services/goal.service.js';
@@ -16,11 +17,13 @@
 
 	interface Props {
 		goal: GoalProgressView;
+		selected?: boolean;
+		onSelect?: () => void;
 		onEdit: (goal: GoalProgressView) => void;
 		onDelete: (goal: GoalProgressView) => void;
 	}
 
-	let { goal, onEdit, onDelete }: Props = $props();
+	let { goal, selected = false, onSelect, onEdit, onDelete }: Props = $props();
 
 	let color = $derived(getCategoryColor(goal.color));
 	let barColorClass = $derived.by(() => {
@@ -31,7 +34,12 @@
 	});
 </script>
 
-<Card.Root class="flex flex-col justify-between">
+<Card.Root
+	data-shortcut-row={goal.id}
+	data-selected={selected ? 'true' : undefined}
+	onclick={() => onSelect?.()}
+	class="flex flex-col justify-between transition-colors {SHORTCUT_ROW_CLASS}"
+>
 	<Card.Header>
 		<div class="flex items-start justify-between gap-2">
 			<div class="min-w-0 flex-1 space-y-1.5">

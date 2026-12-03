@@ -19,6 +19,8 @@
 	interface Props {
 		summary: RoutineSessionSummary;
 		actionPrefix?: string;
+		selectedId?: string | null;
+		onSelect?: (id: string) => void;
 		onStartSession: (summary: RoutineSessionSummary) => void;
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
@@ -29,6 +31,8 @@
 	let {
 		summary,
 		actionPrefix = '',
+		selectedId = null,
+		onSelect,
 		onStartSession,
 		onOpenTimer,
 		onEdit,
@@ -101,7 +105,15 @@
 		<Collapsible.Content class="border-t">
 			<Card.Content class="divide-y px-5 py-1">
 				{#each summary.dueRoutines as routine (routine.id)}
-					<RoutineRow {routine} {actionPrefix} {onOpenTimer} {onEdit} {onDelete} />
+					<RoutineRow
+						{routine}
+						{actionPrefix}
+						selected={selectedId === routine.id}
+						onSelect={() => onSelect?.(routine.id)}
+						{onOpenTimer}
+						{onEdit}
+						{onDelete}
+					/>
 				{/each}
 			</Card.Content>
 

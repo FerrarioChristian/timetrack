@@ -9,6 +9,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import CalendarKpiStrip from '#lib/components/calendar/CalendarKpiStrip.svelte';
 	import CalendarToolbar from '#lib/components/calendar/CalendarToolbar.svelte';
 	import CalendarMonthGrid from '#lib/components/calendar/CalendarMonthGrid.svelte';
@@ -108,6 +110,28 @@
 		planDefaultMode = mode;
 		planDialogOpen = true;
 	}
+
+	useShortcuts({
+		'calendar.prev': () => {
+			void goto(`/calendar?view=${data.calendar.view}&date=${data.calendar.prevDate}`);
+		},
+		'calendar.next': () => {
+			void goto(`/calendar?view=${data.calendar.view}&date=${data.calendar.nextDate}`);
+		},
+		'calendar.today': () => {
+			void goto(`/calendar?view=${data.calendar.view}&date=${data.calendar.todayStr}`);
+		},
+		'calendar.viewWeek': () => {
+			void goto(`/calendar?view=week&date=${data.calendar.anchorDate}`);
+		},
+		'calendar.viewMonth': () => {
+			void goto(`/calendar?view=month&date=${data.calendar.anchorDate}`);
+		},
+		'page.create': {
+			run: () => openCreatePlan(data.calendar.todayStr),
+			label: () => m.calendar_new_item()
+		}
+	});
 
 	function handleEditPlanItem(item: UnifiedCalendarItem) {
 		if (item.kind === 'WORK_BLOCK' && item.rawWorkBlock) {
@@ -456,6 +480,11 @@
 		<Button size="sm" onclick={() => openCreatePlan(data.calendar.todayStr)}>
 			<Plus class="size-4" />
 			{m.calendar_new_item()}
+			<ShortcutHint
+				id="page.create"
+				variant="kbd"
+				class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+			/>
 		</Button>
 	</div>
 

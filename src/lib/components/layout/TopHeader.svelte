@@ -2,7 +2,11 @@
 	import { page } from '$app/state';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
 	import * as Breadcrumb from '#lib/components/ui/breadcrumb/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
+	import Search from '@lucide/svelte/icons/search';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { commandRegistry } from '#lib/stores/commands.svelte.js';
 	import ActiveTimerPill from './ActiveTimerPill.svelte';
 	import type { ActiveSessionView } from '#lib/server/services/session.service.js';
 	import * as m from '#lib/paraglide/messages.js';

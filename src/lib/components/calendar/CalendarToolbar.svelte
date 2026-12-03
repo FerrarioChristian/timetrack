@@ -8,6 +8,10 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { formatHotkeyInline } from '#lib/shortcuts/format.js';
+	import { SHORTCUT_DEFS } from '#lib/shortcuts/registry.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import type { CalendarTypeFilter } from './calendar-dnd.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -61,6 +65,51 @@
 					: m.calendar_filter_events()
 	);
 
+	let searchInputEl = $state<HTMLInputElement | null>(null);
+	let searchFocused = $state(false);
+	let ignoreNextSlash = false;
+
+	useShortcuts({
+		'page.focusSearch': () => {
+			ignoreNextSlash = true;
+			requestAnimationFrame(() => {
+				searchInputEl?.focus();
+				searchInputEl?.select();
+				setTimeout(() => {
+					ignoreNextSlash = false;
+				}, 50);
+			});
+		}
+	});
+
+	function handleSearchInput(event: Event) {
+		if (!ignoreNextSlash) return;
+		ignoreNextSlash = false;
+		const input = event.currentTarget as HTMLInputElement;
+		if (input.value === '/') {
+			searchQuery = '';
+			input.value = '';
+		}
+	}
+
+	function handleSearchKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			if (searchQuery.length > 0) {
+				searchQuery = '';
+			} else {
+				searchInputEl?.blur();
+			}
+		}
+	}
+
+	const prevHint = formatHotkeyInline(SHORTCUT_DEFS['calendar.prev'].hotkey, false);
+	const nextHint = formatHotkeyInline(SHORTCUT_DEFS['calendar.next'].hotkey, false);
+	const todayHint = formatHotkeyInline(SHORTCUT_DEFS['calendar.today'].hotkey, false);
+	const weekHint = formatHotkeyInline(SHORTCUT_DEFS['calendar.viewWeek'].hotkey, false);
+	const monthHint = formatHotkeyInline(SHORTCUT_DEFS['calendar.viewMonth'].hotkey, false);
+
 	let hasActiveFilters = $derived(
 		searchQuery.trim() !== '' ||
 			selectedType !== 'all' ||
@@ -76,6 +125,7 @@
 				href="/calendar?view={view}&date={prevDate}"
 				variant="outline"
 				size="icon-sm"
+				title={`${m.shortcut_calendar_prev()} (${prevHint})`}
 				aria-label="Previous"
 			>
 				<ChevronLeft class="size-4" />
@@ -84,13 +134,19 @@
 				href="/calendar?view={view}&date={nextDate}"
 				variant="outline"
 				size="icon-sm"
+				title={`${m.shortcut_calendar_next()} (${nextHint})`}
 				aria-label="Next"
 			>
 				<ChevronRight class="size-4" />
 			</Button>
 		</div>
 
-		<Button href="/calendar?view={view}&date={todayStr}" variant="outline" size="sm">
+		<Button
+			href="/calendar?view={view}&date={todayStr}"
+			variant="outline"
+			size="sm"
+			title={`${m.shortcut_calendar_today()} (${todayHint})`}
+		>
 			{m.common_today()}
 		</Button>
 
@@ -99,6 +155,7 @@
 				href="/calendar?view=week&date={anchorDate}"
 				size="xs"
 				variant={view === 'week' ? 'default' : 'ghost'}
+				title={`${m.shortcut_calendar_view_week()} (${weekHint})`}
 			>
 				{m.calendar_view_week()}
 			</Button>
@@ -106,6 +163,7 @@
 				href="/calendar?view=month&date={anchorDate}"
 				size="xs"
 				variant={view === 'month' ? 'default' : 'ghost'}
+				title={`${m.shortcut_calendar_view_month()} (${monthHint})`}
 			>
 				{m.calendar_view_month()}
 			</Button>
@@ -120,11 +178,23 @@
 				class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
 			/>
 			<Input
+				bind:ref={searchInputEl}
 				bind:value={searchQuery}
 				placeholder={m.calendar_filter_placeholder()}
-				class="h-8 pl-8 text-sm"
+				class="h-8 pr-8 pl-8 text-sm"
 				aria-label={m.calendar_filter_placeholder()}
+				onfocus={() => (searchFocused = true)}
+				onblur={() => (searchFocused = false)}
+				oninput={handleSearchInput}
+				onkeydown={handleSearchKeydown}
 			/>
+			{#if !searchFocused && searchQuery.length === 0}
+				<ShortcutHint
+					id="page.focusSearch"
+					variant="kbd"
+					class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+				/>
+			{/if}
 		</div>
 
 		<Select.Root type="single" bind:value={selectedType}>

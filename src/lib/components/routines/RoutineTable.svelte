@@ -26,6 +26,9 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import {
 		FOCUS_LEVELS,
@@ -43,13 +46,25 @@
 		routines: RoutineView[];
 		groups: RoutineGroupView[];
 		tags?: TagRef[];
+		active?: boolean;
 		onOpenTimer: (routine: RoutineView) => void;
 		onEdit: (routine: RoutineView) => void;
 		onDelete: (routine: RoutineView) => void;
 	}
 
-	let { routines, groups, tags = [], onOpenTimer, onEdit, onDelete }: Props = $props();
+	let {
+		routines,
+		groups,
+		tags = [],
+		active = true,
+		onOpenTimer,
+		onEdit,
+		onDelete
+	}: Props = $props();
 	let search = $state('');
+	let searchInputEl = $state<HTMLInputElement | null>(null);
+	let searchFocused = $state(false);
+	let ignoreNextSlash = false;
 	let selectedGroupId = $state<string>('all');
 	let selectedFocus = $state<'all' | FocusLevel>('all');
 	let selectedTagId = $state<string>('all');
@@ -117,6 +132,74 @@
 		actionUntilDate = untilDate;
 		queueMicrotask(() => actionForm?.requestSubmit());
 	}
+
+	const tableNav = createListNavigation({
+		getItems: () => filtered,
+		getId: (r) => r.id,
+		onOpen: (r) => {
+			void goto(`/routines/${r.id}`);
+		},
+		when: () => active
+	});
+
+	useShortcuts(
+		{
+			'page.focusSearch': () => {
+				ignoreNextSlash = true;
+				requestAnimationFrame(() => {
+					searchInputEl?.focus();
+					searchInputEl?.select();
+					setTimeout(() => {
+						ignoreNextSlash = false;
+					}, 50);
+				});
+			}
+		},
+		{ when: () => active }
+	);
+
+	function handleSearchInput(event: Event) {
+		if (!ignoreNextSlash) return;
+		ignoreNextSlash = false;
+		const input = event.currentTarget as HTMLInputElement;
+		if (input.value === '/') {
+			search = '';
+			input.value = '';
+		}
+	}
+
+	useShortcuts(
+		{
+			'workspace.timer': () => {
+				if (tableNav.selectedItem) onOpenTimer(tableNav.selectedItem);
+			},
+			'routines.complete': () => {
+				if (tableNav.selectedItem) triggerRowAction('complete', tableNav.selectedItem);
+			},
+			'workspace.edit': () => {
+				if (tableNav.selectedItem) onEdit(tableNav.selectedItem);
+			},
+			'routines.postpone': {
+				run: () => {
+					if (tableNav.selectedItem) triggerRowAction('postpone', tableNav.selectedItem);
+				},
+				when: () => Boolean(tableNav.selectedItem?.isDueOrOverdue)
+			}
+		},
+		{ when: () => active && tableNav.selectedItem !== null }
+	);
+
+	function handleSearchKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			if (search.length > 0) {
+				search = '';
+			} else {
+				searchInputEl?.blur();
+			}
+		}
+	}
 </script>
 
 <form
@@ -178,7 +261,23 @@
 			<Search
 				class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
 			/>
-			<Input bind:value={search} placeholder={m.common_search()} class="pl-8" />
+			<Input
+				bind:ref={searchInputEl}
+				bind:value={search}
+				placeholder={m.common_search()}
+				class="pr-8 pl-8"
+				onfocus={() => (searchFocused = true)}
+				onblur={() => (searchFocused = false)}
+				oninput={handleSearchInput}
+				onkeydown={handleSearchKeydown}
+			/>
+			{#if !searchFocused && search.length === 0}
+				<ShortcutHint
+					id="page.focusSearch"
+					variant="kbd"
+					class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+				/>
+			{/if}
 		</div>
 
 		<Combobox
@@ -242,7 +341,13 @@
 						<ContextMenu.Root>
 							<ContextMenu.Trigger>
 								{#snippet child({ props })}
-									<Table.Row {...props}>
+									<Table.Row
+										{...props}
+										data-shortcut-row={r.id}
+										data-selected={tableNav.isSelected(r.id) ? 'true' : undefined}
+										onclick={() => tableNav.select(r.id)}
+										class={SHORTCUT_ROW_CLASS}
+									>
 										<Table.Cell>
 											<div class="flex items-center gap-2">
 												<span
@@ -393,6 +498,9 @@
 															<DropdownMenu.Item onclick={() => triggerRowAction('postpone', r)}>
 																<CalendarArrowUp class="size-4" />
 																{m.routines_postpone_tomorrow()}
+																<DropdownMenu.Shortcut>
+																	<ShortcutHint id="routines.postpone" variant="menu" />
+																</DropdownMenu.Shortcut>
 															</DropdownMenu.Item>
 															<DropdownMenu.Item
 																onclick={() => {
@@ -418,6 +526,9 @@
 														<DropdownMenu.Item onclick={() => onEdit(r)}>
 															<Pencil class="size-4" />
 															{m.common_edit()}
+															<DropdownMenu.Shortcut>
+																<ShortcutHint id="workspace.edit" variant="menu" />
+															</DropdownMenu.Shortcut>
 														</DropdownMenu.Item>
 														<DropdownMenu.Item variant="destructive" onclick={() => onDelete(r)}>
 															<Trash2 class="size-4" />
@@ -434,14 +545,23 @@
 								<ContextMenu.Item onclick={() => triggerRowAction('complete', r)}>
 									<Check class="size-4 text-emerald-600" />
 									{m.routines_quick_complete()}
+									<ContextMenu.Shortcut>
+										<ShortcutHint id="routines.complete" variant="menu" />
+									</ContextMenu.Shortcut>
 								</ContextMenu.Item>
 								<ContextMenu.Item onclick={() => onOpenTimer(r)}>
 									<Timer class="size-4" />
 									{m.routines_timer()}
+									<ContextMenu.Shortcut>
+										<ShortcutHint id="workspace.timer" variant="menu" />
+									</ContextMenu.Shortcut>
 								</ContextMenu.Item>
 								<ContextMenu.Item onclick={() => goto(`/routines/${r.id}`)}>
 									<ExternalLink class="size-4" />
 									Open details
+									<ContextMenu.Shortcut>
+										<ShortcutHint id="list.open" variant="menu" />
+									</ContextMenu.Shortcut>
 								</ContextMenu.Item>
 								<ContextMenu.Separator />
 								{#if !r.isDueOrOverdue && r.status !== 'COMPLETED_TODAY'}
@@ -454,6 +574,9 @@
 									<ContextMenu.Item onclick={() => triggerRowAction('postpone', r)}>
 										<CalendarArrowUp class="size-4" />
 										{m.routines_postpone_tomorrow()}
+										<ContextMenu.Shortcut>
+											<ShortcutHint id="routines.postpone" variant="menu" />
+										</ContextMenu.Shortcut>
 									</ContextMenu.Item>
 									<ContextMenu.Item
 										onclick={() => {
@@ -479,6 +602,9 @@
 								<ContextMenu.Item onclick={() => onEdit(r)}>
 									<Pencil class="size-4" />
 									{m.common_edit()}
+									<ContextMenu.Shortcut>
+										<ShortcutHint id="workspace.edit" variant="menu" />
+									</ContextMenu.Shortcut>
 								</ContextMenu.Item>
 								<ContextMenu.Item variant="destructive" onclick={() => onDelete(r)}>
 									<Trash2 class="size-4" />

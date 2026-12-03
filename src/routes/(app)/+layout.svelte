@@ -7,12 +7,16 @@
 	import FocusConflictDialog from '#lib/components/layout/FocusConflictDialog.svelte';
 	import StartSessionDialog from '#lib/components/layout/StartSessionDialog.svelte';
 	import SessionWrapUpDialog from '#lib/components/layout/SessionWrapUpDialog.svelte';
+	import KeyboardShortcutsProvider from '#lib/components/layout/KeyboardShortcutsProvider.svelte';
+	import CommandPalette from '#lib/components/layout/CommandPalette.svelte';
+	import ShortcutsCheatsheetDialog from '#lib/components/layout/ShortcutsCheatsheetDialog.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 </script>
 
 <Sidebar.Provider open={data.sidebarOpen}>
+	<KeyboardShortcutsProvider />
 	<AppSidebar user={data.user} dueRoutinesCount={data.dueRoutinesCount} />
 	<Sidebar.Inset class="min-w-0">
 		<TopHeader activeSessions={data.activeSessions} />
@@ -22,6 +26,8 @@
 	</Sidebar.Inset>
 </Sidebar.Provider>
 
+<CommandPalette activities={data.quickJumpActivities} routines={data.quickJumpRoutines} />
+<ShortcutsCheatsheetDialog />
 <PomodoroOverlay />
 <RoutineTimerDialog />
 <StartSessionDialog />

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { goto, invalidateAll } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import { toast } from 'svelte-sonner';
@@ -13,7 +14,11 @@
 	} from '#lib/components/activities/ActivityGroupList.svelte';
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
+	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import type { FocusLevel } from '#lib/utils/focus.js';
 	import type { ActivitySummaryItem } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -92,6 +97,76 @@
 			return a.name.localeCompare(b.name);
 		});
 	});
+
+	let selectableActivities = $derived(groupedActivities.flatMap((g) => g.items));
+
+	async function toggleActivityFavorite(activity: ActivitySummaryItem) {
+		const res = await fetch(`/api/activities/${activity.id}/favorite`, { method: 'POST' });
+		if (res.ok) {
+			const json = await res.json().catch(() => ({}));
+			toast(
+				json.isFavorite
+					? `Pinned "${activity.name}" to Quick Start`
+					: `Removed "${activity.name}" from Quick Start`
+			);
+			await invalidateAll();
+		} else {
+			toast.error('Could not update favorite');
+		}
+	}
+
+	function toggleActivityTimer(activity: ActivitySummaryItem) {
+		if (activity.archivedAt) return;
+		if (activity.activeSessionStartAt !== null) {
+			void timerFlow.requestStopByActivityId(activity.id, activity.name);
+		} else {
+			void timerFlow.requestStart({
+				activityId: activity.id,
+				activityName: activity.name,
+				focusLevel: activity.focusLevel,
+				openTodos: activity.openTodos
+			});
+		}
+	}
+
+	const actNav = createListNavigation({
+		getItems: () => selectableActivities,
+		getId: (a) => a.id,
+		onOpen: (a) => {
+			void goto(`/activities/${a.id}`);
+		}
+	});
+
+	useShortcuts({
+		'page.create': {
+			run: () => {
+				editing = null;
+				dialogOpen = true;
+			},
+			label: () => m.activities_new()
+		}
+	});
+
+	useShortcuts(
+		{
+			'workspace.timer': {
+				run: () => {
+					if (actNav.selectedItem) toggleActivityTimer(actNav.selectedItem);
+				},
+				when: () => Boolean(actNav.selectedItem && !actNav.selectedItem.archivedAt)
+			},
+			'workspace.edit': () => {
+				if (actNav.selectedItem) {
+					editing = actNav.selectedItem;
+					dialogOpen = true;
+				}
+			},
+			'activities.favorite': () => {
+				if (actNav.selectedItem) void toggleActivityFavorite(actNav.selectedItem);
+			}
+		},
+		{ when: () => actNav.selectedItem !== null }
+	);
 </script>
 
 <svelte:head>
@@ -112,6 +187,11 @@
 		>
 			<Plus class="size-4" />
 			{m.activities_new()}
+			<ShortcutHint
+				id="page.create"
+				variant="kbd"
+				class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+			/>
 		</Button>
 	</div>
 
@@ -164,6 +244,8 @@
 		<ActivityGroupList
 			groups={groupedActivities}
 			{nowMs}
+			selectedId={actNav.selectedId}
+			onSelect={(id) => actNav.select(id)}
 			onEdit={(a) => {
 				editing = a;
 				dialogOpen = true;

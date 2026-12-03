@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toggleMode } from 'mode-watcher';
@@ -13,9 +14,14 @@
 	import Tags from '@lucide/svelte/icons/tags';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Moon from '@lucide/svelte/icons/moon';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
 	import { useSidebar } from '#lib/components/ui/sidebar/context.svelte.js';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { commandRegistry } from '#lib/stores/commands.svelte.js';
+	import { formatHotkeyInline, isMacPlatform } from '#lib/shortcuts/format.js';
+	import { SHORTCUT_DEFS, type ShortcutId } from '#lib/shortcuts/registry.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { SessionUser } from '#lib/server/auth/session.js';
 
@@ -26,6 +32,11 @@
 
 	let { user, dueRoutinesCount }: Props = $props();
 	const sidebar = useSidebar();
+	let isMac = $state(false);
+
+	onMount(() => {
+		isMac = isMacPlatform();
+	});
 
 	afterNavigate(() => {
 		sidebar.setOpenMobile(false);
@@ -38,23 +49,44 @@
 		return pathname === href || pathname.startsWith(`${href}/`);
 	}
 
-	const overviewItems = $derived([
-		{ title: m.nav_dashboard(), href: '/', icon: LayoutDashboard },
-		{ title: m.nav_tomorrow(), href: '/tomorrow', icon: Sunrise },
-		{ title: m.nav_calendar(), href: '/calendar', icon: CalendarDays },
-		{ title: m.nav_stats(), href: '/stats', icon: BarChart3 }
+	function tooltipWithShortcut(title: string, shortcutId: ShortcutId): string {
+		const hint = formatHotkeyInline(SHORTCUT_DEFS[shortcutId].hotkey, isMac);
+		return `${title} · ${hint}`;
+	}
+
+	const overviewItems = $derived<
+		Array<{ title: string; href: string; icon: typeof LayoutDashboard; shortcutId: ShortcutId }>
+	>([
+		{ title: m.nav_dashboard(), href: '/', icon: LayoutDashboard, shortcutId: 'nav.today' },
+		{ title: m.nav_tomorrow(), href: '/tomorrow', icon: Sunrise, shortcutId: 'nav.tomorrow' },
+		{ title: m.nav_calendar(), href: '/calendar', icon: CalendarDays, shortcutId: 'nav.calendar' },
+		{ title: m.nav_stats(), href: '/stats', icon: BarChart3, shortcutId: 'nav.stats' }
 	]);
 
-	const workspaceItems = $derived([
-		{ title: m.nav_activities(), href: '/activities', icon: ListChecks },
+	const workspaceItems = $derived<
+		Array<{
+			title: string;
+			href: string;
+			icon: typeof ListChecks;
+			shortcutId: ShortcutId;
+			badge?: number;
+		}>
+	>([
+		{
+			title: m.nav_activities(),
+			href: '/activities',
+			icon: ListChecks,
+			shortcutId: 'nav.activities'
+		},
 		{
 			title: m.nav_routines(),
 			href: '/routines',
 			icon: Repeat,
+			shortcutId: 'nav.routines',
 			badge: dueRoutinesCount > 0 ? dueRoutinesCount : undefined
 		},
-		{ title: m.nav_goals(), href: '/goals', icon: Target },
-		{ title: m.nav_categories(), href: '/categories', icon: Tags }
+		{ title: m.nav_goals(), href: '/goals', icon: Target, shortcutId: 'nav.goals' },
+		{ title: m.nav_categories(), href: '/categories', icon: Tags, shortcutId: 'nav.categories' }
 	]);
 </script>
 
@@ -89,7 +121,10 @@
 					{#each overviewItems as item (item.href)}
 						{@const Icon = item.icon}
 						<Sidebar.MenuItem>
-							<Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.title}>
+							<Sidebar.MenuButton
+								isActive={isActive(item.href)}
+								tooltipContent={tooltipWithShortcut(item.title, item.shortcutId)}
+							>
 								{#snippet child({ props })}
 									<a href={item.href} {...props}>
 										<Icon />
@@ -110,7 +145,10 @@
 					{#each workspaceItems as item (item.href)}
 						{@const Icon = item.icon}
 						<Sidebar.MenuItem>
-							<Sidebar.MenuButton isActive={isActive(item.href)} tooltipContent={item.title}>
+							<Sidebar.MenuButton
+								isActive={isActive(item.href)}
+								tooltipContent={tooltipWithShortcut(item.title, item.shortcutId)}
+							>
 								{#snippet child({ props })}
 									<a href={item.href} {...props}>
 										<Icon />
@@ -132,6 +170,20 @@
 
 	<Sidebar.Footer>
 		<Sidebar.Menu>
+			<Sidebar.MenuItem>
+				<Sidebar.MenuButton
+					onclick={() => commandRegistry.openCheatsheet()}
+					tooltipContent={tooltipWithShortcut(
+						m.shortcut_general_cheatsheet(),
+						'general.cheatsheet'
+					)}
+				>
+					<Keyboard />
+					<span class="flex-1 truncate">{m.shortcut_general_cheatsheet()}</span>
+					<ShortcutHint id="general.cheatsheet" variant="menu" />
+				</Sidebar.MenuButton>
+			</Sidebar.MenuItem>
+
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton onclick={toggleMode} tooltipContent={m.common_theme_toggle()}>
 					<span class="relative inline-flex size-4 shrink-0 items-center justify-center">

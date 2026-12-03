@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { replaceState } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Layers from '@lucide/svelte/icons/layers';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
@@ -21,6 +21,9 @@
 	import ConsistencyHeatmap from '#lib/components/routines/ConsistencyHeatmap.svelte';
 	import RoutineSessionChart from '#lib/components/routines/RoutineSessionChart.svelte';
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
@@ -141,11 +144,116 @@
 			return true;
 		});
 	});
+
+	let selectableDueRoutines = $derived.by(() => {
+		const seen: Record<string, true> = {};
+		const list: RoutineView[] = [];
+		for (const group of dueSessionGroups) {
+			for (const r of group.dueRoutines) {
+				if (!seen[r.id]) {
+					seen[r.id] = true;
+					list.push(r);
+				}
+			}
+		}
+		for (const r of filteredStandaloneDue) {
+			if (!seen[r.id]) {
+				seen[r.id] = true;
+				list.push(r);
+			}
+		}
+		return list;
+	});
+
+	let shortcutActionForm: HTMLFormElement | undefined = $state();
+	let shortcutActionType = $state<'complete' | 'postpone'>('complete');
+	let shortcutRoutineId = $state('');
+	let shortcutRoutineName = $state('');
+
+	function triggerSelectedRoutineAction(type: 'complete' | 'postpone', routine: RoutineView) {
+		shortcutActionType = type;
+		shortcutRoutineId = routine.id;
+		shortcutRoutineName = routine.name;
+		queueMicrotask(() => shortcutActionForm?.requestSubmit());
+	}
+
+	const dueNav = createListNavigation({
+		getItems: () => selectableDueRoutines,
+		getId: (r) => r.id,
+		onOpen: (r) => {
+			void goto(`/routines/${r.id}`);
+		},
+		when: () => activeTab === 'today'
+	});
+
+	useShortcuts({
+		'page.create': {
+			run: () => {
+				editingRoutine = null;
+				formOpen = true;
+			},
+			label: () => m.routines_new()
+		}
+	});
+
+	useShortcuts(
+		{
+			'workspace.timer': () => {
+				if (dueNav.selectedItem) routineTimer.openForRoutine(dueNav.selectedItem);
+			},
+			'routines.complete': () => {
+				if (dueNav.selectedItem) triggerSelectedRoutineAction('complete', dueNav.selectedItem);
+			},
+			'workspace.edit': () => {
+				if (dueNav.selectedItem) {
+					editingRoutine = dueNav.selectedItem;
+					formOpen = true;
+				}
+			},
+			'routines.postpone': {
+				run: () => {
+					if (dueNav.selectedItem) triggerSelectedRoutineAction('postpone', dueNav.selectedItem);
+				},
+				when: () => Boolean(dueNav.selectedItem?.isDueOrOverdue)
+			}
+		},
+		{ when: () => activeTab === 'today' && dueNav.selectedItem !== null }
+	);
 </script>
 
 <svelte:head>
 	<title>{m.routines_title()} · {m.app_name()}</title>
 </svelte:head>
+
+<form
+	bind:this={shortcutActionForm}
+	method="POST"
+	action={`?/${shortcutActionType}`}
+	class="hidden"
+	use:enhance={() => {
+		const action = shortcutActionType;
+		const id = shortcutRoutineId;
+		const name = shortcutRoutineName;
+		return async ({ result, update }) => {
+			if (result.type === 'success') {
+				if (action === 'complete') {
+					toastWithUndo(`Completed "${name}"`, () => postJson(`/api/routines/${id}/undo`), {
+						undoSuccessMessage: `Undid "${name}"`
+					});
+				} else {
+					toastWithUndo(
+						`Postponed "${name}" to tomorrow`,
+						() => postJson(`/api/routines/${id}/clear-schedule`),
+						{ undoSuccessMessage: `Restored "${name}" to today` }
+					);
+				}
+			}
+			await update();
+		};
+	}}
+>
+	<input type="hidden" name="id" value={shortcutRoutineId} />
+</form>
 
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">
@@ -166,6 +274,11 @@
 			>
 				<Plus class="size-4" />
 				{m.routines_new()}
+				<ShortcutHint
+					id="page.create"
+					variant="kbd"
+					class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+				/>
 			</Button>
 		</div>
 	</div>
@@ -251,6 +364,8 @@
 					{#each dueSessionGroups as summary (summary.groupId)}
 						<RoutineSessionGroup
 							{summary}
+							selectedId={dueNav.selectedId}
+							onSelect={(id) => dueNav.select(id)}
 							onStartSession={(s) => {
 								runnerSession = s;
 								runnerOpen = true;
@@ -278,6 +393,8 @@
 									<RoutineRow
 										{routine}
 										showCategoryBadge={true}
+										selected={dueNav.isSelected(routine.id)}
+										onSelect={() => dueNav.select(routine.id)}
 										onOpenTimer={(r) => routineTimer.openForRoutine(r)}
 										onEdit={(r) => {
 											editingRoutine = r;
@@ -403,6 +520,7 @@
 				routines={data.routines}
 				groups={data.groups}
 				tags={data.tags}
+				active={activeTab === 'all'}
 				onOpenTimer={(r) => routineTimer.openForRoutine(r)}
 				onEdit={(r) => {
 					editingRoutine = r;

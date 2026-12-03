@@ -5,6 +5,7 @@
     "": {
       "name": "timetrack-ts",
       "dependencies": {
+        "@tanstack/svelte-hotkeys": "^0.27.8",
         "drizzle-orm": "^0.45.4",
         "postgres": "^4.1.1",
         "zod": "^4.6.7",
@@ -337,6 +338,10 @@
     "@tailwindcss/oxide-win32-x64-msvc": ["@tailwindcss/oxide-win32-x64-msvc@4.3.5", "", { "os": "win32", "cpu": "x64" }, "sha512-XiKFfIy1RWe7qK4WqByxNW7Oz1/nkOy8o/BWhHminyV1PmpUd8Eedj5v2A8h2kpqeVlz6xRnwk9Fr/ZXNLcZfg=="],
 
     "@tailwindcss/vite": ["@tailwindcss/vite@4.3.5", "", { "dependencies": { "@tailwindcss/node": "4.3.5", "@tailwindcss/oxide": "4.3.5", "tailwindcss": "4.3.5" }, "peerDependencies": { "vite": "^5.2.0 || ^6 || ^7 || ^8" } }, "sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ=="],
+
+    "@tanstack/hotkeys": ["@tanstack/hotkeys@0.41.2", "", {}, "sha512-Ugbe47vfT53FP0c2rHesJekBs5LUoA/hQ0BQfiZW38Mili6gPwpWSvlUAGs8OqLJPpf5Cm1zyVPZ4i4yAouAcg=="],
+
+    "@tanstack/svelte-hotkeys": ["@tanstack/svelte-hotkeys@0.27.8", "", { "dependencies": { "@tanstack/hotkeys": "0.41.2" }, "peerDependencies": { "svelte": "^5.40.0" } }, "sha512-gpa6suV0Aaa6H+sbEXXmKDEDKZBoZzKJZr8hFyJTd/2h4VRVGJQcsQ1b8r4Tq2q6qaXjHu2t7cXO8Q5lFEAyXA=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 

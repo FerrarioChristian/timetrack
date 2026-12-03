@@ -14,6 +14,7 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { formatMinutes } from '#lib/utils/duration.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
@@ -233,6 +234,9 @@
 							<ContextMenu.Item onclick={() => onAddForDate(day.date, '', 'WORK_BLOCK')}>
 								<Briefcase class="size-4" />
 								New {m.calendar_type_work_target()}
+								<ContextMenu.Shortcut>
+									<ShortcutHint id="page.create" variant="menu" />
+								</ContextMenu.Shortcut>
 							</ContextMenu.Item>
 							<ContextMenu.Item onclick={() => onAddForDate(day.date, '', 'TODO')}>
 								<ListTodo class="size-4" />
