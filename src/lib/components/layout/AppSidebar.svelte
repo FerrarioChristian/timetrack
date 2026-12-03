@@ -66,9 +66,9 @@
 					{#snippet child({ props })}
 						<a href="/" {...props}>
 							<div
-								class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+								class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"
 							>
-								<DiemLogo class="size-4" />
+								<DiemLogo class="size-6!" />
 							</div>
 							<div class="grid flex-1 text-left text-sm leading-tight">
 								<span class="truncate font-semibold tracking-tight">{m.app_name()}</span>
