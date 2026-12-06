@@ -11,16 +11,14 @@
 	viewBox="0 0 24 24"
 	fill="none"
 	stroke="currentColor"
-	stroke-width="2.3"
+	stroke-width="2"
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	class={className}
 	aria-hidden="true"
 >
-	<!-- Geometric D formed as a sun/dial arc -->
-	<path d="M6 4v16" />
-	<path d="M6 4h4.5a8 8 0 0 1 0 16H6" />
-	<!-- Focal point / clock center -->
-	<circle cx="11.5" cy="12" r="1.5" fill="currentColor" stroke="none" />
-	<path d="M11.5 12l2.8-2.8" />
+	<path d="M8 2v4" />
+	<path d="M16 2v4" />
+	<rect x="3" y="4" width="18" height="18" rx="2" />
+	<path d="M12 10v4l3 2" />
 </svg>
