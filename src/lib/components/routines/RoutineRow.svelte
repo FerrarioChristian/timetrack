@@ -16,13 +16,11 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
-	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
@@ -61,6 +59,7 @@
 	let activeTimer = $derived(routineTimer.getTimer(routine.id));
 
 	let completeForm: HTMLFormElement | undefined = $state();
+	let completing = $state(false);
 	let postponeForm: HTMLFormElement | undefined = $state();
 	let skipForm: HTMLFormElement | undefined = $state();
 	let pullForm: HTMLFormElement | undefined = $state();
@@ -175,24 +174,34 @@
 						bind:this={completeForm}
 						method="POST"
 						action="{actionPrefix}?/complete"
-						use:enhance={() => {
+						use:enhance={({ cancel }) => {
+							if (completing) {
+								cancel();
+								return;
+							}
+							completing = true;
 							const routineId = routine.id;
 							const routineName = routine.name;
 							return async ({ result, update }) => {
-								if (result.type === 'success') {
-									toastWithUndo(
-										`Completed "${routineName}"`,
-										() => postJson(`/api/routines/${routineId}/undo`),
-										{ undoSuccessMessage: `Undid "${routineName}"` }
-									);
+								try {
+									if (result.type === 'success') {
+										toastWithUndo(
+											`Completed "${routineName}"`,
+											() => postJson(`/api/routines/${routineId}/undo`),
+											{ undoSuccessMessage: `Undid "${routineName}"` }
+										);
+									}
+									await update();
+								} finally {
+									completing = false;
 								}
-								await update();
 							};
 						}}
 					>
 						<input type="hidden" name="id" value={routine.id} />
 						<Button
 							type="submit"
+							disabled={completing}
 							variant="outline"
 							size="icon-sm"
 							class="mt-0.5 rounded-full border-emerald-500/40 text-emerald-600 hover:bg-emerald-500 hover:text-white dark:text-emerald-400"
@@ -379,7 +388,14 @@
 			<Timer class="size-4" />
 			{m.routines_timer()}
 			<ContextMenu.Shortcut>
-				<ShortcutHint id="workspace.timer" variant="menu" />
+				<ShortcutHint id="routines.openTimer" variant="menu" />
+			</ContextMenu.Shortcut>
+		</ContextMenu.Item>
+		<ContextMenu.Item onclick={() => void routineTimer.startDirect(routine, 'countdown')}>
+			<Clock class="size-4 text-amber-500" />
+			Start countdown
+			<ContextMenu.Shortcut>
+				<ShortcutHint id="workspace.countdown" variant="menu" />
 			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => goto(`/routines/${routine.id}`)}>
@@ -440,30 +456,12 @@
 	</ContextMenu.Content>
 </ContextMenu.Root>
 
-<Dialog.Root bind:open={postponeDialogOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Postpone "{routine.name}"</Dialog.Title>
-			<Dialog.Description>
-				Choose the date when this routine should next become due. Once completed on that day, its
-				cycle will continue from there.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Next due date</Label>
-			<DatePicker bind:value={postponeUntilDate} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeDialogOpen = false)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeUntilDate}
-				onclick={() => submitPostpone(postponeUntilDate)}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+<DatePromptDialog
+	open={postponeDialogOpen}
+	title={`Postpone "${routine.name}"`}
+	description="Choose the date when this routine should next become due. Once completed on that day, its cycle will continue from there."
+	label="Next due date"
+	bind:value={postponeUntilDate}
+	onSubmit={() => submitPostpone(postponeUntilDate)}
+	onClose={() => (postponeDialogOpen = false)}
+/>

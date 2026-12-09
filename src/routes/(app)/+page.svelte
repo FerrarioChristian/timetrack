@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { SvelteSet } from 'svelte/reactivity';
 	import Play from '@lucide/svelte/icons/play';
 	import Square from '@lucide/svelte/icons/square';
 	import Timer from '@lucide/svelte/icons/timer';
@@ -25,8 +26,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
-	import DatePicker from '#lib/components/shared/DatePicker.svelte';
-	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
+	import TimePromptDialog from '#lib/components/shared/TimePromptDialog.svelte';
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
 	import ActiveSessionsStrip from '#lib/components/dashboard/ActiveSessionsStrip.svelte';
 	import TodayAgendaRow from '#lib/components/dashboard/TodayAgendaRow.svelte';
@@ -36,12 +37,13 @@
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { addDays } from '#lib/utils/date.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
-	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { postFormAction, postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
+	import { focusInputAfterOpen, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import type { RoutineSessionSummary } from '#lib/server/services/routine.service.js';
 	import type {
 		QuickStartActivityView,
@@ -69,6 +71,8 @@
 	let logDurationTarget = $state<TodayAgendaItem | null>(null);
 	let logDurationMinutes = $state(10);
 	let logDurationNotes = $state('');
+	let logDurationMinInputEl = $state<HTMLInputElement | null>(null);
+	let logDurationFormEl = $state<HTMLFormElement | undefined>(undefined);
 
 	let changeTimeTarget = $state<TodayAgendaItem | null>(null);
 	let changeTimeValue = $state('');
@@ -76,31 +80,7 @@
 	let postponeDateTarget = $state<TodayAgendaItem | null>(null);
 	let postponeDateValue = $state('');
 
-	// Hidden progressive-enhancement forms
-	let completeRoutineForm: HTMLFormElement | undefined = $state();
-	let completeRoutineId = $state('');
-	let completeRoutineTitle = $state('');
-	let completeRoutineDurationSec = $state('');
-	let completeRoutineNotes = $state('');
-
-	let postponeRoutineForm: HTMLFormElement | undefined = $state();
-	let postponeRoutineId = $state('');
-	let postponeRoutineTitle = $state('');
-	let postponeRoutineUntilDate = $state('');
-
-	let skipRoutineForm: HTMLFormElement | undefined = $state();
-	let skipRoutineId = $state('');
-	let skipRoutineTitle = $state('');
-
-	let toggleTodoForm: HTMLFormElement | undefined = $state();
-	let toggleTodoId = $state('');
-	let toggleTodoTitle = $state('');
-	let toggleTodoWasDone = $state(false);
-
-	let togglePlanForm: HTMLFormElement | undefined = $state();
-	let togglePlanId = $state('');
-	let togglePlanTitle = $state('');
-	let togglePlanWasDone = $state(false);
+	const pendingAgendaIds = new SvelteSet<string>();
 
 	let formattedToday = $derived(
 		new Intl.DateTimeFormat('en-US', {
@@ -111,6 +91,7 @@
 	);
 
 	function matchesAgendaFilters(item: TodayAgendaItem): boolean {
+		if (pendingAgendaIds.has(item.id)) return false;
 		if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(item.focusLevel)) {
 			return false;
 		}
@@ -152,8 +133,8 @@
 	}
 
 	function handleToggleAgendaTimer(item: TodayAgendaItem) {
-		if (item.kind === 'ROUTINE') {
-			handleOpenRoutineTimer(item);
+		if (item.kind === 'ROUTINE' && item.routine) {
+			void routineTimer.startDirect(item.routine, 'stopwatch');
 			return;
 		}
 		if (item.kind === 'PLAN' && item.planItemId) {
@@ -185,6 +166,32 @@
 		}
 	}
 
+	function handleStartAgendaCountdown(item: TodayAgendaItem) {
+		if (item.kind === 'ROUTINE' && item.routine) {
+			void routineTimer.startDirect(item.routine, 'countdown');
+			return;
+		}
+		if (item.kind === 'PLAN' && item.planItemId) {
+			void pomodoro.startDirect({
+				planItemId: item.planItemId,
+				activityId: item.activityId,
+				activityName: item.title,
+				focusLevel: item.focusLevel,
+				defaultMinutes: item.estimatedMinutes ?? 25
+			});
+			return;
+		}
+		if (item.activityId) {
+			void pomodoro.startDirect({
+				activityId: item.activityId,
+				activityName: item.activityName ?? item.title,
+				focusLevel: item.focusLevel,
+				preselectedTodoId: item.todoId,
+				defaultMinutes: item.estimatedMinutes ?? 25
+			});
+		}
+	}
+
 	const agendaNav = createListNavigation({
 		getItems: () => selectableAgendaItems,
 		getId: (item) => item.id,
@@ -202,6 +209,22 @@
 			'today.timer': {
 				run: () => {
 					if (agendaNav.selectedItem) handleToggleAgendaTimer(agendaNav.selectedItem);
+				},
+				when: () => {
+					const item = agendaNav.selectedItem;
+					return Boolean(item && (item.kind === 'ROUTINE' || item.activityId || item.planItemId));
+				}
+			},
+			'today.openTimer': {
+				run: () => {
+					if (agendaNav.selectedItem) handleOpenRoutineTimer(agendaNav.selectedItem);
+				},
+				when: () =>
+					Boolean(agendaNav.selectedItem?.kind === 'ROUTINE' && agendaNav.selectedItem.routine)
+			},
+			'today.countdown': {
+				run: () => {
+					if (agendaNav.selectedItem) handleStartAgendaCountdown(agendaNav.selectedItem);
 				},
 				when: () => {
 					const item = agendaNav.selectedItem;
@@ -299,24 +322,82 @@
 		data.today.completedTodosToday.length + data.today.completedRoutinesToday.length
 	);
 
+	async function runOptimisticAgendaMutation(
+		item: TodayAgendaItem,
+		mutate: () => Promise<boolean>,
+		onSuccessToast: () => void,
+		errorMessage: string
+	) {
+		if (pendingAgendaIds.has(item.id)) return;
+		pendingAgendaIds.add(item.id);
+		try {
+			const ok = await mutate();
+			if (ok) {
+				await invalidateAll();
+				onSuccessToast();
+			} else {
+				toast.error(errorMessage);
+			}
+		} catch {
+			toast.error(errorMessage);
+		} finally {
+			pendingAgendaIds.delete(item.id);
+		}
+	}
+
 	// Handlers
 	function handleCompleteItem(item: TodayAgendaItem) {
 		if (item.kind === 'ROUTINE' && item.routineId) {
-			completeRoutineId = item.routineId;
-			completeRoutineTitle = item.title;
-			completeRoutineDurationSec = '';
-			completeRoutineNotes = '';
-			queueMicrotask(() => completeRoutineForm?.requestSubmit());
+			const routineId = item.routineId;
+			void runOptimisticAgendaMutation(
+				item,
+				() => postJson(`/api/routines/${routineId}/complete`),
+				() =>
+					toastWithUndo(
+						`Completed "${item.title}"`,
+						() => postJson(`/api/routines/${routineId}/undo`),
+						{
+							undoSuccessMessage: `Undid "${item.title}"`
+						}
+					),
+				'Could not complete routine'
+			);
 		} else if (item.kind === 'TODO' && item.todoId) {
-			toggleTodoId = item.todoId;
-			toggleTodoTitle = item.title;
-			toggleTodoWasDone = item.completed;
-			queueMicrotask(() => toggleTodoForm?.requestSubmit());
+			const todoId = item.todoId;
+			const wasDone = item.completed;
+			void runOptimisticAgendaMutation(
+				item,
+				() => postJson(`/api/todos/${todoId}/toggle`),
+				() =>
+					toastWithUndo(
+						wasDone ? `Reopened "${item.title}"` : `Completed "${item.title}"`,
+						() => postJson(`/api/todos/${todoId}/toggle`),
+						{
+							undoSuccessMessage: wasDone
+								? `Marked "${item.title}" done again`
+								: `Reopened "${item.title}"`
+						}
+					),
+				'Could not update to-do'
+			);
 		} else if (item.kind === 'PLAN' && item.planItemId) {
-			togglePlanId = item.planItemId;
-			togglePlanTitle = item.title;
-			togglePlanWasDone = item.completed;
-			queueMicrotask(() => togglePlanForm?.requestSubmit());
+			const planItemId = item.planItemId;
+			const wasDone = item.completed;
+			void runOptimisticAgendaMutation(
+				item,
+				() => postJson(`/api/plan-items/${planItemId}/toggle`),
+				() =>
+					toastWithUndo(
+						wasDone ? `Reopened "${item.title}"` : `Completed "${item.title}"`,
+						() => postJson(`/api/plan-items/${planItemId}/toggle`),
+						{
+							undoSuccessMessage: wasDone
+								? `Marked "${item.title}" done again`
+								: `Reopened "${item.title}"`
+						}
+					),
+				'Could not update item'
+			);
 		}
 	}
 
@@ -328,12 +409,28 @@
 
 	function submitLogDuration() {
 		if (!logDurationTarget?.routineId) return;
-		completeRoutineId = logDurationTarget.routineId;
-		completeRoutineTitle = logDurationTarget.title;
-		completeRoutineDurationSec = String(Math.max(1, Math.round(logDurationMinutes)) * 60);
-		completeRoutineNotes = logDurationNotes.trim();
+		const target = logDurationTarget;
+		const routineId = target.routineId!;
+		const actualDurationSeconds = Math.max(1, Math.round(logDurationMinutes)) * 60;
+		const notes = logDurationNotes.trim() || null;
 		logDurationTarget = null;
-		queueMicrotask(() => completeRoutineForm?.requestSubmit());
+		void runOptimisticAgendaMutation(
+			target,
+			() =>
+				postJson(`/api/routines/${routineId}/complete`, {
+					actualDurationSeconds,
+					notes
+				}),
+			() =>
+				toastWithUndo(
+					`Completed "${target.title}"`,
+					() => postJson(`/api/routines/${routineId}/undo`),
+					{
+						undoSuccessMessage: `Undid "${target.title}"`
+					}
+				),
+			'Could not complete routine'
+		);
 	}
 
 	function handleOpenRoutineTimer(item: TodayAgendaItem) {
@@ -408,54 +505,62 @@
 
 	async function rescheduleItemToDate(item: TodayAgendaItem, targetDate: string, label: string) {
 		if (item.kind === 'ROUTINE' && item.routineId) {
-			postponeRoutineId = item.routineId;
-			postponeRoutineTitle = item.title;
-			postponeRoutineUntilDate = targetDate;
+			const routineId = item.routineId;
 			postponeDateTarget = null;
-			queueMicrotask(() => postponeRoutineForm?.requestSubmit());
+			await runOptimisticAgendaMutation(
+				item,
+				() => postFormAction('?/postpone', { id: routineId, untilDate: targetDate }),
+				() =>
+					toastWithUndo(
+						targetDate === addDays(data.today.todayStr, 1)
+							? `Postponed "${item.title}" to tomorrow`
+							: `Postponed "${item.title}" until ${targetDate}`,
+						() => postJson(`/api/routines/${routineId}/clear-schedule`),
+						{ undoSuccessMessage: `Restored "${item.title}" to today` }
+					),
+				'Could not postpone routine'
+			);
 			return;
 		}
 
 		if (item.kind === 'TODO' && item.todoId) {
+			const todoId = item.todoId;
 			const prevDate = item.plannedDate;
-			const ok = await postJson(`/api/todos/${item.todoId}/reschedule`, {
-				plannedDate: targetDate
-			});
-			if (ok) {
-				postponeDateTarget = null;
-				await invalidateAll();
-				toastWithUndo(
-					`Moved "${item.title}" to ${label}`,
-					() => postJson(`/api/todos/${item.todoId}/reschedule`, { plannedDate: prevDate }),
-					{ undoSuccessMessage: `Restored "${item.title}"` }
-				);
-			} else {
-				toast.error('Could not reschedule todo');
-			}
+			postponeDateTarget = null;
+			await runOptimisticAgendaMutation(
+				item,
+				() => postJson(`/api/todos/${todoId}/reschedule`, { plannedDate: targetDate }),
+				() =>
+					toastWithUndo(
+						`Moved "${item.title}" to ${label}`,
+						() => postJson(`/api/todos/${todoId}/reschedule`, { plannedDate: prevDate }),
+						{ undoSuccessMessage: `Restored "${item.title}"` }
+					),
+				'Could not reschedule todo'
+			);
 			return;
 		}
 
 		if (item.kind === 'PLAN' && item.planItemId) {
+			const planItemId = item.planItemId;
 			const prevDate = item.plannedDate ?? data.today.todayStr;
-			const ok = await postJson(`/api/plan-items/${item.planItemId}/reschedule`, {
-				date: targetDate
-			});
-			if (ok) {
-				postponeDateTarget = null;
-				await invalidateAll();
-				toastWithUndo(
-					`Moved "${item.title}" to ${label}`,
-					() => postJson(`/api/plan-items/${item.planItemId}/reschedule`, { date: prevDate }),
-					{ undoSuccessMessage: `Restored "${item.title}"` }
-				);
-			} else {
-				toast.error('Could not reschedule item');
-			}
+			postponeDateTarget = null;
+			await runOptimisticAgendaMutation(
+				item,
+				() => postJson(`/api/plan-items/${planItemId}/reschedule`, { date: targetDate }),
+				() =>
+					toastWithUndo(
+						`Moved "${item.title}" to ${label}`,
+						() => postJson(`/api/plan-items/${planItemId}/reschedule`, { date: prevDate }),
+						{ undoSuccessMessage: `Restored "${item.title}"` }
+					),
+				'Could not reschedule item'
+			);
 		}
 	}
 
 	function handlePostponeTomorrow(item: TodayAgendaItem) {
-		rescheduleItemToDate(item, addDays(data.today.todayStr, 1), 'tomorrow');
+		void rescheduleItemToDate(item, addDays(data.today.todayStr, 1), 'tomorrow');
 	}
 
 	function handleOpenPostponeDate(item: TodayAgendaItem) {
@@ -465,9 +570,18 @@
 
 	function handleSkipRoutine(item: TodayAgendaItem) {
 		if (!item.routineId) return;
-		skipRoutineId = item.routineId;
-		skipRoutineTitle = item.title;
-		queueMicrotask(() => skipRoutineForm?.requestSubmit());
+		const routineId = item.routineId;
+		void runOptimisticAgendaMutation(
+			item,
+			() => postFormAction('?/skip', { id: routineId }),
+			() =>
+				toastWithUndo(
+					`Skipped occurrence of "${item.title}"`,
+					() => postJson(`/api/routines/${routineId}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${item.title}"` }
+				),
+			'Could not skip routine'
+		);
 	}
 
 	async function undoRoutineCompletion(routineId: string, routineName: string) {
@@ -509,133 +623,6 @@
 <svelte:head>
 	<title>{m.today_title()} · {m.app_name()}</title>
 </svelte:head>
-
-<form
-	bind:this={completeRoutineForm}
-	method="POST"
-	action="?/complete"
-	class="hidden"
-	use:enhance={() => {
-		const id = completeRoutineId;
-		const title = completeRoutineTitle;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(`Completed "${title}"`, () => postJson(`/api/routines/${id}/undo`), {
-					undoSuccessMessage: `Undid "${title}"`
-				});
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="id" value={completeRoutineId} />
-	{#if completeRoutineDurationSec}
-		<input type="hidden" name="actualDurationSeconds" value={completeRoutineDurationSec} />
-	{/if}
-	{#if completeRoutineNotes}
-		<input type="hidden" name="notes" value={completeRoutineNotes} />
-	{/if}
-</form>
-
-<form
-	bind:this={postponeRoutineForm}
-	method="POST"
-	action="?/postpone"
-	class="hidden"
-	use:enhance={() => {
-		const id = postponeRoutineId;
-		const title = postponeRoutineTitle;
-		const untilDate = postponeRoutineUntilDate;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(
-					untilDate
-						? `Postponed "${title}" until ${untilDate}`
-						: `Postponed "${title}" to tomorrow`,
-					() => postJson(`/api/routines/${id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${title}" to today` }
-				);
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="id" value={postponeRoutineId} />
-	{#if postponeRoutineUntilDate}
-		<input type="hidden" name="untilDate" value={postponeRoutineUntilDate} />
-	{/if}
-</form>
-
-<form
-	bind:this={skipRoutineForm}
-	method="POST"
-	action="?/skip"
-	class="hidden"
-	use:enhance={() => {
-		const id = skipRoutineId;
-		const title = skipRoutineTitle;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(
-					`Skipped occurrence of "${title}"`,
-					() => postJson(`/api/routines/${id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${title}"` }
-				);
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="id" value={skipRoutineId} />
-</form>
-
-<form
-	bind:this={toggleTodoForm}
-	method="POST"
-	action="?/toggleTodo"
-	class="hidden"
-	use:enhance={() => {
-		const id = toggleTodoId;
-		const title = toggleTodoTitle;
-		const wasDone = toggleTodoWasDone;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(
-					wasDone ? `Reopened "${title}"` : `Completed "${title}"`,
-					() => postJson(`/api/todos/${id}/toggle`),
-					{ undoSuccessMessage: wasDone ? `Marked "${title}" done again` : `Reopened "${title}"` }
-				);
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="todoId" value={toggleTodoId} />
-</form>
-
-<form
-	bind:this={togglePlanForm}
-	method="POST"
-	action="?/togglePlanItem"
-	class="hidden"
-	use:enhance={() => {
-		const id = togglePlanId;
-		const title = togglePlanTitle;
-		const wasDone = togglePlanWasDone;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(
-					wasDone ? `Reopened "${title}"` : `Completed "${title}"`,
-					() => postJson(`/api/plan-items/${id}/toggle`),
-					{ undoSuccessMessage: wasDone ? `Marked "${title}" done again` : `Reopened "${title}"` }
-				);
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="id" value={togglePlanId} />
-</form>
 
 <div class="space-y-5">
 	<DailyBudgetCard
@@ -721,6 +708,7 @@
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}
+									onStartCountdown={handleStartAgendaCountdown}
 									onRunGroup={handleRunGroup}
 									onChangeTime={handleOpenChangeTime}
 									onPostponeTomorrow={handlePostponeTomorrow}
@@ -753,6 +741,7 @@
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}
+									onStartCountdown={handleStartAgendaCountdown}
 									onRunGroup={handleRunGroup}
 									onChangeTime={handleOpenChangeTime}
 									onPostponeTomorrow={handlePostponeTomorrow}
@@ -1192,98 +1181,82 @@
 		if (!isOpen) logDurationTarget = null;
 	}}
 >
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			focusInputAfterOpen(() => logDurationMinInputEl, true);
+		}}
+		onkeydown={(e) => submitFormOnModEnter(e, logDurationFormEl)}
+		class="sm:max-w-md"
+	>
 		<Dialog.Header>
 			<Dialog.Title>Complete "{logDurationTarget?.title ?? ''}"</Dialog.Title>
 			<Dialog.Description>
 				Log how long this routine actually took so your stats and estimates stay accurate.
 			</Dialog.Description>
 		</Dialog.Header>
-		<div class="space-y-3 py-2">
-			<div class="space-y-1.5">
-				<Label for="log-dur-min">Actual duration (minutes)</Label>
-				<Input id="log-dur-min" type="number" min={1} max={720} bind:value={logDurationMinutes} />
+		<form
+			bind:this={logDurationFormEl}
+			onsubmit={(e) => {
+				e.preventDefault();
+				submitLogDuration();
+			}}
+			class="space-y-4"
+		>
+			<div class="space-y-3 py-1">
+				<div class="space-y-1.5">
+					<Label for="log-dur-min">Actual duration (minutes)</Label>
+					<Input
+						bind:ref={logDurationMinInputEl}
+						id="log-dur-min"
+						type="number"
+						min={1}
+						max={720}
+						bind:value={logDurationMinutes}
+					/>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="log-dur-notes">Notes ({m.common_optional()})</Label>
+					<Input
+						id="log-dur-notes"
+						maxlength={300}
+						placeholder="Optional note..."
+						bind:value={logDurationNotes}
+					/>
+				</div>
 			</div>
-			<div class="space-y-1.5">
-				<Label for="log-dur-notes">Notes ({m.common_optional()})</Label>
-				<Input
-					id="log-dur-notes"
-					maxlength={300}
-					placeholder="Optional note..."
-					bind:value={logDurationNotes}
-				/>
-			</div>
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (logDurationTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button type="button" onclick={submitLogDuration}>Complete &amp; Log</Button>
-		</Dialog.Footer>
+			<Dialog.Footer>
+				<Button type="button" variant="ghost" onclick={() => (logDurationTarget = null)}>
+					{m.common_cancel()}
+				</Button>
+				<Button type="submit">Complete &amp; Log</Button>
+			</Dialog.Footer>
+		</form>
 	</Dialog.Content>
 </Dialog.Root>
 
-<!-- Dialog: Change time today -->
-<Dialog.Root
+<TimePromptDialog
 	open={changeTimeTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) changeTimeTarget = null;
-	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Set time for "{changeTimeTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>
-				Move this item to another time today, or clear the time to make it flexible.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Time</Label>
-			<TimePicker bind:value={changeTimeValue} placeholder="HH:MM (optional)" class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (changeTimeTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button type="button" onclick={submitChangeTime}>Save time</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	title={`Set time for "${changeTimeTarget?.title ?? ''}"`}
+	description="Move this item to another time today, or clear the time to make it flexible."
+	submitLabel="Save time"
+	bind:value={changeTimeValue}
+	onSubmit={submitChangeTime}
+	onClose={() => (changeTimeTarget = null)}
+/>
 
-<!-- Dialog: Postpone until date -->
-<Dialog.Root
+<DatePromptDialog
 	open={postponeDateTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) postponeDateTarget = null;
+	title={`Postpone "${postponeDateTarget?.title ?? ''}"`}
+	description="Choose the date when this item should next appear."
+	bind:value={postponeDateValue}
+	onSubmit={() => {
+		if (postponeDateTarget && postponeDateValue) {
+			return rescheduleItemToDate(postponeDateTarget, postponeDateValue, postponeDateValue);
+		}
 	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Postpone "{postponeDateTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>Choose the date when this item should next appear.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Target date</Label>
-			<DatePicker bind:value={postponeDateValue} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeDateTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeDateTarget || !postponeDateValue}
-				onclick={() => {
-					if (postponeDateTarget && postponeDateValue) {
-						rescheduleItemToDate(postponeDateTarget, postponeDateValue, postponeDateValue);
-					}
-				}}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	onClose={() => (postponeDateTarget = null)}
+/>
 
 <SessionRunnerDialog
 	bind:open={runnerOpen}

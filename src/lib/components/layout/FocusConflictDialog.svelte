@@ -1,15 +1,23 @@
 <script lang="ts">
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { createModalKeymap } from '#lib/shortcuts/dialog.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
 
+	let confirmBtnEl = $state<HTMLButtonElement | null>(null);
 	let incomingMeta = $derived(
 		timerFlow.pendingStart ? getFocusMeta(timerFlow.pendingStart.focusLevel) : null
 	);
+
+	const handleKeydown = createModalKeymap([
+		{ keys: 'Mod+Enter', run: () => timerFlow.resolveConflict('stop_conflicting') },
+		{ keys: 'R', run: () => timerFlow.resolveConflict('run_both') }
+	]);
 </script>
 
 <AlertDialog.Root
@@ -18,7 +26,13 @@
 		if (!v) timerFlow.cancelConflict();
 	}}
 >
-	<AlertDialog.Content>
+	<AlertDialog.Content
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			confirmBtnEl?.focus();
+		}}
+		onkeydown={handleKeydown}
+	>
 		<AlertDialog.Header>
 			<AlertDialog.Title class="flex items-center gap-2">
 				<AlertTriangle class="size-5 text-amber-500" />
@@ -69,9 +83,15 @@
 			</Button>
 			<Button variant="outline" onclick={() => timerFlow.resolveConflict('run_both')}>
 				Run both anyway
+				<Kbd.Root class="ml-1 hidden sm:inline-flex">R</Kbd.Root>
 			</Button>
-			<Button onclick={() => timerFlow.resolveConflict('stop_conflicting')}>
+			<Button bind:ref={confirmBtnEl} onclick={() => timerFlow.resolveConflict('stop_conflicting')}>
 				Stop active & Start
+				<Kbd.Root
+					class="ml-1 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex"
+				>
+					↵
+				</Kbd.Root>
 			</Button>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

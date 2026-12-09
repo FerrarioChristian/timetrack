@@ -8,9 +8,11 @@
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { createModalKeymap } from '#lib/shortcuts/dialog.js';
 	import { formatClock, formatMinSec } from '#lib/utils/duration.js';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
@@ -45,6 +47,50 @@
 	let formattedClock = $derived(
 		displaySeconds >= 3600 ? formatClock(displaySeconds) : formatMinSec(displaySeconds)
 	);
+	let dialogContentEl = $state<HTMLElement | null>(null);
+
+	function togglePlayback() {
+		if (busy) return;
+		if (!active) {
+			void routineTimer.startSelected();
+		} else if (activeStatus === 'running') {
+			void routineTimer.pause(active.routineId);
+		} else {
+			void routineTimer.resume(active.routineId);
+		}
+	}
+
+	const handleDialogKeydown = createModalKeymap(
+		[
+			{
+				keys: 'Mod+Enter',
+				when: () => !busy,
+				run: () => routine && routineTimer.complete(routine.id)
+			},
+			{
+				keys: ['ArrowLeft', 'H'],
+				when: () => !busy,
+				run: () => routineTimer.setMode('stopwatch')
+			},
+			{
+				keys: ['ArrowRight', 'L'],
+				when: () => !busy,
+				run: () => routineTimer.setMode('countdown')
+			},
+			{
+				keys: ['+', '='],
+				when: () => Boolean(active && mode === 'countdown' && !busy),
+				run: () => active && routineTimer.extendCountdown(active.routineId, 5)
+			},
+			{ keys: 'Space', when: () => !busy, run: togglePlayback },
+			{
+				keys: 'Enter',
+				when: () => Boolean(active && !busy),
+				run: () => routine && routineTimer.complete(routine.id)
+			}
+		],
+		{ when: () => Boolean(routine) }
+	);
 
 	// Notify once when a running routine countdown hits zero while the user is active
 	$effect(() => {
@@ -72,7 +118,16 @@
 </script>
 
 <Dialog.Root bind:open={routineTimer.open}>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content
+		bind:ref={dialogContentEl}
+		tabindex={-1}
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			dialogContentEl?.focus();
+		}}
+		onkeydown={handleDialogKeydown}
+		class="sm:max-w-md"
+	>
 		{#if routine}
 			<Dialog.Header>
 				<div class="flex flex-wrap items-center gap-2">
@@ -171,6 +226,11 @@
 							<Button size="sm" disabled={busy} onclick={() => routineTimer.startSelected()}>
 								<Play class="size-3.5 fill-current" />
 								{m.activities_start()}
+								<Kbd.Root
+									class="ml-0.5 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex"
+								>
+									Space
+								</Kbd.Root>
 							</Button>
 						{:else if activeStatus === 'running'}
 							<Button
@@ -181,6 +241,7 @@
 							>
 								<Pause class="size-3.5" />
 								{m.pomodoro_pause()}
+								<Kbd.Root class="ml-0.5 hidden sm:inline-flex">Space</Kbd.Root>
 							</Button>
 						{:else}
 							<Button
@@ -190,6 +251,11 @@
 							>
 								<Play class="size-3.5 fill-current" />
 								{elapsedSeconds > 0 ? m.pomodoro_resume() : m.activities_start()}
+								<Kbd.Root
+									class="ml-0.5 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex"
+								>
+									Space
+								</Kbd.Root>
 							</Button>
 						{/if}
 
@@ -283,6 +349,9 @@
 					>
 						<Check class="size-4" />
 						{m.routines_quick_complete()}
+						{#if active}
+							<Kbd.Root class="ml-0.5 hidden bg-white/20 text-white sm:inline-flex">↵</Kbd.Root>
+						{/if}
 					</Button>
 				</div>
 			</Dialog.Footer>

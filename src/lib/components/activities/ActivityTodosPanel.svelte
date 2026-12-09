@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { SvelteSet } from 'svelte/reactivity';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Play from '@lucide/svelte/icons/play';
+	import Timer from '@lucide/svelte/icons/timer';
 	import Check from '@lucide/svelte/icons/check';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
@@ -13,16 +15,15 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import { toast } from 'svelte-sonner';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
@@ -30,6 +31,7 @@
 	import { addDays } from '#lib/utils/date.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import type { ActivityTodoView } from '#lib/server/services/todo.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -52,25 +54,43 @@
 	let newTimeSlot = $state<TimeSlot>('FLEXIBLE');
 	let adding = $state(false);
 
-	let openTodos = $derived(todos.filter((t) => t.status !== 'DONE'));
-	let doneTodos = $derived(todos.filter((t) => t.status === 'DONE'));
+	const pendingTodoIds = new SvelteSet<string>();
+
+	let openTodos = $derived(todos.filter((t) => t.status !== 'DONE' && !pendingTodoIds.has(t.id)));
+	let doneTodos = $derived(todos.filter((t) => t.status === 'DONE' && !pendingTodoIds.has(t.id)));
 	let displayedTodos = $derived(showDone ? doneTodos : openTodos);
 
-	let toggleForm: HTMLFormElement | undefined = $state();
-	let toggleTodoId = $state('');
-	let toggleTodoTitle = $state('');
-	let toggleWasDone = $state(false);
 	let deleteForm: HTMLFormElement | undefined = $state();
 	let deleteTodoId = $state('');
 
 	let postponeTarget = $state<ActivityTodoView | null>(null);
 	let postponeDate = $state('');
 
-	function triggerToggle(todo: ActivityTodoView) {
-		toggleTodoId = todo.id;
-		toggleTodoTitle = todo.title;
-		toggleWasDone = todo.status === 'DONE';
-		queueMicrotask(() => toggleForm?.requestSubmit());
+	async function triggerToggle(todo: ActivityTodoView) {
+		if (pendingTodoIds.has(todo.id)) return;
+		const wasDone = todo.status === 'DONE';
+		pendingTodoIds.add(todo.id);
+		try {
+			const ok = await postJson(`/api/todos/${todo.id}/toggle`);
+			if (ok) {
+				await invalidateAll();
+				toastWithUndo(
+					wasDone ? `Reopened "${todo.title}"` : `Completed "${todo.title}"`,
+					() => postJson(`/api/todos/${todo.id}/toggle`),
+					{
+						undoSuccessMessage: wasDone
+							? `Marked "${todo.title}" done again`
+							: `Reopened "${todo.title}"`
+					}
+				);
+			} else {
+				toast.error('Could not update to-do');
+			}
+		} catch {
+			toast.error('Could not update to-do');
+		} finally {
+			pendingTodoIds.delete(todo.id);
+		}
 	}
 
 	function triggerDelete(id: string) {
@@ -110,6 +130,16 @@
 		});
 	}
 
+	function startTodoCountdown(todo: ActivityTodoView) {
+		void pomodoro.startDirect({
+			activityId,
+			activityName,
+			focusLevel: todo.focusLevel ?? activityFocusLevel,
+			preselectedTodoId: todo.id,
+			defaultMinutes: todo.estimatedMinutes ?? 25
+		});
+	}
+
 	const todoNav = createListNavigation({
 		getItems: () => displayedTodos,
 		getId: (t) => t.id,
@@ -131,7 +161,7 @@
 	useShortcuts(
 		{
 			'today.complete': () => {
-				if (todoNav.selectedItem) triggerToggle(todoNav.selectedItem);
+				if (todoNav.selectedItem) void triggerToggle(todoNav.selectedItem);
 			},
 			'workspace.timer': {
 				run: () => {
@@ -143,6 +173,12 @@
 						todoNav.selectedItem.status !== 'DONE' &&
 						activeTodoId !== todoNav.selectedItem.id
 					)
+			},
+			'workspace.countdown': {
+				run: () => {
+					if (todoNav.selectedItem) startTodoCountdown(todoNav.selectedItem);
+				},
+				when: () => Boolean(todoNav.selectedItem && todoNav.selectedItem.status !== 'DONE')
 			},
 			'today.postponeTomorrow': {
 				run: () => {
@@ -165,30 +201,6 @@
 		{ when: () => todoNav.selectedItem !== null }
 	);
 </script>
-
-<form
-	bind:this={toggleForm}
-	method="POST"
-	action="?/toggleTodo"
-	class="hidden"
-	use:enhance={() => {
-		const id = toggleTodoId;
-		const title = toggleTodoTitle;
-		const wasDone = toggleWasDone;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				toastWithUndo(
-					wasDone ? `Reopened "${title}"` : `Completed "${title}"`,
-					() => postJson(`/api/todos/${id}/toggle`),
-					{ undoSuccessMessage: wasDone ? `Marked "${title}" done again` : `Reopened "${title}"` }
-				);
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="todoId" value={toggleTodoId} />
-</form>
 
 <form
 	bind:this={deleteForm}
@@ -463,6 +475,15 @@
 								</ContextMenu.Shortcut>
 							</ContextMenu.Item>
 						{/if}
+						{#if todo.status !== 'DONE'}
+							<ContextMenu.Item onclick={() => startTodoCountdown(todo)}>
+								<Timer class="size-4 text-amber-500" />
+								{m.activities_pomodoro()}
+								<ContextMenu.Shortcut>
+									<ShortcutHint id="workspace.countdown" variant="menu" />
+								</ContextMenu.Shortcut>
+							</ContextMenu.Item>
+						{/if}
 						<ContextMenu.Item onclick={() => triggerToggle(todo)}>
 							{#if todo.status === 'DONE'}
 								<RotateCcw class="size-4" />
@@ -516,36 +537,16 @@
 	{/if}
 </section>
 
-<Dialog.Root
+<DatePromptDialog
 	open={postponeTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) postponeTarget = null;
+	title={`Reschedule "${postponeTarget?.title ?? ''}"`}
+	description="Choose the planned date for this todo."
+	label="Planned date"
+	bind:value={postponeDate}
+	onSubmit={() => {
+		if (postponeTarget && postponeDate) {
+			return rescheduleTodoTo(postponeTarget, postponeDate, postponeDate);
+		}
 	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Reschedule "{postponeTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>Choose the planned date for this todo.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Planned date</Label>
-			<DatePicker bind:value={postponeDate} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeTarget || !postponeDate}
-				onclick={() => {
-					if (postponeTarget && postponeDate) {
-						rescheduleTodoTo(postponeTarget, postponeDate, postponeDate);
-					}
-				}}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	onClose={() => (postponeTarget = null)}
+/>

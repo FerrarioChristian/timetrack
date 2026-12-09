@@ -2,6 +2,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Square from '@lucide/svelte/icons/square';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -9,6 +10,8 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import { isMacPlatform } from '#lib/shortcuts/format.js';
+	import { focusInputAfterOpen, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { formatClock } from '#lib/utils/duration.js';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
@@ -20,6 +23,9 @@
 	let nextTodoTitle = $state('');
 	let nextTodoPlannedDate = $state('');
 	let nextTodoEstimatedMinutes = $state('');
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
+	let notesEl = $state<HTMLTextAreaElement | null>(null);
+	let modSymbol = $derived(typeof document !== 'undefined' && isMacPlatform() ? '⌘↵' : 'Ctrl↵');
 
 	$effect(() => {
 		if (!timerFlow.wrapUpDialogOpen) return;
@@ -57,7 +63,14 @@
 </script>
 
 <Dialog.Root bind:open={timerFlow.wrapUpDialogOpen}>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			focusInputAfterOpen(() => notesEl);
+		}}
+		onkeydown={(e) => submitFormOnModEnter(e, formEl)}
+		class="sm:max-w-lg"
+	>
 		{#if timerFlow.stoppingSession}
 			<Dialog.Header>
 				<div class="flex items-center justify-between gap-2 pr-6">
@@ -74,10 +87,11 @@
 				</Dialog.Description>
 			</Dialog.Header>
 
-			<form onsubmit={handleSave} class="space-y-4 pt-1">
+			<form bind:this={formEl} onsubmit={handleSave} class="space-y-4 pt-1">
 				<div class="space-y-1.5">
 					<Label for="wrap-notes">{m.session_wrap_notes_label()}</Label>
 					<Textarea
+						bind:ref={notesEl}
 						id="wrap-notes"
 						rows={2}
 						maxlength={1000}
@@ -164,6 +178,11 @@
 					<Button type="submit" disabled={timerFlow.busy}>
 						<Check class="size-4" />
 						{m.session_wrap_save_stop()}
+						<Kbd.Root
+							class="ml-0.5 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex"
+						>
+							{modSymbol}
+						</Kbd.Root>
 					</Button>
 				</Dialog.Footer>
 			</form>

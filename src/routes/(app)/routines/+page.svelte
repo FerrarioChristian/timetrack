@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto, invalidateAll, replaceState } from '$app/navigation';
+	import { SvelteSet } from 'svelte/reactivity';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Layers from '@lucide/svelte/icons/layers';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
@@ -26,7 +27,7 @@
 	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { FOCUS_LEVEL_META, type FocusLevel } from '#lib/utils/focus.js';
-	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { postFormAction, postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
@@ -85,6 +86,7 @@
 		if (selectedGroupId === '__standalone__') return [];
 		const q = searchQuery.trim().toLowerCase();
 		const matches = (r: RoutineView) => {
+			if (pendingRoutineIds.has(r.id)) return false;
 			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(r.focusLevel)) {
 				return false;
 			}
@@ -99,7 +101,14 @@
 		return data.sessionSummaries
 			.filter((s) => selectedGroupId === 'all' || s.groupId === selectedGroupId)
 			.map((s) => {
-				if (selectedFocusLevels.length === 0 && selectedTagId === 'all' && !q) return s;
+				if (
+					pendingRoutineIds.size === 0 &&
+					selectedFocusLevels.length === 0 &&
+					selectedTagId === 'all' &&
+					!q
+				) {
+					return s;
+				}
 				const filteredDue = s.dueRoutines.filter(matches);
 				const filteredUpcoming = s.upcomingSoonRoutines.filter(matches);
 				return {
@@ -117,6 +126,7 @@
 		if (selectedGroupId !== 'all' && selectedGroupId !== '__standalone__') return [];
 		const q = searchQuery.trim().toLowerCase();
 		return data.standaloneDueRoutines.filter((r) => {
+			if (pendingRoutineIds.has(r.id)) return false;
 			if (selectedFocusLevels.length > 0 && !selectedFocusLevels.includes(r.focusLevel)) {
 				return false;
 			}
@@ -165,16 +175,39 @@
 		return list;
 	});
 
-	let shortcutActionForm: HTMLFormElement | undefined = $state();
-	let shortcutActionType = $state<'complete' | 'postpone'>('complete');
-	let shortcutRoutineId = $state('');
-	let shortcutRoutineName = $state('');
+	const pendingRoutineIds = new SvelteSet<string>();
 
-	function triggerSelectedRoutineAction(type: 'complete' | 'postpone', routine: RoutineView) {
-		shortcutActionType = type;
-		shortcutRoutineId = routine.id;
-		shortcutRoutineName = routine.name;
-		queueMicrotask(() => shortcutActionForm?.requestSubmit());
+	async function triggerSelectedRoutineAction(type: 'complete' | 'postpone', routine: RoutineView) {
+		if (pendingRoutineIds.has(routine.id)) return;
+		pendingRoutineIds.add(routine.id);
+		try {
+			const ok =
+				type === 'complete'
+					? await postJson(`/api/routines/${routine.id}/complete`)
+					: await postFormAction('?/postpone', { id: routine.id });
+			if (ok) {
+				await invalidateAll();
+				if (type === 'complete') {
+					toastWithUndo(
+						`Completed "${routine.name}"`,
+						() => postJson(`/api/routines/${routine.id}/undo`),
+						{ undoSuccessMessage: `Undid "${routine.name}"` }
+					);
+				} else {
+					toastWithUndo(
+						`Postponed "${routine.name}" to tomorrow`,
+						() => postJson(`/api/routines/${routine.id}/clear-schedule`),
+						{ undoSuccessMessage: `Restored "${routine.name}" to today` }
+					);
+				}
+			} else {
+				toast.error(`Could not ${type} routine`);
+			}
+		} catch {
+			toast.error(`Could not ${type} routine`);
+		} finally {
+			pendingRoutineIds.delete(routine.id);
+		}
 	}
 
 	const dueNav = createListNavigation({
@@ -199,10 +232,16 @@
 	useShortcuts(
 		{
 			'workspace.timer': () => {
+				if (dueNav.selectedItem) void routineTimer.startDirect(dueNav.selectedItem, 'stopwatch');
+			},
+			'routines.openTimer': () => {
 				if (dueNav.selectedItem) routineTimer.openForRoutine(dueNav.selectedItem);
 			},
+			'workspace.countdown': () => {
+				if (dueNav.selectedItem) void routineTimer.startDirect(dueNav.selectedItem, 'countdown');
+			},
 			'routines.complete': () => {
-				if (dueNav.selectedItem) triggerSelectedRoutineAction('complete', dueNav.selectedItem);
+				if (dueNav.selectedItem) void triggerSelectedRoutineAction('complete', dueNav.selectedItem);
 			},
 			'workspace.edit': () => {
 				if (dueNav.selectedItem) {
@@ -212,7 +251,9 @@
 			},
 			'routines.postpone': {
 				run: () => {
-					if (dueNav.selectedItem) triggerSelectedRoutineAction('postpone', dueNav.selectedItem);
+					if (dueNav.selectedItem) {
+						void triggerSelectedRoutineAction('postpone', dueNav.selectedItem);
+					}
 				},
 				when: () => Boolean(dueNav.selectedItem?.isDueOrOverdue)
 			}
@@ -224,36 +265,6 @@
 <svelte:head>
 	<title>{m.routines_title()} · {m.app_name()}</title>
 </svelte:head>
-
-<form
-	bind:this={shortcutActionForm}
-	method="POST"
-	action={`?/${shortcutActionType}`}
-	class="hidden"
-	use:enhance={() => {
-		const action = shortcutActionType;
-		const id = shortcutRoutineId;
-		const name = shortcutRoutineName;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				if (action === 'complete') {
-					toastWithUndo(`Completed "${name}"`, () => postJson(`/api/routines/${id}/undo`), {
-						undoSuccessMessage: `Undid "${name}"`
-					});
-				} else {
-					toastWithUndo(
-						`Postponed "${name}" to tomorrow`,
-						() => postJson(`/api/routines/${id}/clear-schedule`),
-						{ undoSuccessMessage: `Restored "${name}" to today` }
-					);
-				}
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="id" value={shortcutRoutineId} />
-</form>
 
 <div class="space-y-6">
 	<div class="flex flex-wrap items-center justify-between gap-3">

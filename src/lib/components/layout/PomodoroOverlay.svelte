@@ -4,8 +4,10 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { createModalKeymap } from '#lib/shortcuts/dialog.js';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
@@ -17,12 +19,49 @@
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 	const notifiedKeys: Record<string, true> = {};
 
+	let dialogContentEl = $state<HTMLElement | null>(null);
 	let dashOffset = $derived(CIRCUMFERENCE * (1 - pomodoro.progressPercent / 100));
 	let alreadyTracking = $derived(
-		pomodoro.activityId
-			? timerFlow.activeSessions.some((s) => s.activityId === pomodoro.activityId)
-			: false
+		pomodoro.planItemId
+			? timerFlow.activeSessions.some((s) => s.planItemId === pomodoro.planItemId)
+			: pomodoro.activityId
+				? timerFlow.activeSessions.some((s) => s.activityId === pomodoro.activityId)
+				: false
 	);
+
+	function stepPreset(delta: -1 | 1) {
+		const idx = PRESETS.indexOf(pomodoro.durationMinutes);
+		const nextIdx = idx < 0 ? 0 : (idx + delta + PRESETS.length) % PRESETS.length;
+		pomodoro.setDuration(PRESETS[nextIdx]);
+	}
+
+	function triggerPrimaryAction() {
+		if (pomodoro.status === 'idle') {
+			void pomodoro.start();
+		} else {
+			pomodoro.stopAndWrapUp();
+		}
+	}
+
+	const handleDialogKeydown = createModalKeymap([
+		{ keys: 'Mod+Enter', run: triggerPrimaryAction },
+		{
+			keys: ['ArrowLeft', 'H'],
+			when: () => pomodoro.status === 'idle',
+			run: () => stepPreset(-1)
+		},
+		{
+			keys: ['ArrowRight', 'L'],
+			when: () => pomodoro.status === 'idle',
+			run: () => stepPreset(1)
+		},
+		{
+			keys: ['+', '='],
+			when: () => pomodoro.status !== 'idle',
+			run: () => pomodoro.extendMinutes(5)
+		},
+		{ keys: 'Enter', run: triggerPrimaryAction }
+	]);
 
 	// Notify once when a live Pomodoro block reaches zero while the user is active
 	$effect(() => {
@@ -49,7 +88,16 @@
 </script>
 
 <Dialog.Root bind:open={pomodoro.open}>
-	<Dialog.Content class="sm:max-w-sm">
+	<Dialog.Content
+		bind:ref={dialogContentEl}
+		tabindex={-1}
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			dialogContentEl?.focus();
+		}}
+		onkeydown={handleDialogKeydown}
+		class="sm:max-w-sm"
+	>
 		<Dialog.Header>
 			<div class="flex items-center gap-2">
 				<Dialog.Title>{m.pomodoro_title()}</Dialog.Title>
@@ -125,6 +173,11 @@
 					{alreadyTracking
 						? 'Attach Pomodoro countdown'
 						: `Start ${pomodoro.durationMinutes}m session`}
+					<Kbd.Root
+						class="ml-0.5 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex"
+					>
+						↵
+					</Kbd.Root>
 				</Button>
 			{:else}
 				<div class="flex w-full items-center gap-2">

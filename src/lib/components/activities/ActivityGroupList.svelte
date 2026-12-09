@@ -385,6 +385,9 @@
 												>
 													<Timer class="size-4 text-amber-500" />
 													{m.activities_pomodoro()}
+													<ContextMenu.Shortcut>
+														<ShortcutHint id="workspace.countdown" variant="menu" />
+													</ContextMenu.Shortcut>
 												</ContextMenu.Item>
 											{/if}
 											<ContextMenu.Item onclick={() => goto(`/activities/${activity.id}`)}>

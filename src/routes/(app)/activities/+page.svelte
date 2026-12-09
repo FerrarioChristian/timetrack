@@ -16,6 +16,7 @@
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { liveClock } from '#lib/stores/clock.svelte.js';
+	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
@@ -152,6 +153,21 @@
 			'workspace.timer': {
 				run: () => {
 					if (actNav.selectedItem) toggleActivityTimer(actNav.selectedItem);
+				},
+				when: () => Boolean(actNav.selectedItem && !actNav.selectedItem.archivedAt)
+			},
+			'workspace.countdown': {
+				run: () => {
+					const act = actNav.selectedItem;
+					if (act) {
+						void pomodoro.startDirect({
+							activityId: act.id,
+							activityName: act.name,
+							focusLevel: act.focusLevel,
+							openTodos: act.openTodos,
+							defaultMinutes: act.defaultEstimatedMinutes ?? 25
+						});
+					}
 				},
 				when: () => Boolean(actNav.selectedItem && !actNav.selectedItem.archivedAt)
 			},

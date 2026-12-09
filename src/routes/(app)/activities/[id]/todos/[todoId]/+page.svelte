@@ -14,7 +14,6 @@
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -25,7 +24,12 @@
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
+	import Timer from '@lucide/svelte/icons/timer';
+	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import {
 		FOCUS_LEVELS,
 		FOCUS_LEVEL_META,
@@ -100,6 +104,56 @@
 			hour12: false
 		}).format(new Date(iso));
 	}
+
+	let toggling = $state(false);
+
+	function requestToggle() {
+		if (toggling) return;
+		toggling = true;
+		toggleForm?.requestSubmit();
+	}
+
+	useShortcuts({
+		'today.complete': requestToggle,
+		'workspace.timer': {
+			run: () => {
+				if (isTrackingNow) {
+					void timerFlow.requestStopByActivityId(todo.activityId, todo.activityName);
+				} else {
+					void timerFlow.requestStart({
+						activityId: todo.activityId,
+						activityName: todo.activityName,
+						focusLevel: todo.focusLevel,
+						preselectedTodoId: todo.id
+					});
+				}
+			},
+			when: () => isTrackingNow || todo.status !== 'DONE'
+		},
+		'workspace.countdown': {
+			run: () => {
+				void pomodoro.startDirect({
+					activityId: todo.activityId,
+					activityName: todo.activityName,
+					focusLevel: todo.focusLevel,
+					preselectedTodoId: todo.id,
+					defaultMinutes: todo.estimatedMinutes ?? 25
+				});
+			},
+			when: () => todo.status !== 'DONE'
+		},
+		'today.postponeTomorrow': {
+			run: () => void rescheduleTo(addDays(data.todayStr, 1), 'tomorrow'),
+			when: () => todo.status !== 'DONE'
+		},
+		'today.postponeDate': {
+			run: () => {
+				postponeUntilDate = todo.plannedDate ?? '';
+				postponeDialogOpen = true;
+			},
+			when: () => todo.status !== 'DONE'
+		}
+	});
 </script>
 
 <svelte:head>
@@ -116,6 +170,7 @@
 		const todoId = todo.id;
 		const todoTitle = todo.title;
 		return async ({ result, update }) => {
+			toggling = false;
 			if (result.type === 'success') {
 				toastWithUndo(
 					wasDone ? `Reopened "${todoTitle}"` : `Completed "${todoTitle}"`,
@@ -133,7 +188,8 @@
 		<div class="flex min-w-0 flex-1 items-start gap-3">
 			<Checkbox
 				checked={todo.status === 'DONE'}
-				onCheckedChange={() => toggleForm?.requestSubmit()}
+				disabled={toggling}
+				onCheckedChange={requestToggle}
 				class="mt-1.5"
 			/>
 			<div class="min-w-0 space-y-1.5">
@@ -194,6 +250,22 @@
 					<Play class="size-3.5" />
 					Start Timer
 				</Button>
+				<Button
+					variant="outline"
+					size="sm"
+					disabled={timerFlow.busy || pomodoro.busy}
+					onclick={() =>
+						pomodoro.startDirect({
+							activityId: todo.activityId,
+							activityName: todo.activityName,
+							focusLevel: todo.focusLevel,
+							preselectedTodoId: todo.id,
+							defaultMinutes: todo.estimatedMinutes ?? 25
+						})}
+				>
+					<Timer class="size-3.5 text-amber-500" />
+					{m.activities_pomodoro()}
+				</Button>
 			{/if}
 
 			<DropdownMenu.Root>
@@ -213,11 +285,17 @@
 							<Check class="size-4 text-emerald-600" />
 							Mark done
 						{/if}
+						<DropdownMenu.Shortcut>
+							<ShortcutHint id="today.complete" variant="menu" />
+						</DropdownMenu.Shortcut>
 					</DropdownMenu.Item>
 					{#if todo.status !== 'DONE'}
 						<DropdownMenu.Item onclick={() => rescheduleTo(addDays(data.todayStr, 1), 'tomorrow')}>
 							<CalendarArrowUp class="size-4" />
 							Postpone to tomorrow
+							<DropdownMenu.Shortcut>
+								<ShortcutHint id="today.postponeTomorrow" variant="menu" />
+							</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item
 							onclick={() => {
@@ -227,6 +305,9 @@
 						>
 							<CalendarDays class="size-4" />
 							Postpone until date...
+							<DropdownMenu.Shortcut>
+								<ShortcutHint id="today.postponeDate" variant="menu" />
+							</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 					{/if}
 					<DropdownMenu.Separator />
@@ -443,30 +524,15 @@
 	</section>
 </div>
 
-<Dialog.Root bind:open={postponeDialogOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Reschedule "{todo.title}"</Dialog.Title>
-			<Dialog.Description>Choose the planned date for this todo.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Planned date</Label>
-			<DatePicker bind:value={postponeUntilDate} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeDialogOpen = false)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeUntilDate}
-				onclick={() => rescheduleTo(postponeUntilDate, postponeUntilDate)}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+<DatePromptDialog
+	open={postponeDialogOpen}
+	title={`Reschedule "${todo.title}"`}
+	description="Choose the planned date for this todo."
+	label="Planned date"
+	bind:value={postponeUntilDate}
+	onSubmit={() => rescheduleTo(postponeUntilDate, postponeUntilDate)}
+	onClose={() => (postponeDialogOpen = false)}
+/>
 
 <AlertDialog.Root bind:open={deleteOpen}>
 	<AlertDialog.Content>

@@ -6,6 +6,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
+	import { handleRovingRadioKeydown, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { CATEGORY_COLORS, CATEGORY_COLOR_MAP, type CategoryColor } from '#lib/utils/colors.js';
 	import {
 		CATEGORY_ICONS,
@@ -25,6 +26,10 @@
 	let selectedColor = $state<CategoryColor>('blue');
 	let selectedIcon = $state<CategoryIconKey>('folder');
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
+	let iconGridEl = $state<HTMLDivElement | null>(null);
+	let colorGridEl = $state<HTMLDivElement | null>(null);
+	const iconKeys = CATEGORY_ICONS.map((i) => i.key);
 
 	$effect(() => {
 		if (open) {
@@ -38,7 +43,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content onkeydown={(e) => submitFormOnModEnter(e, formEl)} class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing ? m.categories_edit() : m.categories_new()}
@@ -46,6 +51,7 @@
 		</Dialog.Header>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={editing ? '?/update' : '?/create'}
 			use:enhance={() => {
@@ -83,10 +89,28 @@
 
 			<div class="space-y-2">
 				<Label>{m.categories_icon_label()}</Label>
-				<div class="grid grid-cols-8 gap-1.5">
+				<div
+					bind:this={iconGridEl}
+					role="radiogroup"
+					tabindex={-1}
+					aria-label={m.categories_icon_label()}
+					onkeydown={(e) =>
+						handleRovingRadioKeydown(
+							e,
+							iconKeys,
+							selectedIcon,
+							(next) => (selectedIcon = next),
+							(val) => iconGridEl?.querySelector<HTMLButtonElement>(`[data-icon-key="${val}"]`)
+						)}
+					class="grid grid-cols-8 gap-1.5"
+				>
 					{#each CATEGORY_ICONS as item (item.key)}
 						<button
 							type="button"
+							role="radio"
+							aria-checked={selectedIcon === item.key}
+							tabindex={selectedIcon === item.key ? 0 : -1}
+							data-icon-key={item.key}
 							onclick={() => (selectedIcon = item.key)}
 							title={item.label}
 							aria-label={item.label}
@@ -103,11 +127,29 @@
 
 			<div class="space-y-2">
 				<Label>{m.categories_color_stats_label({ label: m.categories_color() })}</Label>
-				<div class="grid grid-cols-4 gap-2">
+				<div
+					bind:this={colorGridEl}
+					role="radiogroup"
+					tabindex={-1}
+					aria-label={m.categories_color()}
+					onkeydown={(e) =>
+						handleRovingRadioKeydown(
+							e,
+							CATEGORY_COLORS,
+							selectedColor,
+							(next) => (selectedColor = next),
+							(val) => colorGridEl?.querySelector<HTMLButtonElement>(`[data-color-key="${val}"]`)
+						)}
+					class="grid grid-cols-4 gap-2"
+				>
 					{#each CATEGORY_COLORS as colorKey (colorKey)}
 						{@const token = CATEGORY_COLOR_MAP[colorKey]}
 						<button
 							type="button"
+							role="radio"
+							aria-checked={selectedColor === colorKey}
+							tabindex={selectedColor === colorKey ? 0 : -1}
+							data-color-key={colorKey}
 							onclick={() => (selectedColor = colorKey)}
 							class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors {selectedColor ===
 							colorKey

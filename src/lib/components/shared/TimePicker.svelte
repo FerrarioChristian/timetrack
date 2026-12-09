@@ -16,6 +16,7 @@
 		disabled?: boolean;
 		class?: string;
 		ariaLabel?: string;
+		inputRef?: HTMLInputElement | null;
 		onValueChange?: (next: string) => void;
 	}
 
@@ -28,6 +29,7 @@
 		disabled = false,
 		class: className = '',
 		ariaLabel,
+		inputRef = $bindable(null),
 		onValueChange
 	}: Props = $props();
 
@@ -144,6 +146,7 @@
 
 <div class={cn('relative flex items-center', className)}>
 	<Input
+		bind:ref={inputRef}
 		{id}
 		type="text"
 		inputmode="numeric"
@@ -171,8 +174,19 @@
 		}}
 		onkeydown={(e) => {
 			if (e.key === 'Enter') {
-				e.preventDefault();
 				applyText();
+				if (open) {
+					e.preventDefault();
+					open = false;
+				}
+			} else if (e.key === 'ArrowDown' && !open && !disabled) {
+				e.preventDefault();
+				open = true;
+			} else if (e.key === 'Escape' && open) {
+				e.preventDefault();
+				e.stopPropagation();
+				text = value;
+				open = false;
 			} else if (e.key === 'Escape') {
 				text = value;
 			}

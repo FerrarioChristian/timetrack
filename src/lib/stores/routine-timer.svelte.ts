@@ -128,6 +128,57 @@ class RoutineTimerStore {
 		this.open = true;
 	}
 
+	/**
+	 * Starts a routine timer directly in `stopwatch` or `countdown` mode without popping open
+	 * the configuration dialog first. If already active in the same mode, pauses when running
+	 * or resumes when paused; if active in the opposite mode, switches mode and resumes.
+	 */
+	async startDirect(routine: RoutineView | RoutineTimerMeta, mode: RoutineTimerMode = 'stopwatch') {
+		const existing = this.getTimer(routine.id);
+		if (existing) {
+			if (existing.mode !== mode) {
+				const ok = await this.sendCommand(routine.id, { action: 'set_mode', mode });
+				if (ok) {
+					toast.success(
+						mode === 'countdown'
+							? `Switched "${routine.name}" to countdown (${routine.estimatedMinutes}m)`
+							: `Switched "${routine.name}" to stopwatch`
+					);
+				}
+				if (existing.segmentStartedAt === null) {
+					await this.resume(routine.id);
+				}
+				return;
+			}
+			if (existing.segmentStartedAt === null) {
+				await this.resume(routine.id);
+			} else {
+				await this.pause(routine.id);
+			}
+			return;
+		}
+
+		await timerFlow.requestStartRoutine({
+			routineId: routine.id,
+			routineName: routine.name,
+			focusLevel: routine.focusLevel,
+			onProceed: async () => {
+				const ok = await this.sendCommand(routine.id, {
+					action: 'start',
+					mode,
+					checkedItemIds: []
+				});
+				if (ok) {
+					toast.success(
+						mode === 'countdown'
+							? `Countdown (${routine.estimatedMinutes}m) started for "${routine.name}"`
+							: `Tracking "${routine.name}"`
+					);
+				}
+			}
+		});
+	}
+
 	async setMode(mode: RoutineTimerMode) {
 		const active = this.selectedActiveTimer;
 		if (!active) {

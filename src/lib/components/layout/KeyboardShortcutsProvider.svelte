@@ -15,6 +15,7 @@
 		type ShortcutId
 	} from '#lib/shortcuts/registry.js';
 	import { commandRegistry, useShortcuts } from '#lib/stores/commands.svelte.js';
+	import { undoToast } from '#lib/stores/undo-toast.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	const sidebar = useSidebar();
@@ -48,6 +49,17 @@
 		'general.cheatsheet': () => commandRegistry.toggleCheatsheet(),
 		'general.toggleSidebar': () => {
 			sidebar.toggle();
+		},
+		'general.undo': {
+			run: () => {
+				void undoToast.triggerLatest();
+			},
+			when: () => undoToast.canUndo
+		},
+		'nav.back': () => {
+			if (typeof window !== 'undefined' && window.history.length > 1) {
+				window.history.back();
+			}
 		},
 		'nav.today': () => {
 			void goto('/');
@@ -166,7 +178,12 @@
 				if (event.isComposing) return;
 				if (hasOpenOverlay() || isEditableElement(document.activeElement)) return;
 				const resolved = commandRegistry.resolveForIds(bucket.ids);
-				if (resolved) void resolved.run();
+				if (!resolved) return;
+				// Allow OS key-repeat for list traversal (`j`/`k`), but ignore repeat on actions (`Space`, etc.)
+				if (event.repeat && !resolved.id.startsWith('list.')) return;
+				event.preventDefault();
+				event.stopPropagation();
+				void resolved.run();
 			},
 			options: {
 				ignoreInputs: true,

@@ -12,6 +12,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { handleRovingRadioKeydown, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { TIME_SLOTS, TIME_SLOT_META, type FocusLevel, type TimeSlot } from '#lib/utils/focus.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -56,6 +57,28 @@
 	let timeSlot = $state<TimeSlot>('FLEXIBLE');
 	let notes = $state('');
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
+	let workBtnEl = $state<HTMLButtonElement | null>(null);
+	let todoBtnEl = $state<HTMLButtonElement | null>(null);
+	let eventBtnEl = $state<HTMLButtonElement | null>(null);
+
+	const MODE_OPTIONS: readonly QuickAddMode[] = ['WORK_BLOCK', 'TODO', 'EVENT'];
+
+	function getModeButton(target: QuickAddMode): HTMLButtonElement | null {
+		if (target === 'WORK_BLOCK') return workBtnEl;
+		if (target === 'TODO') return todoBtnEl;
+		return eventBtnEl;
+	}
+
+	function selectMode(next: QuickAddMode) {
+		mode = next;
+		durationMinutes =
+			next === 'WORK_BLOCK'
+				? defaultDurationForActivity(activityId, '60')
+				: next === 'TODO'
+					? defaultDurationForActivity(activityId, '45')
+					: '30';
+	}
 
 	let activityOptions = $derived<ComboboxOption[]>(
 		activities.map((a) => ({
@@ -103,7 +126,14 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			queueMicrotask(() => getModeButton(mode)?.focus());
+		}}
+		onkeydown={(e) => submitFormOnModEnter(e, formEl)}
+		class="sm:max-w-lg"
+	>
 		<Dialog.Header>
 			<Dialog.Title>{m.tomorrow_quick_add_title()}</Dialog.Title>
 			<Dialog.Description>
@@ -111,13 +141,20 @@
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="grid grid-cols-3 gap-2 pt-1">
+		<div
+			role="radiogroup"
+			tabindex={-1}
+			aria-label="Item type"
+			onkeydown={(e) => handleRovingRadioKeydown(e, MODE_OPTIONS, mode, selectMode, getModeButton)}
+			class="grid grid-cols-3 gap-2 pt-1"
+		>
 			<button
+				bind:this={workBtnEl}
 				type="button"
-				onclick={() => {
-					mode = 'WORK_BLOCK';
-					durationMinutes = defaultDurationForActivity(activityId, '60');
-				}}
+				role="radio"
+				aria-checked={mode === 'WORK_BLOCK'}
+				tabindex={mode === 'WORK_BLOCK' ? 0 : -1}
+				onclick={() => selectMode('WORK_BLOCK')}
 				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 				'WORK_BLOCK'
 					? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
@@ -128,11 +165,12 @@
 			</button>
 
 			<button
+				bind:this={todoBtnEl}
 				type="button"
-				onclick={() => {
-					mode = 'TODO';
-					durationMinutes = defaultDurationForActivity(activityId, '45');
-				}}
+				role="radio"
+				aria-checked={mode === 'TODO'}
+				tabindex={mode === 'TODO' ? 0 : -1}
+				onclick={() => selectMode('TODO')}
 				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 				'TODO'
 					? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
@@ -143,11 +181,12 @@
 			</button>
 
 			<button
+				bind:this={eventBtnEl}
 				type="button"
-				onclick={() => {
-					mode = 'EVENT';
-					durationMinutes = '30';
-				}}
+				role="radio"
+				aria-checked={mode === 'EVENT'}
+				tabindex={mode === 'EVENT' ? 0 : -1}
+				onclick={() => selectMode('EVENT')}
 				class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 				'EVENT'
 					? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
@@ -159,6 +198,7 @@
 		</div>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={formAction}
 			use:enhance={() => {

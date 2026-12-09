@@ -18,6 +18,7 @@
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
+	import { handleRovingRadioKeydown, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { CATEGORY_COLORS, CATEGORY_COLOR_MAP, getCategoryColor } from '#lib/utils/colors.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -36,6 +37,9 @@
 	let editTagColor = $state('blue');
 	let savingTag = $state(false);
 	let deletingTagId = $state<string | null>(null);
+	let newTagColorGridEl = $state<HTMLDivElement | null>(null);
+	let editTagFormEl = $state<HTMLFormElement | undefined>(undefined);
+	let editTagColorGridEl = $state<HTMLDivElement | null>(null);
 
 	function openCreate() {
 		editing = null;
@@ -209,11 +213,30 @@
 					class="pl-8"
 				/>
 			</div>
-			<div class="flex items-center gap-1.5">
+			<div
+				bind:this={newTagColorGridEl}
+				role="radiogroup"
+				tabindex={-1}
+				aria-label={m.categories_color()}
+				onkeydown={(e) =>
+					handleRovingRadioKeydown(
+						e,
+						CATEGORY_COLORS,
+						newTagColor as (typeof CATEGORY_COLORS)[number],
+						(next) => (newTagColor = next),
+						(val) =>
+							newTagColorGridEl?.querySelector<HTMLButtonElement>(`[data-new-tag-color="${val}"]`)
+					)}
+				class="flex items-center gap-1.5"
+			>
 				{#each CATEGORY_COLORS as colorKey (colorKey)}
 					{@const col = getCategoryColor(colorKey)}
 					<button
 						type="button"
+						role="radio"
+						aria-checked={newTagColor === colorKey}
+						tabindex={newTagColor === colorKey ? 0 : -1}
+						data-new-tag-color={colorKey}
 						onclick={() => (newTagColor = colorKey)}
 						class="flex size-6 items-center justify-center rounded-full border transition-transform {newTagColor ===
 						colorKey
@@ -306,12 +329,13 @@
 		if (!v) editingTag = null;
 	}}
 >
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content onkeydown={(e) => submitFormOnModEnter(e, editTagFormEl)} class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>{m.tags_edit_title()}</Dialog.Title>
 		</Dialog.Header>
 
 		<form
+			bind:this={editTagFormEl}
 			method="POST"
 			action="?/updateTag"
 			use:enhance={() => {
@@ -339,11 +363,32 @@
 
 			<div class="space-y-2">
 				<Label>{m.categories_color()}</Label>
-				<div class="grid grid-cols-4 gap-2">
+				<div
+					bind:this={editTagColorGridEl}
+					role="radiogroup"
+					tabindex={-1}
+					aria-label={m.categories_color()}
+					onkeydown={(e) =>
+						handleRovingRadioKeydown(
+							e,
+							CATEGORY_COLORS,
+							editTagColor as (typeof CATEGORY_COLORS)[number],
+							(next) => (editTagColor = next),
+							(val) =>
+								editTagColorGridEl?.querySelector<HTMLButtonElement>(
+									`[data-edit-tag-color="${val}"]`
+								)
+						)}
+					class="grid grid-cols-4 gap-2"
+				>
 					{#each CATEGORY_COLORS as colorKey (colorKey)}
 						{@const token = CATEGORY_COLOR_MAP[colorKey]}
 						<button
 							type="button"
+							role="radio"
+							aria-checked={editTagColor === colorKey}
+							tabindex={editTagColor === colorKey ? 0 : -1}
+							data-edit-tag-color={colorKey}
 							onclick={() => (editTagColor = colorKey)}
 							class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors {editTagColor ===
 							colorKey

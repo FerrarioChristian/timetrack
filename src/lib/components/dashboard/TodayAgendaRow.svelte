@@ -38,6 +38,7 @@
 		onCompleteItem: (item: TodayAgendaItem) => void;
 		onLogDuration: (item: TodayAgendaItem) => void;
 		onOpenRoutineTimer: (item: TodayAgendaItem) => void;
+		onStartCountdown?: (item: TodayAgendaItem) => void;
 		onRunGroup: (groupId: string) => void;
 		onChangeTime: (item: TodayAgendaItem) => void;
 		onPostponeTomorrow: (item: TodayAgendaItem) => void;
@@ -54,6 +55,7 @@
 		onCompleteItem,
 		onLogDuration,
 		onOpenRoutineTimer,
+		onStartCountdown,
 		onRunGroup,
 		onChangeTime,
 		onPostponeTomorrow,
@@ -352,9 +354,18 @@
 										<Timer class="size-4" />
 										{m.routines_timer()}
 										<DropdownMenu.Shortcut>
-											<ShortcutHint id="today.timer" variant="menu" />
+											<ShortcutHint id="today.openTimer" variant="menu" />
 										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
+									{#if onStartCountdown}
+										<DropdownMenu.Item onclick={() => onStartCountdown(item)}>
+											<Clock class="size-4 text-amber-500" />
+											Start countdown
+											<DropdownMenu.Shortcut>
+												<ShortcutHint id="today.countdown" variant="menu" />
+											</DropdownMenu.Shortcut>
+										</DropdownMenu.Item>
+									{/if}
 									{#each item.groups as grp (grp.id)}
 										<DropdownMenu.Item onclick={() => onRunGroup(grp.id)}>
 											<Layers class="size-4 text-indigo-500" />
@@ -362,7 +373,7 @@
 										</DropdownMenu.Item>
 									{/each}
 								{:else}
-									{#if item.activityId}
+									{#if item.activityId || item.planItemId}
 										<DropdownMenu.Item onclick={startActivityTimer}>
 											<Play class="size-4" />
 											Start Timer
@@ -370,6 +381,15 @@
 												<ShortcutHint id="today.timer" variant="menu" />
 											</DropdownMenu.Shortcut>
 										</DropdownMenu.Item>
+										{#if onStartCountdown}
+											<DropdownMenu.Item onclick={() => onStartCountdown(item)}>
+												<Timer class="size-4 text-amber-500" />
+												{m.activities_pomodoro()}
+												<DropdownMenu.Shortcut>
+													<ShortcutHint id="today.countdown" variant="menu" />
+												</DropdownMenu.Shortcut>
+											</DropdownMenu.Item>
+										{/if}
 									{/if}
 									<DropdownMenu.Item onclick={() => onCompleteItem(item)}>
 										<Check class="size-4 text-emerald-600" />
@@ -465,9 +485,18 @@
 				<Timer class="size-4" />
 				{m.routines_timer()}
 				<ContextMenu.Shortcut>
-					<ShortcutHint id="today.timer" variant="menu" />
+					<ShortcutHint id="today.openTimer" variant="menu" />
 				</ContextMenu.Shortcut>
 			</ContextMenu.Item>
+			{#if onStartCountdown}
+				<ContextMenu.Item onclick={() => onStartCountdown(item)}>
+					<Clock class="size-4 text-amber-500" />
+					Start countdown
+					<ContextMenu.Shortcut>
+						<ShortcutHint id="today.countdown" variant="menu" />
+					</ContextMenu.Shortcut>
+				</ContextMenu.Item>
+			{/if}
 			{#each item.groups as grp (grp.id)}
 				<ContextMenu.Item onclick={() => onRunGroup(grp.id)}>
 					<Layers class="size-4 text-indigo-500" />
@@ -475,7 +504,7 @@
 				</ContextMenu.Item>
 			{/each}
 		{:else}
-			{#if item.activityId}
+			{#if item.activityId || item.planItemId}
 				<ContextMenu.Item onclick={startActivityTimer}>
 					<Play class="size-4" />
 					Start Timer
@@ -483,6 +512,15 @@
 						<ShortcutHint id="today.timer" variant="menu" />
 					</ContextMenu.Shortcut>
 				</ContextMenu.Item>
+				{#if onStartCountdown}
+					<ContextMenu.Item onclick={() => onStartCountdown(item)}>
+						<Timer class="size-4 text-amber-500" />
+						{m.activities_pomodoro()}
+						<ContextMenu.Shortcut>
+							<ShortcutHint id="today.countdown" variant="menu" />
+						</ContextMenu.Shortcut>
+					</ContextMenu.Item>
+				{/if}
 			{/if}
 			<ContextMenu.Item onclick={() => onCompleteItem(item)}>
 				<Check class="size-4 text-emerald-600" />

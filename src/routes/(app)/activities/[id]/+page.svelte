@@ -113,6 +113,18 @@
 				}
 			},
 			when: () => !data.activity.archivedAt
+		},
+		'workspace.countdown': {
+			run: () => {
+				void pomodoro.startDirect({
+					activityId: data.activity.id,
+					activityName: data.activity.name,
+					focusLevel: data.activity.focusLevel,
+					openTodos: openTodosCompact,
+					defaultMinutes: data.activity.defaultEstimatedMinutes ?? 25
+				});
+			},
+			when: () => !data.activity.archivedAt
 		}
 	});
 </script>

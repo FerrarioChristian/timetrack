@@ -3,6 +3,7 @@ import {
 	projectRoutinesForRange,
 	type ProjectableRoutine
 } from '../../src/lib/server/domain/projection.js';
+import { buildFilteredDayItems } from '../../src/lib/components/calendar/calendar-dnd.js';
 
 describe('Calendar routine projection', () => {
 	const today = '2026-11-25'; // Wednesday
@@ -122,5 +123,61 @@ describe('Calendar routine projection', () => {
 		// Subsequent cycles continue normally (Nov 26 + 4 = Nov 30, next Friday Dec 4)
 		expect(projected['2026-11-30']?.some((e) => e.routineId === 'r-pulled-interval')).toBe(true);
 		expect(projected['2026-12-04']?.some((e) => e.routineId === 'r-pulled-weekly')).toBe(true);
+	});
+
+	test('buildFilteredDayItems emits unique uids when a routine has multiple COMPLETED events on the same date', () => {
+		const projected = projectRoutinesForRange({
+			routines: [
+				{
+					id: 'r-dup',
+					name: 'Hydrate',
+					sessionGroup: 'Health',
+					estimatedMinutes: 5,
+					recurrenceType: 'DAYS_INTERVAL',
+					frequencyDays: 1,
+					targetDaysOfWeek: null,
+					lastCompletedDate: today
+				}
+			],
+			completions: [
+				{ routineId: 'r-dup', completedDate: today, actualDurationSeconds: 120, onTime: true },
+				{ routineId: 'r-dup', completedDate: today, actualDurationSeconds: 180, onTime: true }
+			],
+			rangeStart: today,
+			rangeEnd: today,
+			todayStr: today
+		});
+
+		const { anytime, scheduled } = buildFilteredDayItems(
+			{
+				date: today,
+				dayOfMonth: 25,
+				isCurrentPeriod: true,
+				isToday: true,
+				trackedSeconds: 0,
+				targetMinutes: 240,
+				plannedTotalMinutes: 10,
+				wakingCapacityMinutes: 960,
+				utilizationPercent: 1,
+				capacityStatus: 'BALANCED',
+				workProgressPercent: 100,
+				workTargets: [],
+				plannedTodos: [],
+				trackedSessions: [],
+				routines: projected[today] ?? [],
+				events: [],
+				sleepMinutes: null
+			},
+			{
+				searchQuery: '',
+				selectedType: 'all',
+				selectedCategoryId: 'all',
+				showRoutines: true
+			}
+		);
+
+		const uids = [...scheduled, ...anytime].map((item) => item.uid);
+		expect(uids).toHaveLength(2);
+		expect(new Set(uids).size).toBe(2);
 	});
 });

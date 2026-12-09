@@ -113,6 +113,7 @@ class TimerFlowStore {
 		activityId?: string | null;
 		title: string;
 		focusLevel: FocusLevel;
+		pomodoroMinutes?: number | null;
 	}) {
 		if (this.busy) return;
 		await this.proceedStart({
@@ -120,7 +121,8 @@ class TimerFlowStore {
 			activityId: req.activityId ?? null,
 			planItemId: req.planItemId,
 			activityName: req.title,
-			focusLevel: req.focusLevel
+			focusLevel: req.focusLevel,
+			pomodoroMinutes: req.pomodoroMinutes ?? null
 		});
 	}
 

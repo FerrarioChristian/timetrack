@@ -1,4 +1,4 @@
-import { untrack } from 'svelte';
+import { beforeNavigate } from '$app/navigation';
 import { useShortcuts } from '#lib/stores/commands.svelte.js';
 
 /**
@@ -36,6 +36,14 @@ function scrollRowIntoView(id: string): void {
 	el?.scrollIntoView({ block: 'nearest' });
 }
 
+function clearRowChildFocus(): void {
+	if (typeof document === 'undefined') return;
+	const active = document.activeElement;
+	if (active instanceof HTMLElement && active.closest('[data-shortcut-row]')) {
+		active.blur();
+	}
+}
+
 /**
  * Reusable Vim-style list selection controller (`j`/`k`, `ArrowDown`/`ArrowUp`,
  * `gg`, `Shift+G`, `Enter`, `Esc`). Automatically reconciles when filters change.
@@ -44,6 +52,7 @@ export function createListNavigation<T>(
 	config: ListNavigationConfig<T>
 ): ListNavigationController<T> {
 	let selectedId = $state<string | null>(null);
+	let lastValidIndex = -1;
 
 	const selectedIndex = $derived.by(() => {
 		if (selectedId === null) return -1;
@@ -56,16 +65,42 @@ export function createListNavigation<T>(
 		return config.getItems()[idx] ?? null;
 	});
 
-	// Auto-reconcile when filtered items change so selection never points to a vanished row
+	// Reconcile when items change: preserve the nearest index so rapid consecutive triaging
+	// (complete / postpone / delete) advances smoothly to the next item instead of dropping selection.
 	$effect(() => {
 		const items = config.getItems();
-		const currentId = untrack(() => selectedId);
-		if (currentId !== null && !items.some((item) => config.getId(item) === currentId)) {
+		const currentId = selectedId;
+		if (currentId === null) {
+			lastValidIndex = -1;
+			return;
+		}
+		const foundIdx = items.findIndex((item) => config.getId(item) === currentId);
+		if (foundIdx >= 0) {
+			lastValidIndex = foundIdx;
+		} else if (items.length > 0 && lastValidIndex >= 0) {
+			const clamped = Math.min(lastValidIndex, items.length - 1);
+			lastValidIndex = clamped;
+			selectedId = config.getId(items[clamped]);
+		} else {
+			lastValidIndex = -1;
 			selectedId = null;
 		}
 	});
 
+	$effect(() => {
+		if (config.when && !config.when()) {
+			selectedId = null;
+			lastValidIndex = -1;
+		}
+	});
+
+	beforeNavigate(() => {
+		selectedId = null;
+		lastValidIndex = -1;
+	});
+
 	function selectAndScroll(id: string | null): void {
+		clearRowChildFocus();
 		selectedId = id;
 		if (id !== null) {
 			queueMicrotask(() => scrollRowIntoView(id));
@@ -105,6 +140,7 @@ export function createListNavigation<T>(
 	}
 
 	function select(id: string | null): void {
+		clearRowChildFocus();
 		selectedId = id;
 	}
 

@@ -9,6 +9,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { TIME_SLOTS, TIME_SLOT_META, type TimeSlot } from '#lib/utils/focus.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
@@ -29,6 +30,7 @@
 	let defaultTimeSlot = $state<TimeSlot>('FLEXIBLE');
 	let preferredTime = $state('');
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
 
 	let categoryOptions = $derived<ComboboxOption[]>([
 		{ value: '__none__', label: m.common_uncategorized() },
@@ -61,7 +63,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content onkeydown={(e) => submitFormOnModEnter(e, formEl)} class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing ? m.routines_group_edit() : m.routines_group_new()}
@@ -69,6 +71,7 @@
 		</Dialog.Header>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={editing ? '?/updateGroup' : '?/createGroup'}
 			use:enhance={() => {

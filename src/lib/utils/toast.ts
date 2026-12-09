@@ -1,35 +1,50 @@
+import { deserialize } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
 import { toast } from 'svelte-sonner';
+import { undoToast } from '#lib/stores/undo-toast.svelte.js';
 
 /**
- * Displays a shadcn Sonner toast with a 1-click Undo action button.
+ * Displays a shadcn Sonner toast with a 1-click Undo action button (and `U` shortcut support).
  */
 export function toastWithUndo(
 	message: string,
 	onUndo: () => Promise<boolean | void>,
 	opts?: { description?: string; undoSuccessMessage?: string }
 ) {
-	toast(message, {
+	let handled = false;
+	let toastId: string | number = '';
+
+	const executeUndo = async () => {
+		if (handled) return;
+		handled = true;
+		undoToast.clear(toastId);
+		toast.dismiss(toastId);
+		try {
+			const ok = await onUndo();
+			if (ok !== false) {
+				await invalidateAll();
+				if (opts?.undoSuccessMessage) {
+					toast(opts.undoSuccessMessage);
+				}
+			} else {
+				toast.error('Could not undo action');
+			}
+		} catch {
+			toast.error('Could not undo action');
+		}
+	};
+
+	toastId = toast(message, {
 		description: opts?.description,
 		action: {
-			label: 'Undo',
-			onClick: async () => {
-				try {
-					const ok = await onUndo();
-					if (ok !== false) {
-						await invalidateAll();
-						if (opts?.undoSuccessMessage) {
-							toast(opts.undoSuccessMessage);
-						}
-					} else {
-						toast.error('Could not undo action');
-					}
-				} catch {
-					toast.error('Could not undo action');
-				}
-			}
-		}
+			label: 'Undo (U)',
+			onClick: () => void executeUndo()
+		},
+		onDismiss: () => undoToast.clear(toastId),
+		onAutoClose: () => undoToast.clear(toastId)
 	});
+
+	undoToast.register(toastId, executeUndo);
 }
 
 export async function postJson(url: string, body?: unknown): Promise<boolean> {
@@ -43,4 +58,23 @@ export async function postJson(url: string, body?: unknown): Promise<boolean> {
 			: {})
 	});
 	return res.ok;
+}
+
+export async function postFormAction(
+	action: string,
+	fields: Record<string, string | number | null | undefined>
+): Promise<boolean> {
+	const body = new FormData();
+	for (const [key, value] of Object.entries(fields)) {
+		if (value !== undefined && value !== null && value !== '') {
+			body.set(key, String(value));
+		}
+	}
+	const res = await fetch(action, {
+		method: 'POST',
+		body
+	});
+	if (!res.ok) return false;
+	const result = deserialize(await res.text());
+	return result.type === 'success';
 }

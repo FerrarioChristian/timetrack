@@ -7,6 +7,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -31,6 +32,7 @@
 	let targetHours = $state(8);
 	let targetMinutes = $state(0);
 	let saving = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
 
 	function parseHm(hhmm: string, fallback: number): number {
 		const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim());
@@ -89,7 +91,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content onkeydown={(e) => submitFormOnModEnter(e, formEl)} class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				<Clock class="size-4 text-muted-foreground" />
@@ -100,7 +102,7 @@
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<form onsubmit={handleSubmit} class="space-y-4 pt-1">
+		<form bind:this={formEl} onsubmit={handleSubmit} class="space-y-4 pt-1">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="sched-wake">Typical wake time</Label>
