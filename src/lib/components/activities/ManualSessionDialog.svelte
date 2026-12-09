@@ -8,6 +8,7 @@
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -27,6 +28,7 @@
 	let todoId = $state('__none__');
 	let notes = $state('');
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
 
 	let todoOptions = $derived<ComboboxOption[]>([
 		{ value: '__none__', label: m.common_none() },
@@ -78,7 +80,7 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content onkeydown={(e) => submitFormOnModEnter(e, formEl)} class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing ? m.activity_details_edit_session() : m.activity_details_add_session()}
@@ -86,6 +88,7 @@
 		</Dialog.Header>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={editing ? '?/editSession' : '?/addSession'}
 			use:enhance={() => {

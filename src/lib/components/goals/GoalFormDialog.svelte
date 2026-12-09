@@ -7,6 +7,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
+	import { submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import type { GoalProgressView } from '#lib/server/services/goal.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -28,6 +29,7 @@
 	let hours = $state(5);
 	let minutes = $state(0);
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
 
 	let periodLabel = $derived(
 		period === 'MONTHLY' ? m.goals_period_monthly() : m.goals_period_weekly()
@@ -71,12 +73,13 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content onkeydown={(e) => submitFormOnModEnter(e, formEl)} class="sm:max-w-lg">
 		<Dialog.Header>
 			<Dialog.Title>{editing ? m.goals_edit() : m.goals_new()}</Dialog.Title>
 		</Dialog.Header>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={editing ? '?/update' : '?/create'}
 			use:enhance={() => {

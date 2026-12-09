@@ -26,6 +26,7 @@
 		class?: string;
 		popoverClass?: string;
 		ariaLabel?: string;
+		triggerRef?: HTMLButtonElement | null;
 		onValueChange?: (next: string) => void;
 	}
 
@@ -40,11 +41,11 @@
 		class: className = '',
 		popoverClass = '',
 		ariaLabel,
+		triggerRef = $bindable(null),
 		onValueChange
 	}: Props = $props();
 
 	let open = $state(false);
-	let triggerRef = $state<HTMLButtonElement | null>(null);
 
 	let selectedOption = $derived(options.find((o) => o.value === value) ?? null);
 
@@ -67,6 +68,12 @@
 				role="combobox"
 				aria-expanded={open}
 				aria-label={ariaLabel}
+				onkeydown={(e) => {
+					if (!disabled && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+						e.preventDefault();
+						open = true;
+					}
+				}}
 				class={cn(
 					'h-8 justify-between border-transparent bg-input/50 bg-clip-border px-3 font-normal hover:bg-input/70 dark:bg-input/50 dark:hover:bg-input/70',
 					!selectedOption && 'text-muted-foreground',

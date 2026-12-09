@@ -10,15 +10,14 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import { toast } from 'svelte-sonner';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
-	import DatePicker from '#lib/components/shared/DatePicker.svelte';
-	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
+	import TimePromptDialog from '#lib/components/shared/TimePromptDialog.svelte';
+	import DurationPromptDialog from '#lib/components/shared/DurationPromptDialog.svelte';
 	import PlanningBudgetStrip from '#lib/components/tomorrow/PlanningBudgetStrip.svelte';
 	import TomorrowPlanRow from '#lib/components/tomorrow/TomorrowPlanRow.svelte';
 	import QuickAddTomorrowDialog, {
@@ -1012,91 +1011,39 @@
 	onClose={() => (quickAddOpen = false)}
 />
 
-<Dialog.Root
+<TimePromptDialog
 	open={changeTimeTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) changeTimeTarget = null;
-	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Set start time for "{changeTimeTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>
-				Assign a start time for tomorrow, or clear it to move the item to Anytime Tomorrow.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Start time</Label>
-			<TimePicker bind:value={changeTimeValue} placeholder="HH:MM (optional)" class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (changeTimeTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button type="button" onclick={submitChangeTime}>Save start time</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	title={`Set start time for "${changeTimeTarget?.title ?? ''}"`}
+	description="Assign a start time for tomorrow, or clear it to move the item to Anytime Tomorrow."
+	label="Start time"
+	submitLabel="Save start time"
+	bind:value={changeTimeValue}
+	onSubmit={submitChangeTime}
+	onClose={() => (changeTimeTarget = null)}
+/>
 
-<Dialog.Root
+<DurationPromptDialog
 	open={editEstimateTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) editEstimateTarget = null;
-	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Edit duration for "{editEstimateTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>
-				Adjust the duration in minutes to keep tomorrow's workload realistic.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label for="edit-est-min">Duration (min)</Label>
-			<Input id="edit-est-min" type="number" min={1} max={720} bind:value={editEstimateMinutes} />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (editEstimateTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button type="button" onclick={submitEditEstimate}>Save duration</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	title={`Edit duration for "${editEstimateTarget?.title ?? ''}"`}
+	description="Adjust the duration in minutes to keep tomorrow's workload realistic."
+	inputId="edit-est-min"
+	bind:value={editEstimateMinutes}
+	onSubmit={submitEditEstimate}
+	onClose={() => (editEstimateTarget = null)}
+/>
 
-<Dialog.Root
+<DatePromptDialog
 	open={postponeTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) postponeTarget = null;
+	title={`Move "${postponeTarget?.title ?? ''}"`}
+	description="Choose another date for this item."
+	bind:value={postponeDateValue}
+	onSubmit={() => {
+		if (postponeTarget && postponeDateValue) {
+			return moveItemToDate(postponeTarget, postponeDateValue, postponeDateValue);
+		}
 	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Move "{postponeTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>Choose another date for this item.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Target date</Label>
-			<DatePicker bind:value={postponeDateValue} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeTarget || !postponeDateValue}
-				onclick={() => {
-					if (postponeTarget && postponeDateValue) {
-						moveItemToDate(postponeTarget, postponeDateValue, postponeDateValue);
-					}
-				}}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	onClose={() => (postponeTarget = null)}
+/>
 
 <ScheduleSettingsDialog
 	bind:open={scheduleDialogOpen}

@@ -16,6 +16,7 @@
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
 	import TagPicker, { type TagOption } from '#lib/components/shared/TagPicker.svelte';
+	import { handleRovingRadioKeydown, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import {
 		FOCUS_LEVELS,
@@ -78,6 +79,9 @@
 	let tagNames = $state<string[]>([]);
 	let newStepText = $state('');
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
+	let intervalBtnEl = $state<HTMLButtonElement | null>(null);
+	let weeklyBtnEl = $state<HTMLButtonElement | null>(null);
 
 	let selectedGroups = $derived(groups.filter((g) => selectedGroupIds.includes(g.id)));
 
@@ -209,12 +213,16 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+	<Dialog.Content
+		onkeydown={(e) => submitFormOnModEnter(e, formEl)}
+		class="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+	>
 		<Dialog.Header>
 			<Dialog.Title>{editing ? m.routines_edit() : m.routines_new()}</Dialog.Title>
 		</Dialog.Header>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={editing ? '?/update' : '?/create'}
 			use:enhance={() => {
@@ -423,9 +431,26 @@
 
 			<div class="space-y-2 rounded-xl border p-3">
 				<Label>{m.routines_recurrence()}</Label>
-				<div class="grid grid-cols-2 gap-2">
+				<div
+					role="radiogroup"
+					tabindex={-1}
+					aria-label={m.routines_recurrence()}
+					onkeydown={(e) =>
+						handleRovingRadioKeydown(
+							e,
+							['DAYS_INTERVAL', 'WEEKLY_DAYS'] as const,
+							recurrenceType,
+							(next) => (recurrenceType = next),
+							(val) => (val === 'DAYS_INTERVAL' ? intervalBtnEl : weeklyBtnEl)
+						)}
+					class="grid grid-cols-2 gap-2"
+				>
 					<Button
+						bind:ref={intervalBtnEl}
 						type="button"
+						role="radio"
+						aria-checked={recurrenceType === 'DAYS_INTERVAL'}
+						tabindex={recurrenceType === 'DAYS_INTERVAL' ? 0 : -1}
 						variant={recurrenceType === 'DAYS_INTERVAL' ? 'default' : 'outline'}
 						size="sm"
 						onclick={() => (recurrenceType = 'DAYS_INTERVAL')}
@@ -433,7 +458,11 @@
 						{m.routines_recurrence_interval()}
 					</Button>
 					<Button
+						bind:ref={weeklyBtnEl}
 						type="button"
+						role="radio"
+						aria-checked={recurrenceType === 'WEEKLY_DAYS'}
+						tabindex={recurrenceType === 'WEEKLY_DAYS' ? 0 : -1}
 						variant={recurrenceType === 'WEEKLY_DAYS' ? 'default' : 'outline'}
 						size="sm"
 						onclick={() => (recurrenceType = 'WEEKLY_DAYS')}

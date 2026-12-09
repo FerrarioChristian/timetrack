@@ -16,14 +16,14 @@
 	import { toast } from 'svelte-sonner';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
-	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatDeltaSeconds, formatDuration } from '#lib/utils/duration.js';
@@ -43,6 +43,32 @@
 	let skipForm: HTMLFormElement | undefined = $state();
 	let pullForm: HTMLFormElement | undefined = $state();
 	let undoForm: HTMLFormElement | undefined = $state();
+	let completeForm: HTMLFormElement | undefined = $state();
+
+	useShortcuts({
+		'workspace.timer': () => {
+			void routineTimer.startDirect(routine, 'stopwatch');
+		},
+		'routines.openTimer': () => {
+			routineTimer.openForRoutine(routine);
+		},
+		'workspace.countdown': () => {
+			void routineTimer.startDirect(routine, 'countdown');
+		},
+		'routines.complete': () => {
+			completeForm?.requestSubmit();
+		},
+		'workspace.edit': {
+			run: () => {
+				editOpen = true;
+			},
+			label: () => m.routines_edit()
+		},
+		'routines.postpone': {
+			run: () => submitPostpone(''),
+			when: () => routine.isDueOrOverdue
+		}
+	});
 
 	function submitPostpone(untilDate = '') {
 		postponeUntilDate = untilDate;
@@ -231,6 +257,7 @@
 
 		<div class="flex shrink-0 items-center gap-2">
 			<form
+				bind:this={completeForm}
 				method="POST"
 				action="?/complete"
 				use:enhance={() => {
@@ -279,6 +306,9 @@
 						<DropdownMenu.Item onclick={() => submitPostpone('')}>
 							<CalendarArrowUp class="size-4" />
 							{m.routines_postpone_tomorrow()}
+							<DropdownMenu.Shortcut>
+								<ShortcutHint id="routines.postpone" variant="menu" />
+							</DropdownMenu.Shortcut>
 						</DropdownMenu.Item>
 						<DropdownMenu.Item
 							onclick={() => {
@@ -309,6 +339,9 @@
 					<DropdownMenu.Item onclick={() => (editOpen = true)}>
 						<Pencil class="size-4" />
 						{m.common_edit()}
+						<DropdownMenu.Shortcut>
+							<ShortcutHint id="workspace.edit" variant="menu" />
+						</DropdownMenu.Shortcut>
 					</DropdownMenu.Item>
 					<DropdownMenu.Item variant="destructive" onclick={() => (deleteOpen = true)}>
 						<Trash2 class="size-4" />
@@ -319,33 +352,15 @@
 		</div>
 	</div>
 
-	<Dialog.Root bind:open={postponeDialogOpen}>
-		<Dialog.Content class="sm:max-w-md">
-			<Dialog.Header>
-				<Dialog.Title>Postpone "{routine.name}"</Dialog.Title>
-				<Dialog.Description>
-					Choose the date when this routine should next become due. Once completed on that day, its
-					cycle will continue from there.
-				</Dialog.Description>
-			</Dialog.Header>
-			<div class="space-y-2 py-2">
-				<Label>Next due date</Label>
-				<DatePicker bind:value={postponeUntilDate} placeholder="Pick a date..." class="w-full" />
-			</div>
-			<Dialog.Footer>
-				<Button type="button" variant="ghost" onclick={() => (postponeDialogOpen = false)}>
-					{m.common_cancel()}
-				</Button>
-				<Button
-					type="button"
-					disabled={!postponeUntilDate}
-					onclick={() => submitPostpone(postponeUntilDate)}
-				>
-					Save date
-				</Button>
-			</Dialog.Footer>
-		</Dialog.Content>
-	</Dialog.Root>
+	<DatePromptDialog
+		open={postponeDialogOpen}
+		title={`Postpone "${routine.name}"`}
+		description="Choose the date when this routine should next become due. Once completed on that day, its cycle will continue from there."
+		label="Next due date"
+		bind:value={postponeUntilDate}
+		onSubmit={() => submitPostpone(postponeUntilDate)}
+		onClose={() => (postponeDialogOpen = false)}
+	/>
 
 	<!-- Clean flat stat bar (no excessive card boxing) -->
 	<div class="grid grid-cols-2 gap-6 border-y py-5 sm:grid-cols-5">

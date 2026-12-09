@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { SvelteSet } from 'svelte/reactivity';
 	import Check from '@lucide/svelte/icons/check';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import Timer from '@lucide/svelte/icons/timer';
@@ -15,7 +16,6 @@
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Hash from '@lucide/svelte/icons/hash';
 	import { toast } from 'svelte-sonner';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -23,10 +23,10 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
-	import DatePicker from '#lib/components/shared/DatePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
@@ -36,7 +36,7 @@
 		getFocusMeta,
 		type FocusLevel
 	} from '#lib/utils/focus.js';
-	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { postFormAction, postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import type { RoutineGroupView } from '#lib/server/services/routine-group.service.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import type { TagRef } from '#lib/server/services/tag.service.js';
@@ -113,24 +113,66 @@
 		});
 	});
 
-	let actionForm: HTMLFormElement | undefined = $state();
-	let actionType = $state<'complete' | 'undo' | 'postpone' | 'skip' | 'pullToToday'>('postpone');
-	let actionRoutineId = $state('');
-	let actionRoutineName = $state('');
-	let actionUntilDate = $state('');
+	const pendingRoutineIds = new SvelteSet<string>();
 	let postponeTarget = $state<RoutineView | null>(null);
 	let postponeDialogDate = $state('');
 
-	function triggerRowAction(
+	async function triggerRowAction(
 		type: 'complete' | 'undo' | 'postpone' | 'skip' | 'pullToToday',
 		routine: RoutineView,
 		untilDate = ''
 	) {
-		actionType = type;
-		actionRoutineId = routine.id;
-		actionRoutineName = routine.name;
-		actionUntilDate = untilDate;
-		queueMicrotask(() => actionForm?.requestSubmit());
+		if (pendingRoutineIds.has(routine.id)) return;
+		pendingRoutineIds.add(routine.id);
+		try {
+			let ok = false;
+			if (type === 'complete') {
+				ok = await postJson(`/api/routines/${routine.id}/complete`);
+			} else if (type === 'undo') {
+				ok = await postJson(`/api/routines/${routine.id}/undo`);
+			} else {
+				ok = await postFormAction(`?/${type}`, { id: routine.id, untilDate });
+			}
+			if (!ok) {
+				toast.error('Action failed');
+				return;
+			}
+			if (type === 'postpone') postponeTarget = null;
+			await invalidateAll();
+			if (type === 'complete') {
+				toastWithUndo(
+					`Completed "${routine.name}"`,
+					() => postJson(`/api/routines/${routine.id}/undo`),
+					{ undoSuccessMessage: `Undid "${routine.name}"` }
+				);
+			} else if (type === 'undo') {
+				toast(`Undid completion: ${routine.name}`);
+			} else if (type === 'postpone') {
+				toastWithUndo(
+					untilDate
+						? `Postponed "${routine.name}" until ${untilDate}`
+						: `Postponed "${routine.name}" to tomorrow`,
+					() => postJson(`/api/routines/${routine.id}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${routine.name}" to today` }
+				);
+			} else if (type === 'skip') {
+				toastWithUndo(
+					`Skipped occurrence of "${routine.name}"`,
+					() => postJson(`/api/routines/${routine.id}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${routine.name}"` }
+				);
+			} else if (type === 'pullToToday') {
+				toastWithUndo(
+					`Pulled "${routine.name}" to today`,
+					() => postJson(`/api/routines/${routine.id}/clear-schedule`),
+					{ undoSuccessMessage: `Restored "${routine.name}" schedule` }
+				);
+			}
+		} catch {
+			toast.error('Action failed');
+		} finally {
+			pendingRoutineIds.delete(routine.id);
+		}
 	}
 
 	const tableNav = createListNavigation({
@@ -171,17 +213,33 @@
 	useShortcuts(
 		{
 			'workspace.timer': () => {
+				if (tableNav.selectedItem)
+					void routineTimer.startDirect(tableNav.selectedItem, 'stopwatch');
+			},
+			'routines.openTimer': () => {
 				if (tableNav.selectedItem) onOpenTimer(tableNav.selectedItem);
 			},
-			'routines.complete': () => {
-				if (tableNav.selectedItem) triggerRowAction('complete', tableNav.selectedItem);
+			'workspace.countdown': () => {
+				if (tableNav.selectedItem)
+					void routineTimer.startDirect(tableNav.selectedItem, 'countdown');
+			},
+			'routines.complete': {
+				run: () => {
+					if (tableNav.selectedItem) void triggerRowAction('complete', tableNav.selectedItem);
+				},
+				when: () =>
+					Boolean(
+						tableNav.selectedItem &&
+						tableNav.selectedItem.status !== 'COMPLETED_TODAY' &&
+						!pendingRoutineIds.has(tableNav.selectedItem.id)
+					)
 			},
 			'workspace.edit': () => {
 				if (tableNav.selectedItem) onEdit(tableNav.selectedItem);
 			},
 			'routines.postpone': {
 				run: () => {
-					if (tableNav.selectedItem) triggerRowAction('postpone', tableNav.selectedItem);
+					if (tableNav.selectedItem) void triggerRowAction('postpone', tableNav.selectedItem);
 				},
 				when: () => Boolean(tableNav.selectedItem?.isDueOrOverdue)
 			}
@@ -201,59 +259,6 @@
 		}
 	}
 </script>
-
-<form
-	bind:this={actionForm}
-	method="POST"
-	action={`?/${actionType}`}
-	class="hidden"
-	use:enhance={() => {
-		const currentType = actionType;
-		const currentId = actionRoutineId;
-		const currentName = actionRoutineName;
-		const currentUntilDate = actionUntilDate;
-		return async ({ result, update }) => {
-			if (result.type === 'success') {
-				if (currentType === 'complete') {
-					toastWithUndo(
-						`Completed "${currentName}"`,
-						() => postJson(`/api/routines/${currentId}/undo`),
-						{ undoSuccessMessage: `Undid "${currentName}"` }
-					);
-				} else if (currentType === 'undo') {
-					toast(`Undid completion: ${currentName}`);
-				} else if (currentType === 'postpone') {
-					postponeTarget = null;
-					toastWithUndo(
-						currentUntilDate
-							? `Postponed "${currentName}" until ${currentUntilDate}`
-							: `Postponed "${currentName}" to tomorrow`,
-						() => postJson(`/api/routines/${currentId}/clear-schedule`),
-						{ undoSuccessMessage: `Restored "${currentName}" to today` }
-					);
-				} else if (currentType === 'skip') {
-					toastWithUndo(
-						`Skipped occurrence of "${currentName}"`,
-						() => postJson(`/api/routines/${currentId}/clear-schedule`),
-						{ undoSuccessMessage: `Restored "${currentName}"` }
-					);
-				} else if (currentType === 'pullToToday') {
-					toastWithUndo(
-						`Pulled "${currentName}" to today`,
-						() => postJson(`/api/routines/${currentId}/clear-schedule`),
-						{ undoSuccessMessage: `Restored "${currentName}" schedule` }
-					);
-				}
-			}
-			await update();
-		};
-	}}
->
-	<input type="hidden" name="id" value={actionRoutineId} />
-	{#if actionUntilDate}
-		<input type="hidden" name="untilDate" value={actionUntilDate} />
-	{/if}
-</form>
 
 <div class="space-y-4">
 	<div class="flex flex-wrap items-center gap-2.5">
@@ -553,7 +558,14 @@
 									<Timer class="size-4" />
 									{m.routines_timer()}
 									<ContextMenu.Shortcut>
-										<ShortcutHint id="workspace.timer" variant="menu" />
+										<ShortcutHint id="routines.openTimer" variant="menu" />
+									</ContextMenu.Shortcut>
+								</ContextMenu.Item>
+								<ContextMenu.Item onclick={() => void routineTimer.startDirect(r, 'countdown')}>
+									<Timer class="size-4 text-amber-500" />
+									Start countdown
+									<ContextMenu.Shortcut>
+										<ShortcutHint id="workspace.countdown" variant="menu" />
 									</ContextMenu.Shortcut>
 								</ContextMenu.Item>
 								<ContextMenu.Item onclick={() => goto(`/routines/${r.id}`)}>
@@ -619,39 +631,16 @@
 	</div>
 </div>
 
-<Dialog.Root
+<DatePromptDialog
 	open={postponeTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) postponeTarget = null;
+	title={`Postpone "${postponeTarget?.name ?? ''}"`}
+	description="Choose the date when this routine should next become due. Once completed on that day, its cycle will continue from there."
+	label="Next due date"
+	bind:value={postponeDialogDate}
+	onSubmit={() => {
+		if (postponeTarget && postponeDialogDate) {
+			triggerRowAction('postpone', postponeTarget, postponeDialogDate);
+		}
 	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Postpone "{postponeTarget?.name ?? ''}"</Dialog.Title>
-			<Dialog.Description>
-				Choose the date when this routine should next become due. Once completed on that day, its
-				cycle will continue from there.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Next due date</Label>
-			<DatePicker bind:value={postponeDialogDate} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (postponeTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!postponeTarget || !postponeDialogDate}
-				onclick={() => {
-					if (postponeTarget && postponeDialogDate) {
-						triggerRowAction('postpone', postponeTarget, postponeDialogDate);
-					}
-				}}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	onClose={() => (postponeTarget = null)}
+/>

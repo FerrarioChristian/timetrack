@@ -11,15 +11,28 @@ export type PomodoroStatus = 'idle' | 'running' | 'completed';
 export interface OpenPomodoroOptions {
 	focusLevel?: FocusLevel;
 	openTodos?: CompactTodoRef[];
+	preselectedTodoId?: string | null;
+	defaultMinutes?: number;
+}
+
+export interface DirectPomodoroTarget {
+	activityId?: string | null;
+	planItemId?: string | null;
+	activityName: string;
+	focusLevel: FocusLevel;
+	openTodos?: CompactTodoRef[];
+	preselectedTodoId?: string | null;
 	defaultMinutes?: number;
 }
 
 class PomodoroStore {
 	open = $state(false);
 	activityId = $state<string | null>(null);
+	planItemId = $state<string | null>(null);
 	activityName = $state<string>('');
 	focusLevel = $state<FocusLevel>('HIGH');
 	openTodos = $state<CompactTodoRef[]>([]);
+	preselectedTodoId = $state<string | null | undefined>(undefined);
 	draftMinutes = $state(25);
 	busy = $state(false);
 
@@ -28,7 +41,14 @@ class PomodoroStore {
 		return timerFlow.activeSessions.filter((s) => s.pomodoroEndAt !== null);
 	}
 
+	private get selectedTargetId(): string | null {
+		return this.planItemId ?? this.activityId;
+	}
+
 	private get selectedSession(): ActiveSessionView | null {
+		if (this.planItemId) {
+			return this.activeSessions.find((s) => s.planItemId === this.planItemId) ?? null;
+		}
 		if (!this.activityId) return null;
 		return this.activeSessions.find((s) => s.activityId === this.activityId) ?? null;
 	}
@@ -73,13 +93,56 @@ class PomodoroStore {
 
 	openForActivity(activityId: string, activityName: string, opts?: OpenPomodoroOptions) {
 		this.activityId = activityId;
+		this.planItemId = null;
 		this.activityName = activityName;
 		this.focusLevel = opts?.focusLevel ?? 'HIGH';
 		this.openTodos = opts?.openTodos ?? [];
+		this.preselectedTodoId = opts?.preselectedTodoId;
 		if (!this.isTrackingActivity(activityId)) {
 			this.draftMinutes = opts?.defaultMinutes ?? 25;
 		}
 		this.open = true;
+	}
+
+	openForPlanItem(
+		planItemId: string,
+		title: string,
+		opts?: { activityId?: string | null; focusLevel?: FocusLevel; defaultMinutes?: number }
+	) {
+		this.planItemId = planItemId;
+		this.activityId = opts?.activityId ?? null;
+		this.activityName = title;
+		this.focusLevel = opts?.focusLevel ?? 'HIGH';
+		this.openTodos = [];
+		this.preselectedTodoId = undefined;
+		if (!this.activeSessions.some((s) => s.planItemId === planItemId)) {
+			this.draftMinutes = opts?.defaultMinutes ?? 25;
+		}
+		this.open = true;
+	}
+
+	/**
+	 * Opens the Pomodoro countdown dialog for an Activity, Todo, or Plan Item (using a 25m
+	 * Pomodoro default if idle, or displaying the live countdown if already running).
+	 */
+	async startDirect(target: DirectPomodoroTarget) {
+		if (target.planItemId) {
+			this.openForPlanItem(target.planItemId, target.activityName, {
+				activityId: target.activityId,
+				focusLevel: target.focusLevel,
+				defaultMinutes: 25
+			});
+			return;
+		}
+
+		if (target.activityId) {
+			this.openForActivity(target.activityId, target.activityName, {
+				focusLevel: target.focusLevel,
+				openTodos: target.openTodos,
+				preselectedTodoId: target.preselectedTodoId,
+				defaultMinutes: 25
+			});
+		}
 	}
 
 	setDuration(minutes: number) {
@@ -88,64 +151,88 @@ class PomodoroStore {
 	}
 
 	async start() {
-		if (!this.activityId || this.busy) return;
+		const targetId = this.selectedTargetId;
+		if (!targetId || this.busy) return;
 		const actId = this.activityId;
+		const planId = this.planItemId;
 		const actName = this.activityName;
 		const mins = this.draftMinutes;
 
-		const alreadyRunning = timerFlow.activeSessions.some((s) => s.activityId === actId);
+		const alreadyRunning = timerFlow.activeSessions.some((s) =>
+			planId ? s.planItemId === planId : Boolean(actId && s.activityId === actId)
+		);
 		if (alreadyRunning) {
-			await this.updateRemote(actId, { durationMinutes: mins });
+			await this.updateRemote(targetId, { durationMinutes: mins });
 			this.open = false;
 			return;
 		}
 
 		this.open = false;
-		await timerFlow.requestStart({
-			activityId: actId,
-			activityName: actName,
-			focusLevel: this.focusLevel,
-			openTodos: this.openTodos,
-			pomodoroMinutes: mins
-		});
+		if (planId) {
+			await timerFlow.requestStartPlanItem({
+				planItemId: planId,
+				activityId: actId,
+				title: actName,
+				focusLevel: this.focusLevel,
+				pomodoroMinutes: mins
+			});
+		} else if (actId) {
+			await timerFlow.requestStart({
+				activityId: actId,
+				activityName: actName,
+				focusLevel: this.focusLevel,
+				openTodos: this.openTodos,
+				preselectedTodoId: this.preselectedTodoId,
+				pomodoroMinutes: mins
+			});
+		}
 	}
 
 	async extendMinutes(extraMinutes = 5) {
-		if (!this.activityId || this.busy) return;
-		await this.updateRemote(this.activityId, { extendMinutes: extraMinutes });
+		const targetId = this.selectedTargetId;
+		if (!targetId || this.busy) return;
+		await this.updateRemote(targetId, { extendMinutes: extraMinutes });
 	}
 
 	stopAndWrapUp() {
+		const actName = this.activityName;
+		if (this.planItemId) {
+			const pId = this.planItemId;
+			this.open = false;
+			timerFlow.requestStopByPlanItemId(pId, actName);
+			return;
+		}
 		if (!this.activityId) return;
 		const actId = this.activityId;
-		const actName = this.activityName;
 		this.open = false;
 		timerFlow.requestStopByActivityId(actId, actName);
 	}
 
 	async clearCountdown() {
-		if (this.selectedSession && this.activityId) {
-			await this.updateRemote(this.activityId, { clear: true });
+		const targetId = this.selectedTargetId;
+		if (this.selectedSession && targetId) {
+			await this.updateRemote(targetId, { clear: true });
 		}
 		this.open = false;
 	}
 
 	private async updateRemote(
-		activityId: string,
+		targetId: string,
 		body: { durationMinutes?: number; extendMinutes?: number; clear?: boolean }
-	) {
+	): Promise<boolean> {
 		this.busy = true;
 		try {
-			const res = await fetch(`/api/sessions/${activityId}/pomodoro`, {
+			const res = await fetch(`/api/sessions/${targetId}/pomodoro`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(body)
 			});
 			if (!res.ok) {
 				toast.error('Could not update Pomodoro timer');
-				return;
+				return false;
 			}
 			await invalidateAll();
+			return true;
 		} finally {
 			this.busy = false;
 		}

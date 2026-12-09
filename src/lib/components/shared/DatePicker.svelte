@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { getLocalTimeZone, parseDate, today, type DateValue } from '@internationalized/date';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import X from '@lucide/svelte/icons/x';
@@ -17,6 +18,7 @@
 		disabled?: boolean;
 		class?: string;
 		ariaLabel?: string;
+		triggerRef?: HTMLButtonElement | null;
 		onValueChange?: (next: string) => void;
 	}
 
@@ -29,6 +31,7 @@
 		disabled = false,
 		class: className = '',
 		ariaLabel,
+		triggerRef = $bindable(null),
 		onValueChange
 	}: Props = $props();
 
@@ -61,6 +64,7 @@
 		value = next;
 		onValueChange?.(next);
 		open = false;
+		tick().then(() => triggerRef?.focus());
 	}
 
 	function handleCalendarChange(next: DateValue | undefined) {
@@ -85,7 +89,7 @@
 {/if}
 
 <Popover.Root bind:open>
-	<Popover.Trigger>
+	<Popover.Trigger bind:ref={triggerRef}>
 		{#snippet child({ props })}
 			<Button
 				{...props}
@@ -93,6 +97,12 @@
 				{disabled}
 				variant="outline"
 				aria-label={ariaLabel}
+				onkeydown={(e) => {
+					if (!disabled && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+						e.preventDefault();
+						open = true;
+					}
+				}}
 				class={cn(
 					'justify-between border-transparent bg-input/50 font-normal hover:bg-input/70 dark:bg-input/50 dark:hover:bg-input/70',
 					!value && 'text-muted-foreground',

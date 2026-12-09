@@ -12,10 +12,12 @@
 	import { toast } from 'svelte-sonner';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
+	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
+	import { createModalKeymap, handleRovingRadioKeydown } from '#lib/shortcuts/dialog.js';
 	import { formatDeltaSeconds, formatDuration, formatMinSec } from '#lib/utils/duration.js';
 	import type { RoutineSessionSummary, RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -50,6 +52,43 @@
 	let results = $state<RecordedStep[]>([]);
 	let saving = $state(false);
 	let updatedEstimateIds = $state<Record<string, number>>({});
+	let dialogContentEl = $state<HTMLElement | null>(null);
+	let calBtnEl = $state<HTMLButtonElement | null>(null);
+	let flowBtnEl = $state<HTMLButtonElement | null>(null);
+
+	function triggerPrimaryAction() {
+		if (phase === 'setup') beginSession();
+		else if (phase === 'running' && currentTask) advanceTask(false);
+		else if (phase === 'summary') void saveAll();
+	}
+
+	const handleRunnerKeydown = createModalKeymap(
+		[
+			{ keys: 'Mod+Enter', run: triggerPrimaryAction },
+			{
+				keys: ['ArrowLeft', 'H'],
+				when: () => phase === 'setup',
+				run: () => (mode = 'calibration')
+			},
+			{
+				keys: ['ArrowRight', 'L'],
+				when: () => phase === 'setup',
+				run: () => (mode = 'flow')
+			},
+			{
+				keys: 'Space',
+				when: () => phase === 'running' && Boolean(currentTask),
+				run: () => (paused = !paused)
+			},
+			{
+				keys: ['+', '='],
+				when: () => phase === 'running' && mode === 'flow' && Boolean(currentTask),
+				run: () => (bonusFlowSeconds += 60)
+			},
+			{ keys: 'Enter', run: triggerPrimaryAction }
+		],
+		{ when: () => Boolean(session) }
+	);
 
 	let currentTask = $derived(queue[currentIndex] ?? null);
 	let currentTargetSeconds = $derived(
@@ -193,7 +232,16 @@
 		}
 	}}
 >
-	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+	<Dialog.Content
+		bind:ref={dialogContentEl}
+		tabindex={-1}
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			dialogContentEl?.focus();
+		}}
+		onkeydown={handleRunnerKeydown}
+		class="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+	>
 		{#if session}
 			{#if phase === 'setup'}
 				<Dialog.Header>
@@ -209,9 +257,26 @@
 					</Dialog.Description>
 				</Dialog.Header>
 
-				<div class="grid gap-3 py-3 sm:grid-cols-2">
+				<div
+					role="radiogroup"
+					tabindex={-1}
+					aria-label="Session runner mode"
+					onkeydown={(e) =>
+						handleRovingRadioKeydown(
+							e,
+							['calibration', 'flow'] as const,
+							mode,
+							(next) => (mode = next),
+							(val) => (val === 'calibration' ? calBtnEl : flowBtnEl)
+						)}
+					class="grid gap-3 py-3 sm:grid-cols-2"
+				>
 					<button
+						bind:this={calBtnEl}
 						type="button"
+						role="radio"
+						aria-checked={mode === 'calibration'}
+						tabindex={mode === 'calibration' ? 0 : -1}
 						onclick={() => (mode = 'calibration')}
 						class="flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors {mode ===
 						'calibration'
@@ -226,7 +291,11 @@
 					</button>
 
 					<button
+						bind:this={flowBtnEl}
 						type="button"
+						role="radio"
+						aria-checked={mode === 'flow'}
+						tabindex={mode === 'flow' ? 0 : -1}
 						onclick={() => (mode = 'flow')}
 						class="flex flex-col items-start gap-2 rounded-xl border p-4 text-left transition-colors {mode ===
 						'flow'
@@ -261,6 +330,7 @@
 					<Button class="bg-emerald-600 text-white hover:bg-emerald-700" onclick={beginSession}>
 						<Play class="size-4 fill-current" />
 						{m.routines_start_session()}
+						<Kbd.Root class="ml-0.5 hidden bg-white/20 text-white sm:inline-flex">↵</Kbd.Root>
 					</Button>
 				</Dialog.Footer>
 			{:else if phase === 'running' && currentTask}
@@ -364,6 +434,7 @@
 					>
 						<Check class="size-4" />
 						{currentIndex + 1 < queue.length ? m.runner_done_next() : m.runner_done_finish()}
+						<Kbd.Root class="ml-0.5 hidden bg-white/20 text-white sm:inline-flex">↵</Kbd.Root>
 					</Button>
 				</Dialog.Footer>
 			{:else if phase === 'summary'}

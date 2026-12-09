@@ -5,6 +5,7 @@ import {
 	formatHotkeyTokens,
 	normalizeHotkeyKey
 } from '#lib/shortcuts/format.js';
+import { createModalKeymap, shortcutChords } from '#lib/shortcuts/dialog.js';
 import {
 	SHORTCUT_DEFS,
 	getAllShortcutHotkeys,
@@ -37,6 +38,10 @@ describe('Shortcut formatting', () => {
 		expect(formatHotkeyTokens('Backspace', true)).toEqual([['⌫']]);
 		expect(formatHotkeyTokens('ArrowDown', true)).toEqual([['↓']]);
 		expect(formatHotkeyTokens('ArrowUp', true)).toEqual([['↑']]);
+		expect(formatHotkeyTokens('Control+O', true)).toEqual([['⌃', 'O']]);
+		expect(formatHotkeyTokens('Control+O', false)).toEqual([['Ctrl', 'O']]);
+		expect(formatHotkeyInline('Control+O', true)).toBe('⌃O');
+		expect(formatHotkeyInline('Control+O', false)).toBe('Ctrl O');
 	});
 });
 
@@ -131,6 +136,14 @@ describe('Scope priority resolution', () => {
 		expect(resolveHighestPriorityShortcut(candidates, () => false)).toBeNull();
 	});
 
+	it('resolves selection-scoped countdown (C) over page-scoped create (C)', () => {
+		const candidates: ShortcutId[] = ['page.create', 'workspace.countdown'];
+		expect(resolveHighestPriorityShortcut(candidates, () => true)).toBe('workspace.countdown');
+		expect(resolveHighestPriorityShortcut(candidates, (id) => id === 'page.create')).toBe(
+			'page.create'
+		);
+	});
+
 	it('resolves page over global when sharing a hypothetical trigger', () => {
 		const candidates: ShortcutId[] = ['nav.today', 'page.create'];
 		expect(resolveHighestPriorityShortcut(candidates, () => true)).toBe('page.create');
@@ -188,5 +201,94 @@ describe('International keyboard layout safety (US & Italian macOS)', () => {
 		expect(matchesKeyboardEvent(bareP, 'Shift+P', 'mac')).toBe(false);
 		expect(matchesKeyboardEvent(shiftP, 'Shift+P', 'mac')).toBe(true);
 		expect(matchesKeyboardEvent(shiftP, 'P', 'mac')).toBe(false);
+	});
+
+	it('matches Control+O across macOS and Windows/Linux without triggering on bare O or Mod+O', () => {
+		const ctrlO = makeKeyEvent({ key: 'o', code: 'KeyO', ctrlKey: true });
+		const cmdO = makeKeyEvent({ key: 'o', code: 'KeyO', metaKey: true });
+		const bareO = makeKeyEvent({ key: 'o', code: 'KeyO' });
+
+		expect(matchesKeyboardEvent(ctrlO, 'Control+O', 'mac')).toBe(true);
+		expect(matchesKeyboardEvent(ctrlO, 'Control+O', 'windows')).toBe(true);
+		expect(matchesKeyboardEvent(cmdO, 'Control+O', 'mac')).toBe(false);
+		expect(matchesKeyboardEvent(bareO, 'Control+O', 'mac')).toBe(false);
+	});
+});
+
+describe('Declarative modal keymap (createModalKeymap)', () => {
+	function makeModalEvent(init: {
+		key: string;
+		code: string;
+		shiftKey?: boolean;
+		metaKey?: boolean;
+		ctrlKey?: boolean;
+		repeat?: boolean;
+	}): KeyboardEvent & { prevented: boolean; stopped: boolean } {
+		const ev = {
+			key: init.key,
+			code: init.code,
+			shiftKey: init.shiftKey ?? false,
+			metaKey: init.metaKey ?? false,
+			ctrlKey: init.ctrlKey ?? false,
+			altKey: false,
+			repeat: init.repeat ?? false,
+			isComposing: false,
+			target: null,
+			prevented: false,
+			stopped: false,
+			getModifierState: () => false,
+			preventDefault() {
+				this.prevented = true;
+			},
+			stopPropagation() {
+				this.stopped = true;
+			}
+		};
+		return ev as unknown as KeyboardEvent & { prevented: boolean; stopped: boolean };
+	}
+
+	it('resolves registry chords via shortcutChords and ignores repeat unless opted in', () => {
+		const calls: string[] = [];
+		const handler = createModalKeymap([
+			{ keys: shortcutChords('list.next'), run: () => void calls.push('next'), allowRepeat: true },
+			{ keys: 'Space', run: () => void calls.push('space') }
+		]);
+
+		const jRepeat = makeModalEvent({ key: 'j', code: 'KeyJ', repeat: true });
+		handler(jRepeat);
+		expect(calls).toEqual(['next']);
+		expect(jRepeat.prevented).toBe(true);
+
+		const spaceRepeat = makeModalEvent({ key: ' ', code: 'Space', repeat: true });
+		handler(spaceRepeat);
+		expect(calls).toEqual(['next']);
+		expect(spaceRepeat.prevented).toBe(false);
+
+		const spaceOnce = makeModalEvent({ key: ' ', code: 'Space', repeat: false });
+		handler(spaceOnce);
+		expect(calls).toEqual(['next', 'space']);
+		expect(spaceOnce.prevented).toBe(true);
+	});
+
+	it('respects per-binding when() guards and stops on first matching binding', () => {
+		let phase: 'idle' | 'running' = 'idle';
+		const calls: string[] = [];
+		const handler = createModalKeymap([
+			{
+				keys: ['ArrowRight', 'L'],
+				when: () => phase === 'idle',
+				run: () => void calls.push('step')
+			},
+			{ keys: ['+', '='], when: () => phase === 'running', run: () => void calls.push('extend') }
+		]);
+
+		handler(makeModalEvent({ key: 'l', code: 'KeyL' }));
+		handler(makeModalEvent({ key: '+', code: 'Equal', shiftKey: true }));
+		expect(calls).toEqual(['step']);
+
+		phase = 'running';
+		handler(makeModalEvent({ key: 'l', code: 'KeyL' }));
+		handler(makeModalEvent({ key: '+', code: 'Equal', shiftKey: true }));
+		expect(calls).toEqual(['step', 'extend']);
 	});
 });

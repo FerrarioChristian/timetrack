@@ -13,6 +13,7 @@
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import DatePicker from '#lib/components/shared/DatePicker.svelte';
 	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import { handleRovingRadioKeydown, submitFormOnModEnter } from '#lib/shortcuts/dialog.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { TIME_SLOTS, TIME_SLOT_META, type TimeSlot } from '#lib/utils/focus.js';
 	import type { DailyPlanType } from '#lib/server/db/schema.js';
@@ -74,6 +75,33 @@
 	let timeSlot = $state<TimeSlot>('FLEXIBLE');
 	let notes = $state('');
 	let submitting = $state(false);
+	let formEl = $state<HTMLFormElement | undefined>(undefined);
+	let titleInputEl = $state<HTMLInputElement | null>(null);
+	let durationInputEl = $state<HTMLInputElement | null>(null);
+	let workBtnEl = $state<HTMLButtonElement | null>(null);
+	let todoBtnEl = $state<HTMLButtonElement | null>(null);
+	let eventBtnEl = $state<HTMLButtonElement | null>(null);
+
+	let modeOptions = $derived<readonly DialogMode[]>(
+		editing?.id ? ['WORK_BLOCK', 'EVENT'] : ['WORK_BLOCK', 'TODO', 'EVENT']
+	);
+
+	function getModeButton(target: DialogMode): HTMLButtonElement | null {
+		if (target === 'WORK_BLOCK') return workBtnEl;
+		if (target === 'TODO') return todoBtnEl;
+		return eventBtnEl;
+	}
+
+	function selectMode(next: DialogMode) {
+		mode = next;
+		if (next === 'WORK_BLOCK' && !durationMinutes) {
+			durationMinutes = defaultDurationForActivity(activityId, '60');
+		} else if (next === 'TODO') {
+			durationMinutes = defaultDurationForActivity(activityId, '45');
+		} else if (next === 'EVENT' && !editing?.id) {
+			durationMinutes = '30';
+		}
+	}
 
 	let activityOptions = $derived<ComboboxOption[]>(
 		activities.map((act) => ({
@@ -134,7 +162,25 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			queueMicrotask(() => {
+				if (editing) {
+					if (mode === 'WORK_BLOCK') {
+						durationInputEl?.focus();
+						durationInputEl?.select();
+					} else {
+						titleInputEl?.focus();
+					}
+				} else {
+					getModeButton(mode)?.focus();
+				}
+			});
+		}}
+		onkeydown={(e) => submitFormOnModEnter(e, formEl)}
+		class="sm:max-w-lg"
+	>
 		<Dialog.Header>
 			<Dialog.Title>
 				{editing?.id ? m.calendar_edit_item() : m.calendar_new_item()}
@@ -142,6 +188,7 @@
 		</Dialog.Header>
 
 		<form
+			bind:this={formEl}
 			method="POST"
 			action={formAction}
 			use:enhance={() => {
@@ -183,15 +230,20 @@
 			/>
 			<input type="hidden" name="timeSlot" value={timeSlot} />
 
-			<div class="grid gap-2 {editing?.id ? 'grid-cols-2' : 'grid-cols-3'}">
+			<div
+				role="radiogroup"
+				tabindex={-1}
+				aria-label="Item type"
+				onkeydown={(e) => handleRovingRadioKeydown(e, modeOptions, mode, selectMode, getModeButton)}
+				class="grid gap-2 {editing?.id ? 'grid-cols-2' : 'grid-cols-3'}"
+			>
 				<button
+					bind:this={workBtnEl}
 					type="button"
-					onclick={() => {
-						mode = 'WORK_BLOCK';
-						if (!durationMinutes) {
-							durationMinutes = defaultDurationForActivity(activityId, '60');
-						}
-					}}
+					role="radio"
+					aria-checked={mode === 'WORK_BLOCK'}
+					tabindex={mode === 'WORK_BLOCK' ? 0 : -1}
+					onclick={() => selectMode('WORK_BLOCK')}
 					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 					'WORK_BLOCK'
 						? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
@@ -203,11 +255,12 @@
 
 				{#if !editing?.id}
 					<button
+						bind:this={todoBtnEl}
 						type="button"
-						onclick={() => {
-							mode = 'TODO';
-							durationMinutes = defaultDurationForActivity(activityId, '45');
-						}}
+						role="radio"
+						aria-checked={mode === 'TODO'}
+						tabindex={mode === 'TODO' ? 0 : -1}
+						onclick={() => selectMode('TODO')}
 						class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 						'TODO'
 							? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
@@ -219,11 +272,12 @@
 				{/if}
 
 				<button
+					bind:this={eventBtnEl}
 					type="button"
-					onclick={() => {
-						mode = 'EVENT';
-						if (!editing?.id) durationMinutes = '30';
-					}}
+					role="radio"
+					aria-checked={mode === 'EVENT'}
+					tabindex={mode === 'EVENT' ? 0 : -1}
+					onclick={() => selectMode('EVENT')}
 					class="flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-medium transition-colors {mode ===
 					'EVENT'
 						? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
@@ -258,6 +312,7 @@
 				<div class="space-y-1.5">
 					<Label for="plan-title">{m.common_title()}</Label>
 					<Input
+						bind:ref={titleInputEl}
 						id="plan-title"
 						name="title"
 						required
@@ -301,6 +356,7 @@
 						{mode === 'WORK_BLOCK' ? 'Duration (min)' : 'Duration (opt.)'}
 					</Label>
 					<Input
+						bind:ref={durationInputEl}
 						id="plan-duration"
 						name="plannedMinutes"
 						type="number"

@@ -20,6 +20,9 @@
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
+	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
+	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
+	import { createModalKeymap, shortcutChords } from '#lib/shortcuts/dialog.js';
 	import { addMinutesToHm, parseDateString } from '#lib/utils/date.js';
 	import { formatDuration, formatMinutes } from '#lib/utils/duration.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
@@ -71,6 +74,10 @@
 	}: Props = $props();
 
 	let selectedBacklogId = $state('');
+	let selectedUid = $state<string | null>(null);
+	let lastSelectedIdx = -1;
+	let lastDayDate = $state<string | null>(null);
+	let sheetContentEl = $state<HTMLElement | null>(null);
 
 	let formattedDate = $derived.by(() => {
 		if (!day) return '';
@@ -92,6 +99,121 @@
 			showRoutines: true
 		});
 	});
+
+	let sheetItems = $derived([...daySections.scheduled, ...daySections.anytime]);
+	let selectedItem = $derived(
+		selectedUid ? (sheetItems.find((i) => i.uid === selectedUid) ?? null) : null
+	);
+
+	$effect(() => {
+		const nextDate = open && day ? day.date : null;
+		if (nextDate !== lastDayDate) {
+			lastDayDate = nextDate;
+			selectedUid = null;
+			lastSelectedIdx = -1;
+		}
+	});
+
+	$effect(() => {
+		if (!open || selectedUid === null) {
+			lastSelectedIdx = -1;
+			return;
+		}
+		const idx = sheetItems.findIndex((i) => i.uid === selectedUid);
+		if (idx >= 0) {
+			lastSelectedIdx = idx;
+		} else if (sheetItems.length > 0 && lastSelectedIdx >= 0) {
+			const clamped = Math.min(lastSelectedIdx, sheetItems.length - 1);
+			lastSelectedIdx = clamped;
+			selectedUid = sheetItems[clamped].uid;
+		} else {
+			lastSelectedIdx = -1;
+			selectedUid = null;
+		}
+	});
+
+	function moveSheetSelection(delta: -1 | 1) {
+		if (sheetItems.length === 0) return;
+		const idx = selectedUid ? sheetItems.findIndex((i) => i.uid === selectedUid) : -1;
+		const nextIdx =
+			idx < 0
+				? delta > 0
+					? 0
+					: sheetItems.length - 1
+				: Math.max(0, Math.min(sheetItems.length - 1, idx + delta));
+		const nextUid = sheetItems[nextIdx].uid;
+		selectedUid = nextUid;
+		queueMicrotask(() => {
+			const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(nextUid) : nextUid;
+			sheetContentEl
+				?.querySelector<HTMLElement>(`[data-sheet-row="${escaped}"]`)
+				?.scrollIntoView({ block: 'nearest' });
+		});
+	}
+
+	function openSelectedSheetItem() {
+		if (!selectedItem) return;
+		if (selectedItem.kind === 'WORK_BLOCK' || selectedItem.kind === 'EVENT') {
+			onEditPlanItem(selectedItem);
+		} else if (hasDetailLink(selectedItem)) {
+			onOpenDetails(selectedItem);
+		}
+	}
+
+	function removeOrSkipSelectedItem() {
+		if (!selectedItem) return;
+		if (selectedItem.kind === 'TODO') {
+			onUnplanTodo(selectedItem);
+		} else if (selectedItem.kind === 'ROUTINE' && !selectedItem.completed) {
+			onSkipRoutine(selectedItem);
+		} else if (selectedItem.kind === 'WORK_BLOCK' || selectedItem.kind === 'EVENT') {
+			onDeletePlanItem(selectedItem);
+		}
+	}
+
+	const handleSheetKeydown = createModalKeymap(
+		[
+			{ keys: shortcutChords('page.create'), run: () => day && onAddPlan(day.date) },
+			{ keys: shortcutChords('list.next'), run: () => moveSheetSelection(1), allowRepeat: true },
+			{ keys: shortcutChords('list.prev'), run: () => moveSheetSelection(-1), allowRepeat: true },
+			{
+				keys: shortcutChords('list.open'),
+				when: () => selectedItem !== null,
+				run: openSelectedSheetItem
+			},
+			{
+				keys: shortcutChords('workspace.edit'),
+				when: () => selectedItem?.kind === 'WORK_BLOCK' || selectedItem?.kind === 'EVENT',
+				run: () => selectedItem && onEditPlanItem(selectedItem)
+			},
+			{
+				keys: shortcutChords('tomorrow.changeTime'),
+				when: () => selectedItem !== null,
+				run: () => selectedItem && onChangeTime(selectedItem)
+			},
+			{
+				keys: shortcutChords('tomorrow.editDuration'),
+				when: () => selectedItem !== null,
+				run: () => selectedItem && onEditDuration(selectedItem)
+			},
+			{
+				keys: shortcutChords('tomorrow.moveDate'),
+				when: () => Boolean(selectedItem?.canRescheduleDate),
+				run: () => selectedItem && onMoveToDate(selectedItem)
+			},
+			{
+				keys: shortcutChords('tomorrow.pushNextDay'),
+				when: () => Boolean(selectedItem?.canRescheduleDate),
+				run: () => selectedItem && onPushPlusOne(selectedItem)
+			},
+			{
+				keys: shortcutChords('tomorrow.removeOrUnplan'),
+				when: () => selectedItem !== null,
+				run: removeOrSkipSelectedItem
+			}
+		],
+		{ when: () => Boolean(day), ignoreNestedDialogs: true }
+	);
 
 	let backlogOptions = $derived<ComboboxOption[]>(
 		backlogTodos.map((t) => ({
@@ -120,7 +242,13 @@
 	<ContextMenu.Root>
 		<ContextMenu.Trigger>
 			{#snippet child({ props })}
-				<div {...props} class="flex items-start justify-between gap-2.5 py-2.5">
+				<div
+					{...props}
+					data-sheet-row={item.uid}
+					data-selected={selectedUid === item.uid ? 'true' : undefined}
+					onclick={() => (selectedUid = item.uid)}
+					class="-mx-2 flex items-start justify-between gap-2.5 rounded-lg px-2 py-2.5 transition-colors {SHORTCUT_ROW_CLASS}"
+				>
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
 						{#if showTime}
 							<button
@@ -328,7 +456,17 @@
 {/snippet}
 
 <Sheet.Root bind:open>
-	<Sheet.Content side="right" class="flex w-full flex-col overflow-y-auto sm:max-w-lg">
+	<Sheet.Content
+		bind:ref={sheetContentEl}
+		tabindex={-1}
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			sheetContentEl?.focus();
+		}}
+		onkeydown={handleSheetKeydown}
+		side="right"
+		class="flex w-full flex-col overflow-y-auto sm:max-w-lg"
+	>
 		{#if day}
 			{@const capMeta = CAPACITY_BADGE_META[day.capacityStatus]}
 			<Sheet.Header class="border-b pr-14">
@@ -361,6 +499,11 @@
 					<Button size="sm" class="shrink-0" onclick={() => onAddPlan(day.date)}>
 						<Plus class="size-4" />
 						{m.common_add()}
+						<ShortcutHint
+							id="page.create"
+							variant="kbd"
+							class="ml-0.5 [&>kbd>kbd]:bg-primary-foreground/15 [&>kbd>kbd]:text-primary-foreground"
+						/>
 					</Button>
 				</div>
 			</Sheet.Header>

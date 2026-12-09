@@ -221,6 +221,12 @@ export function buildFilteredDayItems(
 	};
 
 	const all: UnifiedCalendarItem[] = [];
+	const uidCounts = new Map<string, number>();
+	const uniqueUid = (baseUid: string): string => {
+		const count = uidCounts.get(baseUid) ?? 0;
+		uidCounts.set(baseUid, count + 1);
+		return count === 0 ? baseUid : `${baseUid}:${count}`;
+	};
 
 	for (const wt of day.workTargets) {
 		const item: UnifiedCalendarItem = {
@@ -297,7 +303,7 @@ export function buildFilteredDayItems(
 		const canMove =
 			r.status === 'PROJECTED_FUTURE' || r.status === 'DUE_TODAY' || r.status === 'OVERDUE';
 		const item: UnifiedCalendarItem = {
-			uid: `rt:${r.routineId}:${r.status}`,
+			uid: uniqueUid(`rt:${r.routineId}:${r.status}`),
 			kind: 'ROUTINE',
 			filterGroup: 'ROUTINE',
 			date: day.date,

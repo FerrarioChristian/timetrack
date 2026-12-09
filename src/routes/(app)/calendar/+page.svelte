@@ -3,12 +3,10 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
-	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
-	import DatePicker from '#lib/components/shared/DatePicker.svelte';
-	import TimePicker from '#lib/components/shared/TimePicker.svelte';
+	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
+	import TimePromptDialog from '#lib/components/shared/TimePromptDialog.svelte';
+	import DurationPromptDialog from '#lib/components/shared/DurationPromptDialog.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import CalendarKpiStrip from '#lib/components/calendar/CalendarKpiStrip.svelte';
@@ -567,89 +565,39 @@
 />
 
 <!-- Inline Dialogs -->
-<Dialog.Root
+<TimePromptDialog
 	open={changeTimeTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) changeTimeTarget = null;
-	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Set start time for "{changeTimeTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>
-				Assign a start time, or clear it to keep the item under Anytime.
-			</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Start time</Label>
-			<TimePicker bind:value={changeTimeValue} placeholder="HH:MM (optional)" class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (changeTimeTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button type="button" onclick={submitChangeTime}>Save start time</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	title={`Set start time for "${changeTimeTarget?.title ?? ''}"`}
+	description="Assign a start time, or clear it to keep the item under Anytime."
+	label="Start time"
+	submitLabel="Save start time"
+	bind:value={changeTimeValue}
+	onSubmit={submitChangeTime}
+	onClose={() => (changeTimeTarget = null)}
+/>
 
-<Dialog.Root
+<DurationPromptDialog
 	open={editDurationTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) editDurationTarget = null;
-	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Edit duration for "{editDurationTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>Adjust the duration in minutes.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label for="cal-edit-dur">Duration (min)</Label>
-			<Input id="cal-edit-dur" type="number" min={1} max={720} bind:value={editDurationMinutes} />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (editDurationTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button type="button" onclick={submitEditDuration}>Save duration</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	title={`Edit duration for "${editDurationTarget?.title ?? ''}"`}
+	description="Adjust the duration in minutes."
+	inputId="cal-edit-dur"
+	bind:value={editDurationMinutes}
+	onSubmit={submitEditDuration}
+	onClose={() => (editDurationTarget = null)}
+/>
 
-<Dialog.Root
+<DatePromptDialog
 	open={moveDateTarget !== null}
-	onOpenChange={(isOpen) => {
-		if (!isOpen) moveDateTarget = null;
+	title={`Move "${moveDateTarget?.title ?? ''}"`}
+	description="Choose another date for this item."
+	bind:value={moveDateValue}
+	onSubmit={async () => {
+		if (moveDateTarget && moveDateValue) {
+			const targetItem = moveDateTarget;
+			const targetDate = moveDateValue;
+			moveDateTarget = null;
+			await moveItemToDate(targetItem, targetDate);
+		}
 	}}
->
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Move "{moveDateTarget?.title ?? ''}"</Dialog.Title>
-			<Dialog.Description>Choose another date for this item.</Dialog.Description>
-		</Dialog.Header>
-		<div class="space-y-2 py-2">
-			<Label>Target date</Label>
-			<DatePicker bind:value={moveDateValue} placeholder="Pick a date..." class="w-full" />
-		</div>
-		<Dialog.Footer>
-			<Button type="button" variant="ghost" onclick={() => (moveDateTarget = null)}>
-				{m.common_cancel()}
-			</Button>
-			<Button
-				type="button"
-				disabled={!moveDateTarget || !moveDateValue}
-				onclick={async () => {
-					if (moveDateTarget && moveDateValue) {
-						const targetItem = moveDateTarget;
-						const targetDate = moveDateValue;
-						moveDateTarget = null;
-						await moveItemToDate(targetItem, targetDate);
-					}
-				}}
-			>
-				Save date
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+	onClose={() => (moveDateTarget = null)}
+/>

@@ -28,8 +28,10 @@ export type ShortcutId =
 	| 'general.palette'
 	| 'general.cheatsheet'
 	| 'general.toggleSidebar'
+	| 'general.undo'
 	| 'page.focusSearch'
 	// Navigation chords
+	| 'nav.back'
 	| 'nav.today'
 	| 'nav.tomorrow'
 	| 'nav.calendar'
@@ -55,6 +57,8 @@ export type ShortcutId =
 	// Today selection actions
 	| 'today.complete'
 	| 'today.timer'
+	| 'today.openTimer'
+	| 'today.countdown'
 	| 'today.changeTime'
 	| 'today.postponeTomorrow'
 	| 'today.postponeDate'
@@ -70,9 +74,11 @@ export type ShortcutId =
 	| 'tomorrow.removeOrUnplan'
 	// Workspace selection actions
 	| 'workspace.timer'
+	| 'workspace.countdown'
 	| 'workspace.edit'
 	| 'activities.favorite'
 	| 'routines.complete'
+	| 'routines.openTimer'
 	| 'routines.postpone';
 
 export interface ShortcutDef {
@@ -124,6 +130,15 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 		cheatsheet: true,
 		metadataOnly: true
 	},
+	'general.undo': {
+		id: 'general.undo',
+		hotkey: 'U',
+		scope: 'global',
+		group: 'General',
+		label: () => m.shortcut_general_undo(),
+		palette: false,
+		cheatsheet: true
+	},
 	'page.focusSearch': {
 		id: 'page.focusSearch',
 		hotkey: '/',
@@ -134,7 +149,16 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 		cheatsheet: true
 	},
 
-	// B. Navigation Chords
+	// B. Navigation
+	'nav.back': {
+		id: 'nav.back',
+		hotkey: 'Control+O',
+		scope: 'global',
+		group: 'Navigation',
+		label: () => m.shortcut_nav_back(),
+		palette: true,
+		cheatsheet: true
+	},
 	'nav.today': {
 		id: 'nav.today',
 		hotkey: ['G', 'T'],
@@ -325,8 +349,7 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 	// E1. Today Selection Actions
 	'today.complete': {
 		id: 'today.complete',
-		hotkey: 'Space',
-		altHotkeys: ['X'],
+		hotkey: 'X',
 		scope: 'selection',
 		group: 'Today',
 		label: () => m.shortcut_today_complete(),
@@ -339,6 +362,24 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 		scope: 'selection',
 		group: 'Today',
 		label: () => m.shortcut_today_timer(),
+		palette: true,
+		cheatsheet: true
+	},
+	'today.openTimer': {
+		id: 'today.openTimer',
+		hotkey: 'Space',
+		scope: 'selection',
+		group: 'Today',
+		label: () => m.shortcut_today_open_timer(),
+		palette: true,
+		cheatsheet: true
+	},
+	'today.countdown': {
+		id: 'today.countdown',
+		hotkey: 'C',
+		scope: 'selection',
+		group: 'Today',
+		label: () => m.shortcut_today_countdown(),
 		palette: true,
 		cheatsheet: true
 	},
@@ -463,6 +504,15 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 		palette: true,
 		cheatsheet: true
 	},
+	'workspace.countdown': {
+		id: 'workspace.countdown',
+		hotkey: 'C',
+		scope: 'selection',
+		group: 'Workspace',
+		label: () => m.shortcut_workspace_countdown(),
+		palette: true,
+		cheatsheet: true
+	},
 	'workspace.edit': {
 		id: 'workspace.edit',
 		hotkey: 'E',
@@ -483,11 +533,19 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 	},
 	'routines.complete': {
 		id: 'routines.complete',
-		hotkey: 'Space',
-		altHotkeys: ['X'],
+		hotkey: 'X',
 		scope: 'selection',
 		group: 'Workspace',
 		label: () => m.shortcut_routines_complete(),
+		palette: true,
+		cheatsheet: true
+	},
+	'routines.openTimer': {
+		id: 'routines.openTimer',
+		hotkey: 'Space',
+		scope: 'selection',
+		group: 'Workspace',
+		label: () => m.shortcut_routines_open_timer(),
 		palette: true,
 		cheatsheet: true
 	},
