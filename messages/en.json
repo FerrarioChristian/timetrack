@@ -41,6 +41,7 @@
 	"nav_routines": "Routines",
 	"nav_goals": "Goals",
 	"nav_categories": "Categories",
+	"nav_settings": "Settings",
 	"nav_logout": "Sign out",
 	"auth_login_title": "Welcome back",
 	"auth_login_subtitle": "Sign in to your Diem workspace",

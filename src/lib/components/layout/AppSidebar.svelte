@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { toggleMode } from 'mode-watcher';
 	import DiemLogo from '#lib/components/shared/DiemLogo.svelte';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Sunrise from '@lucide/svelte/icons/sunrise';
@@ -12,14 +11,9 @@
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Target from '@lucide/svelte/icons/target';
 	import Tags from '@lucide/svelte/icons/tags';
-	import Sun from '@lucide/svelte/icons/sun';
-	import Moon from '@lucide/svelte/icons/moon';
-	import Keyboard from '@lucide/svelte/icons/keyboard';
-	import LogOut from '@lucide/svelte/icons/log-out';
+	import Settings from '@lucide/svelte/icons/settings';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';
 	import { useSidebar } from '#lib/components/ui/sidebar/context.svelte.js';
-	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
-	import { commandRegistry } from '#lib/stores/commands.svelte.js';
 	import { formatHotkeyInline, isMacPlatform } from '#lib/shortcuts/format.js';
 	import { SHORTCUT_DEFS, type ShortcutId } from '#lib/shortcuts/registry.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -172,45 +166,17 @@
 		<Sidebar.Menu>
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton
-					onclick={() => commandRegistry.openCheatsheet()}
-					tooltipContent={tooltipWithShortcut(
-						m.shortcut_general_cheatsheet(),
-						'general.cheatsheet'
-					)}
+					isActive={isActive('/settings')}
+					tooltipContent={`${m.nav_settings()} (@${user.username})`}
 				>
-					<Keyboard />
-					<span class="flex-1 truncate">{m.shortcut_general_cheatsheet()}</span>
-					<ShortcutHint id="general.cheatsheet" variant="menu" />
+					{#snippet child({ props })}
+						<a href="/settings" {...props}>
+							<Settings />
+							<span class="flex-1 truncate">{m.nav_settings()}</span>
+							<span class="truncate font-mono text-xs opacity-65">@{user.username}</span>
+						</a>
+					{/snippet}
 				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-
-			<Sidebar.MenuItem>
-				<Sidebar.MenuButton onclick={toggleMode} tooltipContent={m.common_theme_toggle()}>
-					<span class="relative inline-flex size-4 shrink-0 items-center justify-center">
-						<Sun class="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-						<Moon
-							class="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"
-						/>
-					</span>
-					<span>{m.common_theme_toggle()}</span>
-				</Sidebar.MenuButton>
-			</Sidebar.MenuItem>
-
-			<Sidebar.MenuItem>
-				<form method="POST" action="/logout" class="w-full">
-					<Sidebar.MenuButton
-						tooltipContent={`${m.nav_logout()} (${user.username})`}
-						class="text-muted-foreground hover:text-foreground"
-					>
-						{#snippet child({ props })}
-							<button {...props} type="submit">
-								<LogOut />
-								<span class="flex-1 truncate">{m.nav_logout()}</span>
-								<span class="truncate font-mono text-xs opacity-65">@{user.username}</span>
-							</button>
-						{/snippet}
-					</Sidebar.MenuButton>
-				</form>
 			</Sidebar.MenuItem>
 		</Sidebar.Menu>
 	</Sidebar.Footer>
