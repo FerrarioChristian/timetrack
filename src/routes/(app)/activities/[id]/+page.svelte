@@ -17,7 +17,6 @@
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import ActivityFormDialog from '#lib/components/activities/ActivityFormDialog.svelte';
 	import ActivityTrendChart from '#lib/components/activities/ActivityTrendChart.svelte';
 	import ActivityTodosPanel from '#lib/components/activities/ActivityTodosPanel.svelte';
@@ -298,7 +297,7 @@
 		</div>
 	</div>
 
-	<div class="grid gap-6 border-y py-5 md:grid-cols-2 md:divide-x">
+	<div class="grid gap-6 md:grid-cols-2">
 		<div class="space-y-3">
 			<p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
 				{m.activity_details_stats_week()}
@@ -360,19 +359,13 @@
 		todos={data.activity.todos}
 	/>
 
-	<Separator />
-
 	<section class="space-y-3">
 		<h2 class="text-base font-semibold tracking-tight">{m.activity_details_trend_title()}</h2>
-		<div class="rounded-2xl border p-4">
-			<ActivityTrendChart
-				data={data.activity.stats.dailyTrend14Days}
-				categoryColor={data.activity.categoryColor}
-			/>
-		</div>
+		<ActivityTrendChart
+			data={data.activity.stats.dailyTrend14Days}
+			categoryColor={data.activity.categoryColor}
+		/>
 	</section>
-
-	<Separator />
 
 	<section class="space-y-3">
 		<div class="flex flex-wrap items-center justify-between gap-2">
@@ -389,7 +382,7 @@
 				{m.activity_details_add_session()}
 			</Button>
 		</div>
-		<div class="overflow-hidden rounded-2xl border">
+		<div>
 			<SessionHistoryTable
 				activityId={data.activity.id}
 				sessions={data.activity.sessions}

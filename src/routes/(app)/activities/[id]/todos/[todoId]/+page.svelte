@@ -445,7 +445,7 @@
 		</form>
 
 		<!-- Right: Tracked time progress -->
-		<div class="space-y-6 lg:border-l lg:pl-6">
+		<div class="space-y-6 lg:pl-6">
 			<div class="space-y-3">
 				<h2 class="text-sm font-semibold text-muted-foreground">Time Progress</h2>
 				<div class="flex items-baseline justify-between">
@@ -483,8 +483,6 @@
 		</div>
 	</div>
 
-	<Separator />
-
 	<section class="space-y-3">
 		<h2 class="text-base font-semibold tracking-tight">Linked Work Sessions</h2>
 		{#if sessions.length === 0}
@@ -492,7 +490,7 @@
 				No work sessions linked to this todo yet. Click "Start Timer" above to begin tracking.
 			</p>
 		{:else}
-			<div class="rounded-2xl border">
+			<div>
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
