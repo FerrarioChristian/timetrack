@@ -697,7 +697,7 @@
 							</h2>
 						</div>
 
-						<div class="divide-y border-t">
+						<div class="border-t">
 							{#each filteredScheduled as item (item.id)}
 								<TodayAgendaRow
 									{item}
@@ -731,7 +731,7 @@
 							</span>
 						</div>
 
-						<div class="divide-y border-t">
+						<div class="border-t">
 							{#each filteredFlexible as item (item.id)}
 								<TodayAgendaRow
 									{item}
@@ -811,7 +811,7 @@
 		<!-- Right Sidebar: Customizable Quick Start + Routine Groups -->
 		<aside class="space-y-6">
 			<!-- 1. Quick Start (Favorites) -->
-			<section class="space-y-2.5">
+			<section class="space-y-2">
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
 						<Star class="size-3.5 fill-amber-400 text-amber-400" />
@@ -831,7 +831,7 @@
 				{#if displayedQuickActivities.length === 0}
 					<p class="py-3 text-xs text-muted-foreground">{m.today_quick_start_empty()}</p>
 				{:else}
-					<div class="divide-y border-y">
+					<div class="border-t">
 						{#each displayedQuickActivities as act (act.id)}
 							{@const focus = getFocusMeta(act.focusLevel)}
 							<ContextMenu.Root>
@@ -1132,7 +1132,7 @@
 			</section>
 
 			{#if data.today.standaloneUpcomingSoonRoutines.length > 0}
-				<section class="space-y-2 border-t pt-4">
+				<section class="space-y-2pt-4">
 					<h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
 						Upcoming Standalone
 					</h3>

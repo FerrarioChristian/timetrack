@@ -25,7 +25,7 @@
 	);
 </script>
 
-<section class="space-y-3 border-b pb-4">
+<section class="space-y-3 pb-4">
 	<div class="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-4">
 		<div>
 			<p class="text-xs text-muted-foreground">{m.calendar_kpi_tracked()}</p>

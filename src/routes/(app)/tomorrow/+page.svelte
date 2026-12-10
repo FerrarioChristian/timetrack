@@ -712,7 +712,7 @@
 							<span class="text-xs text-muted-foreground">{m.tomorrow_scheduled_hint()}</span>
 						</div>
 
-						<div class="divide-y border-t">
+						<div class="border-t">
 							{#each filteredScheduled as item (item.id)}
 								<TomorrowPlanRow
 									{item}
@@ -798,7 +798,7 @@
 						{m.tomorrow_unfinished_desc()}
 					</p>
 
-					<div class="max-h-64 divide-y overflow-y-auto border-y">
+					<div class="max-h-64 overflow-y-auto border-t">
 						{#each data.tomorrow.unfinishedToday as item (item.id)}
 							{@const focus = getFocusMeta(item.focusLevel)}
 							<div class="flex items-center justify-between gap-2 py-2">
@@ -877,7 +877,7 @@
 						/>
 					</div>
 
-					<div class="max-h-72 divide-y overflow-y-auto border-y">
+					<div class="max-h-72 overflow-y-auto">
 						{#each filteredBacklog as todo (todo.id)}
 							{@const focus = getFocusMeta(todo.focusLevel)}
 							<div class="flex items-center justify-between gap-2 py-2">
@@ -931,7 +931,7 @@
 						{m.tomorrow_upcoming_desc()}
 					</p>
 
-					<div class="max-h-60 divide-y overflow-y-auto border-y">
+					<div class="max-h-60 overflow-y-auto border-t">
 						{#each data.tomorrow.upcomingRoutines as up (up.id)}
 							{@const focus = getFocusMeta(up.focusLevel)}
 							<div class="flex items-center justify-between gap-2 py-2">

@@ -132,8 +132,8 @@
 					</span>
 				</Collapsible.Trigger>
 
-				<Collapsible.Content class="border-t">
-					<Card.Content class="py-2">
+				<Collapsible.Content>
+					<Card.Content class="p-2">
 						<Table.Root>
 							<Table.Header>
 								<Table.Row>
