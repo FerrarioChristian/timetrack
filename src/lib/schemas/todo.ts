@@ -48,6 +48,7 @@ export const updatePomodoroSchema = z.object({
 export const stopSessionWrapUpSchema = z.object({
 	notes: z.string().trim().max(1000).optional().nullable(),
 	markTodoDone: z.boolean().optional(),
+	completedTodoIds: z.array(z.string().uuid()).max(50).optional(),
 	markPlanItemDone: z.boolean().optional(),
 	nextTodoTitle: z.string().trim().max(180).optional().nullable(),
 	nextTodoPlannedDate: z

@@ -247,7 +247,7 @@
 					data-sheet-row={item.uid}
 					data-selected={selectedUid === item.uid ? 'true' : undefined}
 					onclick={() => (selectedUid = item.uid)}
-					class="-mx-2 flex items-start justify-between gap-2.5 rounded-lg px-2 py-2.5 transition-colors {SHORTCUT_ROW_CLASS}"
+					class="-mx-2 flex items-start justify-between gap-2.5 px-2 py-2.5 transition-colors {SHORTCUT_ROW_CLASS}"
 				>
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
 						{#if showTime}

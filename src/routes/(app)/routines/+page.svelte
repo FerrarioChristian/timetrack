@@ -304,7 +304,7 @@
 		</Tabs.List>
 
 		<Tabs.Content value="today" class="mt-5 space-y-6">
-			<div class="grid grid-cols-2 gap-6 border-y py-4 lg:grid-cols-4">
+			<div class="grid grid-cols-2 gap-6 lg:grid-cols-4">
 				<div>
 					<p class="text-xs font-medium text-muted-foreground">{m.routines_kpi_due()}</p>
 					<p class="mt-1 font-mono text-2xl font-semibold tabular-nums">
@@ -399,7 +399,7 @@
 									{filteredStandaloneDue.length} due
 								</Badge>
 							</div>
-							<div class="divide-y border-t">
+							<div class="border-t">
 								{#each filteredStandaloneDue as routine (routine.id)}
 									<RoutineRow
 										{routine}
@@ -421,7 +421,7 @@
 			{/if}
 
 			{#if filteredStandaloneUpcoming.length > 0}
-				<section class="space-y-2.5 border-t pt-5">
+				<section class="space-y-2.5 pt-2">
 					<h3 class="text-xs font-medium text-muted-foreground">
 						Standalone — {m.routines_upcoming_soon()} ({filteredStandaloneUpcoming.length})
 					</h3>
@@ -477,7 +477,7 @@
 			{/if}
 
 			{#if data.postponedRoutines.length > 0}
-				<section class="space-y-3 border-t pt-5">
+				<section class="space-y-3 pt-2">
 					<h3 class="text-sm font-medium text-muted-foreground">
 						{m.routines_postponed()} ({data.postponedRoutines.length})
 					</h3>

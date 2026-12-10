@@ -697,7 +697,7 @@
 							</h2>
 						</div>
 
-						<div class="divide-y border-t">
+						<div class="border-t">
 							{#each filteredScheduled as item (item.id)}
 								<TodayAgendaRow
 									{item}
@@ -731,7 +731,7 @@
 							</span>
 						</div>
 
-						<div class="divide-y border-t">
+						<div class="border-t">
 							{#each filteredFlexible as item (item.id)}
 								<TodayAgendaRow
 									{item}
@@ -811,7 +811,7 @@
 		<!-- Right Sidebar: Customizable Quick Start + Routine Groups -->
 		<aside class="space-y-6">
 			<!-- 1. Quick Start (Favorites) -->
-			<section class="space-y-2.5">
+			<section class="space-y-2">
 				<div class="flex items-center justify-between">
 					<div class="flex items-center gap-1.5">
 						<Star class="size-3.5 fill-amber-400 text-amber-400" />
@@ -831,7 +831,7 @@
 				{#if displayedQuickActivities.length === 0}
 					<p class="py-3 text-xs text-muted-foreground">{m.today_quick_start_empty()}</p>
 				{:else}
-					<div class="divide-y border-y">
+					<div class="border-t">
 						{#each displayedQuickActivities as act (act.id)}
 							{@const focus = getFocusMeta(act.focusLevel)}
 							<ContextMenu.Root>
@@ -1008,31 +1008,37 @@
 									? 'border-indigo-500/50 bg-indigo-500/5'
 									: 'bg-card'}"
 							>
-								<div class="flex items-start justify-between gap-2">
-									<button
-										type="button"
-										onclick={() => (selectedGroupFilterId = isFiltered ? null : grp.groupId)}
-										class="min-w-0 flex-1 text-left"
-										title="Click to filter agenda by this group"
-									>
-										<div class="flex flex-wrap items-center gap-1.5">
-											<span class="truncate text-sm font-medium">{grp.sessionGroup}</span>
-											{#if grp.categoryName}
-												<span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
-													<CategoryIcon icon={grp.categoryIcon} class="size-3 opacity-80" />
-													{grp.categoryName}
-												</span>
-											{/if}
-											{#if grp.preferredTime}
-												<Badge
-													variant="outline"
-													class="h-4.5 px-1.5 text-xs font-normal tabular-nums"
-												>
-													{grp.preferredTime}
-												</Badge>
-											{/if}
-										</div>
-										<div class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+								<div class="flex items-center justify-between gap-2">
+									<div class="min-w-0 flex-1">
+										<button
+											type="button"
+											onclick={() => (selectedGroupFilterId = isFiltered ? null : grp.groupId)}
+											class="block w-full text-left"
+											title="Click to filter agenda by this group"
+										>
+											<div class="flex flex-wrap items-center gap-1.5">
+												<span class="truncate text-sm font-medium">{grp.sessionGroup}</span>
+												{#if grp.categoryName}
+													<span
+														class="inline-flex items-center gap-1 text-xs text-muted-foreground"
+													>
+														<CategoryIcon icon={grp.categoryIcon} class="size-3 opacity-80" />
+														{grp.categoryName}
+													</span>
+												{/if}
+												{#if grp.preferredTime}
+													<Badge
+														variant="outline"
+														class="h-4.5 px-1.5 text-xs font-normal tabular-nums"
+													>
+														{grp.preferredTime}
+													</Badge>
+												{/if}
+											</div>
+										</button>
+										<div
+											class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+										>
 											{#if grp.dueTasks > 0}
 												<span class="font-medium text-foreground">
 													{m.today_due_count({ count: String(grp.dueTasks) })}
@@ -1042,42 +1048,40 @@
 												<span>{m.today_zero_due()}</span>
 											{/if}
 											{#if grp.upcomingSoonRoutines.length > 0}
-												<span>
-													{m.today_soon_count({ count: String(grp.upcomingSoonRoutines.length) })}
-												</span>
+												<button
+													type="button"
+													onclick={() =>
+														(expandedGroupIds = {
+															...expandedGroupIds,
+															[grp.groupId]: !isExpanded
+														})}
+													aria-expanded={isExpanded}
+													aria-label="Toggle upcoming routines"
+													class="inline-flex items-center gap-0.5 text-muted-foreground transition-colors hover:text-foreground"
+												>
+													<span>
+														{m.today_soon_count({
+															count: String(grp.upcomingSoonRoutines.length)
+														})}
+													</span>
+													<ChevronDown
+														class="size-3 transition-transform {isExpanded ? 'rotate-180' : ''}"
+													/>
+												</button>
 											{/if}
 										</div>
-									</button>
-
-									<div class="flex shrink-0 items-center gap-1">
-										{#if grp.dueTasks > 0}
-											<Button
-												size="sm"
-												class="bg-emerald-600 text-white hover:bg-emerald-700"
-												onclick={() => handleRunGroup(grp.groupId)}
-											>
-												<Play class="size-3 fill-current" />
-												Run
-											</Button>
-										{/if}
-										{#if grp.upcomingSoonRoutines.length > 0}
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												class="size-7 text-muted-foreground"
-												onclick={() =>
-													(expandedGroupIds = {
-														...expandedGroupIds,
-														[grp.groupId]: !isExpanded
-													})}
-												aria-label="Toggle upcoming routines"
-											>
-												<ChevronDown
-													class="size-3.5 transition-transform {isExpanded ? 'rotate-180' : ''}"
-												/>
-											</Button>
-										{/if}
 									</div>
+
+									{#if grp.dueTasks > 0}
+										<Button
+											size="sm"
+											class="shrink-0 bg-emerald-600 text-white hover:bg-emerald-700"
+											onclick={() => handleRunGroup(grp.groupId)}
+										>
+											<Play class="size-3 fill-current" />
+											Run
+										</Button>
+									{/if}
 								</div>
 
 								{#if isExpanded && grp.upcomingSoonRoutines.length > 0}
@@ -1128,7 +1132,7 @@
 			</section>
 
 			{#if data.today.standaloneUpcomingSoonRoutines.length > 0}
-				<section class="space-y-2 border-t pt-4">
+				<section class="space-y-2pt-4">
 					<h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
 						Upcoming Standalone
 					</h3>

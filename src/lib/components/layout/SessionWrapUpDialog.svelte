@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import Check from '@lucide/svelte/icons/check';
 	import Square from '@lucide/svelte/icons/square';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -18,7 +19,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	let notes = $state('');
-	let markTodoDone = $state(false);
+	const completedTodoIds = new SvelteSet<string>();
 	let markPlanItemDone = $state(false);
 	let nextTodoTitle = $state('');
 	let nextTodoPlannedDate = $state('');
@@ -30,12 +31,22 @@
 	$effect(() => {
 		if (!timerFlow.wrapUpDialogOpen) return;
 		notes = '';
-		markTodoDone = false;
+		completedTodoIds.clear();
 		markPlanItemDone = false;
 		nextTodoTitle = '';
 		nextTodoPlannedDate = '';
 		nextTodoEstimatedMinutes = '';
 	});
+
+	let openTodos = $derived(timerFlow.stoppingSession?.openTodos ?? []);
+
+	function toggleTodoCompletion(todoId: string, checked: boolean) {
+		if (checked) {
+			completedTodoIds.add(todoId);
+		} else {
+			completedTodoIds.delete(todoId);
+		}
+	}
 
 	let elapsedSeconds = $derived(
 		timerFlow.wrapUpDialogOpen && timerFlow.stoppingSession
@@ -51,9 +62,12 @@
 	function handleSave(e: SubmitEvent) {
 		e.preventDefault();
 		const est = nextTodoEstimatedMinutes.trim() ? Number(nextTodoEstimatedMinutes) : null;
+		const selectedIds = [...completedTodoIds];
+		const focusedTodoId = timerFlow.stoppingSession?.todoId ?? null;
 		timerFlow.confirmStop({
 			notes: notes.trim() || null,
-			markTodoDone,
+			markTodoDone: Boolean(focusedTodoId && completedTodoIds.has(focusedTodoId)),
+			completedTodoIds: selectedIds,
 			markPlanItemDone,
 			nextTodoTitle: nextTodoTitle.trim() || null,
 			nextTodoPlannedDate: nextTodoPlannedDate.trim() || null,
@@ -100,15 +114,40 @@
 					/>
 				</div>
 
-				{#if timerFlow.stoppingSession.todoId && timerFlow.stoppingSession.todoTitle}
-					<label
-						class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-muted/25 px-3 py-2.5 text-sm"
-					>
-						<Checkbox checked={markTodoDone} onCheckedChange={(v) => (markTodoDone = Boolean(v))} />
-						<span class="flex-1">
-							{m.session_wrap_mark_todo({ title: timerFlow.stoppingSession.todoTitle })}
-						</span>
-					</label>
+				{#if openTodos.length > 0}
+					<div class="space-y-2 rounded-xl border bg-muted/20 p-3">
+						<div class="flex items-center justify-between gap-2">
+							<Label class="text-xs font-medium text-muted-foreground">
+								{m.session_wrap_mark_todos_label()}
+							</Label>
+							{#if completedTodoIds.size > 0}
+								<Badge variant="secondary" class="tabular-nums">
+									{completedTodoIds.size} selected
+								</Badge>
+							{/if}
+						</div>
+						<div class="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+							{#each openTodos as t (t.id)}
+								{@const isChecked = completedTodoIds.has(t.id)}
+								<label
+									class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/40"
+								>
+									<Checkbox
+										checked={isChecked}
+										onCheckedChange={(v) => toggleTodoCompletion(t.id, Boolean(v))}
+									/>
+									<span
+										class="min-w-0 flex-1 truncate {isChecked ? 'line-through opacity-70' : ''}"
+									>
+										{t.title}
+									</span>
+									{#if t.id === timerFlow.stoppingSession.todoId}
+										<Badge variant="outline" class="shrink-0 text-xs font-normal">Current</Badge>
+									{/if}
+								</label>
+							{/each}
+						</div>
+					</div>
 				{/if}
 
 				{#if timerFlow.stoppingSession.planItemId}

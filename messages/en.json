@@ -366,6 +366,7 @@
 	"session_wrap_notes_label": "What did you work on? (Optional)",
 	"session_wrap_notes_placeholder": "Short summary of progress or decisions...",
 	"session_wrap_mark_todo": "Mark {title} as done",
+	"session_wrap_mark_todos_label": "Mark completed to-dos (Optional)",
 	"session_wrap_next_todo_label": "Add follow-up todo for next session (Optional)",
 	"session_wrap_next_todo_placeholder": "e.g. Write tests for focus conflict dialog",
 	"session_wrap_planned_date": "Planned date",
