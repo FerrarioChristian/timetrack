@@ -293,6 +293,7 @@ class TimerFlowStore {
 			focusLevel: 'HIGH',
 			todoId: null,
 			todoTitle: null,
+			openTodos: [],
 			startAt: new Date().toISOString(),
 			pomodoroDurationMinutes: null,
 			pomodoroEndAt: null
@@ -315,6 +316,7 @@ class TimerFlowStore {
 			focusLevel: 'MEDIUM',
 			todoId: null,
 			todoTitle: null,
+			openTodos: [],
 			startAt: new Date().toISOString(),
 			pomodoroDurationMinutes: null,
 			pomodoroEndAt: null
@@ -324,6 +326,7 @@ class TimerFlowStore {
 	async confirmStop(opts?: {
 		notes?: string | null;
 		markTodoDone?: boolean;
+		completedTodoIds?: string[];
 		markPlanItemDone?: boolean;
 		nextTodoTitle?: string | null;
 		nextTodoPlannedDate?: string | null;

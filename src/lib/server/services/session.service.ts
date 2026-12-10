@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '#lib/server/db/index.js';
 import {
@@ -10,6 +10,13 @@ import {
 	type FocusLevel
 } from '#lib/server/db/schema.js';
 
+export interface ActiveSessionOpenTodo {
+	id: string;
+	title: string;
+	plannedDate: string | null;
+	estimatedMinutes: number | null;
+}
+
 export interface ActiveSessionView {
 	id: string;
 	activityId: string | null;
@@ -20,6 +27,7 @@ export interface ActiveSessionView {
 	focusLevel: FocusLevel;
 	todoId: string | null;
 	todoTitle: string | null;
+	openTodos: ActiveSessionOpenTodo[];
 	startAt: string;
 	pomodoroDurationMinutes: number | null;
 	pomodoroEndAt: string | null;
@@ -57,21 +65,67 @@ export async function listActiveSessions(userId: string): Promise<ActiveSessionV
 		.where(and(eq(activitySessions.userId, userId), isNull(activitySessions.endAt)))
 		.orderBy(desc(activitySessions.startAt));
 
-	return rows.map((r) => ({
-		id: r.id,
-		activityId: r.activityId,
-		planItemId: r.planItemId,
-		activityName: r.activityName ?? r.planTitle ?? 'Event',
-		categoryName: r.categoryName ?? r.planCategoryName ?? null,
-		categoryColor: r.categoryColor ?? r.planCategoryColor ?? 'slate',
-		focusLevel:
-			r.todoFocusOverride ?? r.activityFocus ?? (r.planType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
-		todoId: r.todoId,
-		todoTitle: r.todoTitle ?? null,
-		startAt: r.startAt.toISOString(),
-		pomodoroDurationMinutes: r.pomodoroDurationMinutes ?? null,
-		pomodoroEndAt: r.pomodoroEndAt ? r.pomodoroEndAt.toISOString() : null
-	}));
+	const activityIds = [
+		...new Set(rows.map((r) => r.activityId).filter((id): id is string => id !== null))
+	];
+	const openTodosByActivity = new Map<string, ActiveSessionOpenTodo[]>();
+
+	if (activityIds.length > 0) {
+		const openTodoRows = await db
+			.select({
+				id: activityTodos.id,
+				activityId: activityTodos.activityId,
+				title: activityTodos.title,
+				plannedDate: activityTodos.plannedDate,
+				estimatedMinutes: activityTodos.estimatedMinutes
+			})
+			.from(activityTodos)
+			.where(
+				and(
+					eq(activityTodos.userId, userId),
+					inArray(activityTodos.activityId, activityIds),
+					ne(activityTodos.status, 'DONE')
+				)
+			)
+			.orderBy(asc(activityTodos.sortOrder), asc(activityTodos.createdAt));
+
+		for (const t of openTodoRows) {
+			const list = openTodosByActivity.get(t.activityId) ?? [];
+			list.push({
+				id: t.id,
+				title: t.title,
+				plannedDate: t.plannedDate,
+				estimatedMinutes: t.estimatedMinutes
+			});
+			openTodosByActivity.set(t.activityId, list);
+		}
+	}
+
+	return rows.map((r) => {
+		const rawTodos = r.activityId ? (openTodosByActivity.get(r.activityId) ?? []) : [];
+		const openTodos = r.todoId
+			? [...rawTodos.filter((t) => t.id === r.todoId), ...rawTodos.filter((t) => t.id !== r.todoId)]
+			: rawTodos;
+
+		return {
+			id: r.id,
+			activityId: r.activityId,
+			planItemId: r.planItemId,
+			activityName: r.activityName ?? r.planTitle ?? 'Event',
+			categoryName: r.categoryName ?? r.planCategoryName ?? null,
+			categoryColor: r.categoryColor ?? r.planCategoryColor ?? 'slate',
+			focusLevel:
+				r.todoFocusOverride ??
+				r.activityFocus ??
+				(r.planType === 'WORK_TARGET' ? 'HIGH' : 'MEDIUM'),
+			todoId: r.todoId,
+			todoTitle: r.todoTitle ?? null,
+			openTodos,
+			startAt: r.startAt.toISOString(),
+			pomodoroDurationMinutes: r.pomodoroDurationMinutes ?? null,
+			pomodoroEndAt: r.pomodoroEndAt ? r.pomodoroEndAt.toISOString() : null
+		};
+	});
 }
 
 export async function startActivitySession(
@@ -324,6 +378,7 @@ export async function stopActivitySession(
 	opts?: {
 		notes?: string | null;
 		markTodoDone?: boolean;
+		completedTodoIds?: string[];
 		markPlanItemDone?: boolean;
 		nextTodoTitle?: string | null;
 		nextTodoPlannedDate?: string | null;
@@ -362,24 +417,35 @@ export async function stopActivitySession(
 			})
 			.where(and(eq(activitySessions.id, active.id), eq(activitySessions.userId, userId)));
 
-		if (active.todoId) {
-			if (opts?.markTodoDone) {
-				await tx
-					.update(activityTodos)
-					.set({ status: 'DONE', completedAt: now })
-					.where(and(eq(activityTodos.id, active.todoId), eq(activityTodos.userId, userId)));
-			} else {
-				await tx
-					.update(activityTodos)
-					.set({ status: 'OPEN' })
-					.where(
-						and(
-							eq(activityTodos.id, active.todoId),
-							eq(activityTodos.userId, userId),
-							eq(activityTodos.status, 'IN_PROGRESS')
-						)
-					);
-			}
+		const todoIdsToComplete = new Set<string>(opts?.completedTodoIds ?? []);
+		if (active.todoId && opts?.markTodoDone) {
+			todoIdsToComplete.add(active.todoId);
+		}
+
+		if (active.activityId && todoIdsToComplete.size > 0) {
+			await tx
+				.update(activityTodos)
+				.set({ status: 'DONE', completedAt: now })
+				.where(
+					and(
+						eq(activityTodos.userId, userId),
+						eq(activityTodos.activityId, active.activityId),
+						inArray(activityTodos.id, [...todoIdsToComplete])
+					)
+				);
+		}
+
+		if (active.todoId && !todoIdsToComplete.has(active.todoId)) {
+			await tx
+				.update(activityTodos)
+				.set({ status: 'OPEN' })
+				.where(
+					and(
+						eq(activityTodos.id, active.todoId),
+						eq(activityTodos.userId, userId),
+						eq(activityTodos.status, 'IN_PROGRESS')
+					)
+				);
 		}
 
 		if (active.planItemId && opts?.markPlanItemDone) {
