@@ -86,14 +86,14 @@
 		class="sm:max-w-lg"
 	>
 		{#if timerFlow.stoppingSession}
-			<Dialog.Header>
-				<div class="flex items-center justify-between gap-2 pr-6">
+			<Dialog.Header class="min-w-0">
+				<div class="flex min-w-0 items-center justify-between gap-2 pr-6">
 					<Dialog.Title>{m.session_wrap_title()}</Dialog.Title>
-					<Badge variant="secondary" class="font-mono tabular-nums">
+					<Badge variant="secondary" class="shrink-0 font-mono tabular-nums">
 						{formatClock(elapsedSeconds)}
 					</Badge>
 				</div>
-				<Dialog.Description>
+				<Dialog.Description class="min-w-0 break-words">
 					{timerFlow.stoppingSession.activityName}
 					{#if timerFlow.stoppingSession.todoTitle}
 						· {timerFlow.stoppingSession.todoTitle}
@@ -101,7 +101,7 @@
 				</Dialog.Description>
 			</Dialog.Header>
 
-			<form bind:this={formEl} onsubmit={handleSave} class="space-y-4 pt-1">
+			<form bind:this={formEl} onsubmit={handleSave} class="min-w-0 space-y-4 pt-1">
 				<div class="space-y-1.5">
 					<Label for="wrap-notes">{m.session_wrap_notes_label()}</Label>
 					<Textarea
@@ -115,22 +115,22 @@
 				</div>
 
 				{#if openTodos.length > 0}
-					<div class="space-y-2 rounded-xl border bg-muted/20 p-3">
+					<div class="min-w-0 space-y-2 rounded-xl border bg-muted/20 p-3">
 						<div class="flex items-center justify-between gap-2">
 							<Label class="text-xs font-medium text-muted-foreground">
 								{m.session_wrap_mark_todos_label()}
 							</Label>
 							{#if completedTodoIds.size > 0}
-								<Badge variant="secondary" class="tabular-nums">
+								<Badge variant="secondary" class="shrink-0 tabular-nums">
 									{completedTodoIds.size} selected
 								</Badge>
 							{/if}
 						</div>
-						<div class="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+						<div class="max-h-40 min-w-0 space-y-1.5 overflow-y-auto pr-1">
 							{#each openTodos as t (t.id)}
 								{@const isChecked = completedTodoIds.has(t.id)}
 								<label
-									class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/40"
+									class="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/40"
 								>
 									<Checkbox
 										checked={isChecked}

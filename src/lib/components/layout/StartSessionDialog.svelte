@@ -94,21 +94,21 @@
 		class="sm:max-w-lg"
 	>
 		{#if timerFlow.startRequest && focusMeta}
-			<Dialog.Header>
-				<div class="flex items-center gap-2">
-					<Dialog.Title>{timerFlow.startRequest.activityName}</Dialog.Title>
-					<Badge variant="outline" class="gap-1.5 {focusMeta.badgeClass}">
+			<Dialog.Header class="min-w-0">
+				<div class="flex min-w-0 items-center gap-2 pr-6">
+					<Dialog.Title class="truncate">{timerFlow.startRequest.activityName}</Dialog.Title>
+					<Badge variant="outline" class="shrink-0 gap-1.5 {focusMeta.badgeClass}">
 						<span class="size-1.5 rounded-full {focusMeta.dotClass}"></span>
 						{focusMeta.label}
 					</Badge>
 				</div>
-				<Dialog.Description>
+				<Dialog.Description class="min-w-0 break-words">
 					Pick a project todo to track time against, or start a general session.
 				</Dialog.Description>
 			</Dialog.Header>
 
-			<form bind:this={formEl} onsubmit={handleSubmit} class="space-y-4 pt-1">
-				<div bind:this={listEl} class="max-h-56 space-y-1.5 overflow-y-auto">
+			<form bind:this={formEl} onsubmit={handleSubmit} class="min-w-0 space-y-4 pt-1">
+				<div bind:this={listEl} class="max-h-56 min-w-0 space-y-1.5 overflow-y-auto">
 					{#each timerFlow.startRequest.openTodos ?? [] as todo (todo.id)}
 						<button
 							type="button"
@@ -117,12 +117,12 @@
 								selectedTodoId = todo.id;
 								newTodoTitle = '';
 							}}
-							class="flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {selectedTodoId ===
+							class="flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {selectedTodoId ===
 								todo.id && !newTodoTitle.trim()
 								? 'border-foreground bg-muted/60 font-medium'
 								: 'border-border hover:bg-muted/35'}"
 						>
-							<span class="truncate">{todo.title}</span>
+							<span class="min-w-0 flex-1 truncate">{todo.title}</span>
 							{#if todo.estimatedMinutes}
 								<span
 									class="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums"

@@ -19,7 +19,6 @@
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import RoutineFormDialog from '#lib/components/routines/RoutineFormDialog.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
@@ -363,7 +362,7 @@
 	/>
 
 	<!-- Clean flat stat bar (no excessive card boxing) -->
-	<div class="grid grid-cols-2 gap-6 border-y py-5 sm:grid-cols-5">
+	<div class="grid grid-cols-2 gap-6 sm:grid-cols-5">
 		<div>
 			<p class="text-xs text-muted-foreground">Last Completed</p>
 			<p class="mt-1 font-mono text-xl font-semibold tabular-nums">{lastDoneLabel}</p>
@@ -449,7 +448,6 @@
 				{/each}
 			</ol>
 		</section>
-		<Separator />
 	{/if}
 
 	<section class="space-y-3">
@@ -485,7 +483,7 @@
 				No completions recorded for this routine yet.
 			</p>
 		{:else}
-			<div class="rounded-2xl border">
+			<div>
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>

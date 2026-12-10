@@ -310,7 +310,7 @@
 			{showDone ? 'No completed todos yet.' : m.todos_empty()}
 		</p>
 	{:else}
-		<div class="divide-y border-t">
+		<div>
 			{#each displayedTodos as todo (todo.id)}
 				{@const isTrackingThis = activeTodoId === todo.id}
 				<ContextMenu.Root>
@@ -321,7 +321,7 @@
 								data-shortcut-row={todo.id}
 								data-selected={todoNav.isSelected(todo.id) ? 'true' : undefined}
 								onclick={() => todoNav.select(todo.id)}
-								class="-mx-2 flex flex-wrap items-center justify-between gap-3 px-2 py-3 transition-colors {SHORTCUT_ROW_CLASS}"
+								class="-mx-2 flex flex-wrap items-center justify-between gap-3 px-2 py-3 transition-colors hover:bg-accent/20 {SHORTCUT_ROW_CLASS}"
 							>
 								<div class="flex min-w-0 flex-1 items-start gap-2.5">
 									<Checkbox
