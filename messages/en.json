@@ -577,6 +577,8 @@
 	"palette_start_timer": "Start timer",
 	"cheatsheet_title": "Keyboard Shortcuts",
 	"cheatsheet_description": "Navigate faster with Linear-style and Vim keyboard shortcuts.",
+	"cheatsheet_search_placeholder": "Search by action or key (e.g. undo, ctrl+o, space)...",
+	"cheatsheet_empty": "No matching shortcuts found.",
 	"shortcuts_chord_then": "then",
 	"shortcuts_pending_chord": "{key} → waiting..."
 }
