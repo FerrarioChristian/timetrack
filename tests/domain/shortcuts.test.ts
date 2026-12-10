@@ -9,6 +9,7 @@ import { createModalKeymap, shortcutChords } from '#lib/shortcuts/dialog.js';
 import {
 	SHORTCUT_DEFS,
 	getAllShortcutHotkeys,
+	matchesShortcutSearch,
 	resolveHighestPriorityShortcut,
 	type ShortcutDef,
 	type ShortcutId
@@ -290,5 +291,18 @@ describe('Declarative modal keymap (createModalKeymap)', () => {
 		handler(makeModalEvent({ key: 'l', code: 'KeyL' }));
 		handler(makeModalEvent({ key: '+', code: 'Equal', shiftKey: true }));
 		expect(calls).toEqual(['step', 'extend']);
+	});
+});
+
+describe('Cheatsheet search (matchesShortcutSearch)', () => {
+	it('matches shortcuts by label, group, chord, symbol, and modifier alias', () => {
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['general.undo'], 'undo')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['nav.back'], 'ctrl+o')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['nav.back'], '⌃o')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['nav.today'], 'g t')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['list.first'], 'gg')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['today.openTimer'], 'space')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['general.palette'], '⌘k')).toBe(true);
+		expect(matchesShortcutSearch(SHORTCUT_DEFS['general.undo'], 'zzznomatch')).toBe(false);
 	});
 });

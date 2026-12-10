@@ -1,5 +1,5 @@
 import * as m from '#lib/paraglide/messages.js';
-import type { HotkeySpec } from './format.js';
+import { formatHotkeyInline, formatHotkeyTokens, type HotkeySpec } from './format.js';
 
 export type ShortcutScope = 'modal' | 'selection' | 'page' | 'global';
 
@@ -581,6 +581,45 @@ export function getShortcutGroupLabel(group: ShortcutGroup): string {
 
 export function getAllShortcutHotkeys(def: ShortcutDef): HotkeySpec[] {
 	return def.altHotkeys ? [def.hotkey, ...def.altHotkeys] : [def.hotkey];
+}
+
+/**
+ * Matches a shortcut definition against a free-text query by checking both its localized
+ * label/group and its key representations (raw specs, macOS symbols, and Ctrl/Cmd aliases).
+ */
+export function matchesShortcutSearch(def: ShortcutDef, rawQuery: string): boolean {
+	const query = rawQuery.trim().toLowerCase();
+	if (!query) return true;
+
+	const parts: string[] = [def.label(), getShortcutGroupLabel(def.group), def.group];
+	for (const spec of getAllShortcutHotkeys(def)) {
+		if (typeof spec === 'string') {
+			parts.push(
+				spec,
+				spec.replace(/Control/gi, 'Ctrl'),
+				spec.replace(/Mod/gi, 'Cmd'),
+				spec.replace(/Mod/gi, 'Ctrl')
+			);
+		} else {
+			parts.push(spec.join(' '), spec.join(''));
+		}
+		parts.push(
+			formatHotkeyInline(spec, true),
+			formatHotkeyInline(spec, false),
+			formatHotkeyTokens(spec, true)
+				.map((step) => step.join('+'))
+				.join(' '),
+			formatHotkeyTokens(spec, false)
+				.map((step) => step.join('+'))
+				.join(' ')
+		);
+	}
+
+	const haystack = parts.join(' ').toLowerCase();
+	if (haystack.includes(query)) return true;
+
+	const tokens = query.split(/\s+/).filter(Boolean);
+	return tokens.length > 1 && tokens.every((token) => haystack.includes(token));
 }
 
 export function getScopePriorityIndex(scope: ShortcutScope): number {
