@@ -17,6 +17,7 @@
 	import { liveClock } from '#lib/stores/clock.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 
 	let notes = $state('');
 	const completedTodoIds = new SvelteSet<string>();
@@ -159,7 +160,14 @@
 							onCheckedChange={(v) => (markPlanItemDone = Boolean(v))}
 						/>
 						<span class="flex-1">
-							{m.session_wrap_mark_todo({ title: timerFlow.stoppingSession.activityName })}
+							<ParaglideMessage
+								message={m.session_wrap_mark_todo}
+								inputs={{ title: timerFlow.stoppingSession.activityName }}
+							>
+								{#snippet i({ children })}
+									<i>{@render children?.()}</i>
+								{/snippet}
+							</ParaglideMessage>
 						</span>
 					</label>
 				{/if}

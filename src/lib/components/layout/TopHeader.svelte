@@ -34,6 +34,7 @@
 		if (p.startsWith('/stats')) return [{ label: m.nav_stats() }];
 		if (p.startsWith('/goals')) return [{ label: m.nav_goals() }];
 		if (p.startsWith('/categories')) return [{ label: m.nav_categories() }];
+		if (p.startsWith('/settings')) return [{ label: m.nav_settings() }];
 
 		if (p.startsWith('/activities')) {
 			if (p === '/activities') return [{ label: m.nav_activities() }];

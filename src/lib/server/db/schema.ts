@@ -61,6 +61,25 @@ export const authSessions = pgTable(
 	(t) => [index('auth_sessions_user_id_idx').on(t.userId)]
 );
 
+export const apiTokens = pgTable(
+	'api_tokens',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		tokenPrefix: text('token_prefix').notNull(),
+		tokenHash: text('token_hash').notNull().unique(),
+		scopes: text('scopes').array().notNull(),
+		lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+		expiresAt: timestamp('expires_at', { withTimezone: true }),
+		revokedAt: timestamp('revoked_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('api_tokens_user_id_idx').on(t.userId)]
+);
+
 export const categories = pgTable(
 	'categories',
 	{
@@ -448,6 +467,7 @@ export const sleepLogs = pgTable(
 
 export const usersRelations = relations(users, ({ many }) => ({
 	authSessions: many(authSessions),
+	apiTokens: many(apiTokens),
 	categories: many(categories),
 	tags: many(tags),
 	activities: many(activities),
@@ -464,6 +484,10 @@ export const usersRelations = relations(users, ({ many }) => ({
 
 export const authSessionsRelations = relations(authSessions, ({ one }) => ({
 	user: one(users, { fields: [authSessions.userId], references: [users.id] })
+}));
+
+export const apiTokensRelations = relations(apiTokens, ({ one }) => ({
+	user: one(users, { fields: [apiTokens.userId], references: [users.id] })
 }));
 
 export const categoriesRelations = relations(categories, ({ one, many }) => ({
@@ -589,6 +613,8 @@ export type NewTag = typeof tags.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type AuthSession = typeof authSessions.$inferSelect;
+export type ApiToken = typeof apiTokens.$inferSelect;
+export type NewApiToken = typeof apiTokens.$inferInsert;
 export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
 export type Activity = typeof activities.$inferSelect;
