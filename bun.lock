@@ -5,6 +5,7 @@
     "": {
       "name": "timetrack-ts",
       "dependencies": {
+        "@inlang/paraglide-js-svelte": "^1.0.6",
         "@modelcontextprotocol/server": "^2.4.0",
         "@tanstack/svelte-hotkeys": "^0.27.8",
         "drizzle-orm": "^0.45.4",
@@ -179,6 +180,8 @@
     "@humanwhocodes/retry": ["@humanwhocodes/retry@0.4.3", "", {}, "sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ=="],
 
     "@inlang/paraglide-js": ["@inlang/paraglide-js@3.2.2", "", { "dependencies": { "@inlang/recommend-sherlock": "^0.2.1", "@inlang/sdk": "^4.2.0", "commander": "11.1.0", "consola": "3.4.0", "jiti": "^2.7.0", "json5": "2.2.3", "magic-string": "^0.30.21", "unplugin": "^2.1.2", "urlpattern-polyfill": "^10.0.0", "valibot": "^1.4.2" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0", "vite": ">=5.0.0" }, "optionalPeers": ["eslint", "vite"], "bin": { "paraglide-js": "bin/run.js" } }, "sha512-YoQ2aHmzSgC+yfUgKwcJew3F0lFfwLJsriGCbwQHiJfjKGNjhQnbRr0OXoxsy2ulY2/gK8vYpiphuTv2J0wf5Q=="],
+
+    "@inlang/paraglide-js-svelte": ["@inlang/paraglide-js-svelte@1.0.6", "", { "peerDependencies": { "@inlang/paraglide-js": ">=2.11.0 <4", "svelte": "^5.0.0" } }, "sha512-SMhlOshBHg7+9PeNrFu5VsyNQanx3COB/DGzWpLlgbzVY2VpT8fGmVLpWbKEyJlHbl7kBsXCDi9WWbtA5c4rXw=="],
 
     "@inlang/recommend-sherlock": ["@inlang/recommend-sherlock@0.2.2", "", { "dependencies": { "comment-json": "^4.2.3" } }, "sha512-HKhzE++z+G9ZhiQGChxIB7XJMdVhS93iyNSHWQeMdKrKxqfkLXXQXIV15xB11IvH7qeB00Cca+wtPmFIRwlsrA=="],
 

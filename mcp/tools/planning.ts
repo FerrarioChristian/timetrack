@@ -29,7 +29,9 @@ function registerPlanTomorrowItemTool(server: McpServer, getAuth: () => Validate
 					.string()
 					.regex(/^\d{4}-\d{2}-\d{2}$/)
 					.optional()
-					.describe('Target date YYYY-MM-DD (defaults to tomorrow; allowed range: today..+14 days).'),
+					.describe(
+						'Target date YYYY-MM-DD (defaults to tomorrow; allowed range: today..+14 days).'
+					),
 				title: z
 					.string()
 					.trim()
@@ -253,7 +255,9 @@ function registerRescheduleItemTool(server: McpServer, getAuth: () => ValidatedA
 				kind,
 				id,
 				...(existingTodo.plannedDate !== null ? { previousDate: existingTodo.plannedDate } : {}),
-				...(existingTodo.preferredTime !== null ? { previousTime: existingTodo.preferredTime } : {}),
+				...(existingTodo.preferredTime !== null
+					? { previousTime: existingTodo.preferredTime }
+					: {}),
 				...(date !== undefined
 					? { newDate: date }
 					: existingTodo.plannedDate !== null

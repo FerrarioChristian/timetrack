@@ -29,7 +29,7 @@ function registerTodayBudgetResource(server: McpServer, getAuth: () => Validated
 		{
 			title: 'Today Time Budget',
 			description:
-				"Current active day schedule, waking budget, planned load, tracked time, and remaining free buffer in JSON.",
+				'Current active day schedule, waking budget, planned load, tracked time, and remaining free buffer in JSON.',
 			mimeType: 'application/json'
 		},
 		async (uri) => {
@@ -141,9 +141,7 @@ function registerActivityTemplateResource(
 				const auth = getAuth();
 				if (!hasScope(auth, 'read')) return [];
 				const list = await listActivitiesWithSummary(auth.user.id, auth.user.timezone);
-				return list
-					.filter((a) => a.archivedAt === null && a.id.startsWith(value))
-					.map((a) => a.id);
+				return list.filter((a) => a.archivedAt === null && a.id.startsWith(value)).map((a) => a.id);
 			}
 		}
 	});
@@ -153,7 +151,8 @@ function registerActivityTemplateResource(
 		template,
 		{
 			title: 'Activity Detail',
-			description: 'Detailed view of a single TimeTrack activity including open todos and recent sessions.',
+			description:
+				'Detailed view of a single TimeTrack activity including open todos and recent sessions.',
 			mimeType: 'application/json'
 		},
 		async (uri, variables) => {

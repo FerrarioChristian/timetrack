@@ -172,7 +172,9 @@ function registerStopTimerTool(server: McpServer, getAuth: () => ValidatedApiTok
 			description:
 				'Stops a running timer for an ACTIVITY, PLAN_ITEM, or ROUTINE. For ROUTINE, defaults to completing the routine (or can pause/discard). Call get_today_agenda to see active timers.',
 			inputSchema: z.object({
-				kind: TimerKindSchema.describe('Entity type of the running timer: ACTIVITY, PLAN_ITEM, or ROUTINE.'),
+				kind: TimerKindSchema.describe(
+					'Entity type of the running timer: ACTIVITY, PLAN_ITEM, or ROUTINE.'
+				),
 				targetId: z
 					.string()
 					.uuid()

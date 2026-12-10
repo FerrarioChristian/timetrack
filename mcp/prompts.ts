@@ -24,9 +24,7 @@ function registerEveningPlanningPrompt(server: McpServer): void {
 			})
 		},
 		({ constraint }) => {
-			const constraintLine = constraint
-				? `\nUser constraint for tomorrow: "${constraint}".\n`
-				: '';
+			const constraintLine = constraint ? `\nUser constraint for tomorrow: "${constraint}".\n` : '';
 
 			return {
 				messages: [

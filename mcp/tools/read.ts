@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import {
-	getTodayCommandCenter,
-	type TodayAgendaItem
-} from '#lib/server/services/today.service.js';
+import { getTodayCommandCenter, type TodayAgendaItem } from '#lib/server/services/today.service.js';
 import { listActivitiesWithSummary } from '#lib/server/services/activity.service.js';
 import {
 	computeElapsedFromTimer,
@@ -91,8 +88,6 @@ export function registerReadTools(server: McpServer, getAuth: () => ValidatedApi
 	registerGetBacklogTool(server, getAuth);
 }
 
-
-
 type TodayAgendaOutput = z.infer<typeof TodayAgendaOutputSchema>;
 
 function mapAgendaItem(item: TodayAgendaItem) {
@@ -130,7 +125,9 @@ function formatAgendaText(data: TodayAgendaOutput): string {
 		lines.push('- Active routine timers:');
 		for (const rt of data.activeRoutineTimers) {
 			const state = rt.isPaused ? 'paused' : 'running';
-			lines.push(`  - ${rt.routineName} [${rt.sessionGroup}] (${rt.mode}, ${rt.elapsedMinutes}m, ${state})`);
+			lines.push(
+				`  - ${rt.routineName} [${rt.sessionGroup}] (${rt.mode}, ${rt.elapsedMinutes}m, ${state})`
+			);
 		}
 	}
 
@@ -140,7 +137,9 @@ function formatAgendaText(data: TodayAgendaOutput): string {
 			const mark = item.completed ? '[x]' : '[ ]';
 			const est = item.estimatedMinutes ? ` ~${item.estimatedMinutes}m` : '';
 			const overdue = item.isOverdue ? ` (${item.daysOverdue}d overdue)` : '';
-			lines.push(`  - ${mark} ${item.time ?? '--:--'} ${item.title} (${item.kind}, ${item.focusLevel}${est})${overdue}`);
+			lines.push(
+				`  - ${mark} ${item.time ?? '--:--'} ${item.title} (${item.kind}, ${item.focusLevel}${est})${overdue}`
+			);
 		}
 	}
 
@@ -149,7 +148,9 @@ function formatAgendaText(data: TodayAgendaOutput): string {
 		for (const item of data.flexible) {
 			const mark = item.completed ? '[x]' : '[ ]';
 			const est = item.estimatedMinutes ? ` ~${item.estimatedMinutes}m` : '';
-			lines.push(`  - ${mark} ${item.title} (${item.kind}, ${item.timeSlot}, ${item.focusLevel}${est})`);
+			lines.push(
+				`  - ${mark} ${item.title} (${item.kind}, ${item.timeSlot}, ${item.focusLevel}${est})`
+			);
 		}
 	}
 
@@ -228,19 +229,19 @@ function registerGetTodayAgendaTool(server: McpServer, getAuth: () => ValidatedA
 				flexible: data.agendaFlexible.map(mapAgendaItem),
 				...(showCompleted
 					? {
-						completedToday: [
-							...data.completedRoutinesToday.map((r) => ({
-								id: r.id,
-								kind: 'ROUTINE' as const,
-								title: r.name
-							})),
-							...data.completedTodosToday.map((t) => ({
-								id: t.id,
-								kind: 'TODO' as const,
-								title: t.title
-							}))
-						]
-					}
+							completedToday: [
+								...data.completedRoutinesToday.map((r) => ({
+									id: r.id,
+									kind: 'ROUTINE' as const,
+									title: r.name
+								})),
+								...data.completedTodosToday.map((t) => ({
+									id: t.id,
+									kind: 'TODO' as const,
+									title: t.title
+								}))
+							]
+						}
 					: {})
 			};
 
@@ -415,7 +416,9 @@ function registerGetTomorrowPlanTool(server: McpServer, getAuth: () => Validated
 				for (const item of structured.scheduledItems) {
 					const est = item.estimatedMinutes ? ` ~${item.estimatedMinutes}m` : '';
 					const conflict = item.overlappingWith ? ' [OVERLAP]' : '';
-					lines.push(`  - ${item.time ?? '--:--'} ${item.title} (${item.planCategory}, ${item.focusLevel}${est})${conflict}`);
+					lines.push(
+						`  - ${item.time ?? '--:--'} ${item.title} (${item.planCategory}, ${item.focusLevel}${est})${conflict}`
+					);
 				}
 			}
 			if (structured.flexibleItems.length > 0) {

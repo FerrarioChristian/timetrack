@@ -128,7 +128,7 @@
 <div class="mx-auto max-w-4xl space-y-6">
 	<div>
 		<h1 class="text-2xl font-semibold tracking-tight">{m.nav_settings()}</h1>
-		<p class="text-muted-foreground mt-1 text-sm">
+		<p class="mt-1 text-sm text-muted-foreground">
 			Manage appearance, keyboard shortcuts, MCP Personal Access Tokens, and your account.
 		</p>
 	</div>
@@ -200,7 +200,7 @@
 					<Alert.Description class="mt-2 space-y-3">
 						<div class="flex items-center gap-2">
 							<code
-								class="bg-background flex-1 overflow-x-auto rounded border px-3 py-2 font-mono text-xs"
+								class="flex-1 overflow-x-auto rounded border bg-background px-3 py-2 font-mono text-xs"
 							>
 								{createdToken.token}
 							</code>
@@ -221,7 +221,7 @@
 
 						<div class="space-y-1.5">
 							<div class="flex items-center justify-between">
-								<span class="text-muted-foreground text-xs font-medium">
+								<span class="text-xs font-medium text-muted-foreground">
 									MCP host config snippet (`mcp_config.json`)
 								</span>
 								<Button
@@ -240,7 +240,7 @@
 								</Button>
 							</div>
 							<pre
-								class="bg-background overflow-x-auto rounded border p-3 font-mono text-xs">{mcpConfigSnippet}</pre>
+								class="overflow-x-auto rounded border bg-background p-3 font-mono text-xs">{mcpConfigSnippet}</pre>
 						</div>
 					</Alert.Description>
 				</Alert.Root>
@@ -278,7 +278,7 @@
 									id="token-expiry"
 									name="expiresInDays"
 									bind:value={expiresInDays}
-									class="border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:outline-none"
+									class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs ring-offset-background focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
 								>
 									<option value="0">No expiration</option>
 									<option value="30">30 days</option>
@@ -294,7 +294,7 @@
 								{#each Object.entries(SCOPE_DESCRIPTIONS) as [scope, info] (scope)}
 									{@const checked = selectedScopes.includes(scope)}
 									<label
-										class="hover:bg-accent/50 flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors"
+										class="flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors hover:bg-accent/50"
 									>
 										<input
 											type="checkbox"
@@ -302,11 +302,11 @@
 											value={scope}
 											{checked}
 											onchange={() => toggleScope(scope)}
-											class="accent-primary mt-0.5 size-4 rounded"
+											class="mt-0.5 size-4 rounded accent-primary"
 										/>
 										<div class="space-y-0.5">
 											<div class="font-mono text-xs font-semibold">{info.label}</div>
-											<p class="text-muted-foreground text-xs leading-snug">{info.desc}</p>
+											<p class="text-xs leading-snug text-muted-foreground">{info.desc}</p>
 										</div>
 									</label>
 								{/each}
@@ -331,7 +331,7 @@
 				</Card.Header>
 				<Card.Content>
 					{#if data.tokens.length === 0}
-						<p class="text-muted-foreground py-4 text-center text-sm">
+						<p class="py-4 text-center text-sm text-muted-foreground">
 							No Personal Access Tokens yet.
 						</p>
 					{:else}
@@ -343,8 +343,8 @@
 								<div class="flex flex-wrap items-center justify-between gap-3 py-3">
 									<div class="min-w-0 space-y-1">
 										<div class="flex flex-wrap items-center gap-2">
-											<span class="font-medium text-sm">{tok.name}</span>
-											<code class="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
+											<span class="text-sm font-medium">{tok.name}</span>
+											<code class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
 												{tok.tokenPrefix}…
 											</code>
 											{#if isRevoked}
@@ -355,7 +355,7 @@
 												<Badge variant="outline">Active</Badge>
 											{/if}
 										</div>
-										<div class="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+										<div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
 											<span>Scopes:</span>
 											{#each tok.scopes as s (s)}
 												<Badge variant="secondary" class="font-mono text-[11px]">{s}</Badge>
@@ -395,11 +395,11 @@
 				<Card.Content class="space-y-4">
 					<div class="grid gap-3 text-sm sm:grid-cols-2">
 						<div>
-							<div class="text-muted-foreground text-xs">Username</div>
+							<div class="text-xs text-muted-foreground">Username</div>
 							<div class="font-mono font-medium">@{data.user.username}</div>
 						</div>
 						<div>
-							<div class="text-muted-foreground text-xs">Timezone</div>
+							<div class="text-xs text-muted-foreground">Timezone</div>
 							<div class="font-mono font-medium">{data.user.timezone}</div>
 						</div>
 					</div>

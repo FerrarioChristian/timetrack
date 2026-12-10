@@ -69,7 +69,9 @@ describe('TimeTrack MCP read tools', () => {
 
 		try {
 			const listRes = await rpcCall(clientTransport, 1, 'tools/list');
-			const tools = (listRes.result as { tools: Array<{ name: string; annotations?: Record<string, unknown> }> }).tools;
+			const tools = (
+				listRes.result as { tools: Array<{ name: string; annotations?: Record<string, unknown> }> }
+			).tools;
 			const todayTool = tools.find((t) => t.name === 'get_today_agenda');
 			expect(todayTool).toBeDefined();
 			expect(todayTool?.annotations?.readOnlyHint).toBe(true);

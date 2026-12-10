@@ -174,7 +174,9 @@ describe('TimeTrack MCP mutation tools', () => {
 
 			// 2. Start & stop timer on an inactive @demo activity
 			const activities = await listActivitiesWithSummary(demoUser.id, demoUser.timezone);
-			const inactive = activities.find((a) => a.activeSessionStartAt === null && a.archivedAt === null);
+			const inactive = activities.find(
+				(a) => a.activeSessionStartAt === null && a.archivedAt === null
+			);
 			if (inactive) {
 				const startRes = await rpcCall(clientTransport, 5, 'tools/call', {
 					name: 'start_timer',
@@ -229,7 +231,10 @@ describe('TimeTrack MCP mutation tools', () => {
 				await db
 					.delete(activitySessions)
 					.where(
-						and(eq(activitySessions.id, createdPlanSessionId), eq(activitySessions.userId, demoUser.id))
+						and(
+							eq(activitySessions.id, createdPlanSessionId),
+							eq(activitySessions.userId, demoUser.id)
+						)
 					);
 			}
 			if (createdPlanId) {

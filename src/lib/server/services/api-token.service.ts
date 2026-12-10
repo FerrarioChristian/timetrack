@@ -150,7 +150,9 @@ export async function revokeApiToken(userId: string, tokenId: string): Promise<b
 	const updated = await db
 		.update(apiTokens)
 		.set({ revokedAt: new Date() })
-		.where(and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)))
+		.where(
+			and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt))
+		)
 		.returning({ id: apiTokens.id });
 
 	return updated.length > 0;
