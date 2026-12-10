@@ -158,12 +158,22 @@
 		return null;
 	}
 
+	function getEffectiveEndTime(item: TomorrowPlanItem): string | null {
+		const minutes =
+			item.estimatedMinutes !== null && item.estimatedMinutes > 0 ? item.estimatedMinutes : 30;
+		return addMinutesToHm(item.time, minutes);
+	}
+
 	function getSnapAfterTimeForItem(item: TomorrowPlanItem): string | null {
 		const idx = filteredScheduled.findIndex((x) => x.id === item.id);
-		if (idx <= 0) return null;
-		const prevItem = filteredScheduled[idx - 1];
-		const prevEndTime = addMinutesToHm(prevItem.time, prevItem.estimatedMinutes);
-		return prevEndTime && prevEndTime !== item.time ? prevEndTime : null;
+		if (idx > 0) {
+			const prevEndTime = getEffectiveEndTime(filteredScheduled[idx - 1]);
+			return prevEndTime && prevEndTime !== item.time ? prevEndTime : null;
+		}
+		if (idx === -1 && filteredScheduled.length > 0) {
+			return getEffectiveEndTime(filteredScheduled[filteredScheduled.length - 1]);
+		}
+		return null;
 	}
 
 	function canReorderSelected(direction: -1 | 1): boolean {
@@ -703,17 +713,13 @@
 						</div>
 
 						<div class="divide-y border-t">
-							{#each filteredScheduled as item, idx (item.id)}
-								{@const prevItem = idx > 0 ? filteredScheduled[idx - 1] : null}
-								{@const prevEndTime = prevItem
-									? addMinutesToHm(prevItem.time, prevItem.estimatedMinutes)
-									: null}
+							{#each filteredScheduled as item (item.id)}
 								<TomorrowPlanRow
 									{item}
 									showTimeColumn={true}
 									selected={planNav.isSelected(item.id)}
 									onSelect={() => planNav.select(item.id)}
-									snapAfterTime={prevEndTime && prevEndTime !== item.time ? prevEndTime : null}
+									snapAfterTime={getSnapAfterTimeForItem(item)}
 									onChangeTime={handleOpenChangeTime}
 									onSnapToTime={(target, nextTime) => updateItemTime(target, nextTime)}
 									onEditEstimate={handleOpenEditEstimate}
@@ -749,11 +755,13 @@
 									showTimeColumn={false}
 									selected={planNav.isSelected(item.id)}
 									onSelect={() => planNav.select(item.id)}
+									snapAfterTime={getSnapAfterTimeForItem(item)}
 									canMoveUp={reorderIdx > 0}
 									canMoveDown={reorderIdx >= 0 && reorderIdx < reorderableFlexible.length - 1}
 									onMoveUp={(i) => reorderFlexible(i, -1)}
 									onMoveDown={(i) => reorderFlexible(i, 1)}
 									onChangeTime={handleOpenChangeTime}
+									onSnapToTime={(target, nextTime) => updateItemTime(target, nextTime)}
 									onEditEstimate={handleOpenEditEstimate}
 									onPostponePlusOne={handlePostponePlusOne}
 									onPostponeDate={handleOpenPostponeDate}
