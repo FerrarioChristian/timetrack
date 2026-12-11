@@ -15,6 +15,8 @@
 	import Moon from '@lucide/svelte/icons/moon';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import Hash from '@lucide/svelte/icons/hash';
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+	import ListRestart from '@lucide/svelte/icons/list-restart';
 	import { toast } from 'svelte-sonner';
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
@@ -28,6 +30,7 @@
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import TimePromptDialog from '#lib/components/shared/TimePromptDialog.svelte';
+	import ReflowDayDialog from '#lib/components/shared/ReflowDayDialog.svelte';
 	import DailyBudgetCard from '#lib/components/dashboard/DailyBudgetCard.svelte';
 	import ActiveSessionsStrip from '#lib/components/dashboard/ActiveSessionsStrip.svelte';
 	import TodayAgendaRow from '#lib/components/dashboard/TodayAgendaRow.svelte';
@@ -39,6 +42,13 @@
 	import { formatLocalizedDate } from '#lib/utils/i18n.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { postFormAction, postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { applyScheduleChanges, toggleItemAllowOverlap } from '#lib/utils/schedule-actions.js';
+	import {
+		computeAdjacentSwapSchedule,
+		computeDirectSwapSchedule,
+		type SchedulableItem,
+		type ScheduleTimeChange
+	} from '#lib/domain/schedule-reorder.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
@@ -193,14 +203,125 @@
 		}
 	}
 
+	let swapSource = $state<TodayAgendaItem | null>(null);
+	let reflowDialogOpen = $state(false);
+
+	function getRoundedNowHm(): string {
+		const now = new Date();
+		const totalMin = Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
+		const wrapped = totalMin % 1440;
+		return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+	}
+
+	function toSchedulable(item: TodayAgendaItem): SchedulableItem | null {
+		const entityId =
+			item.kind === 'ROUTINE'
+				? item.routineId
+				: item.kind === 'TODO'
+					? item.todoId
+					: item.planItemId;
+		if (!entityId) return null;
+		return {
+			rowId: item.id,
+			kind: item.kind,
+			entityId,
+			title: item.title,
+			time: item.time,
+			estimatedMinutes: item.estimatedMinutes,
+			isFixedByDefault: item.kind === 'PLAN' && !item.activityId,
+			allowOverlap: item.allowOverlap
+		};
+	}
+
+	let allSchedulableToday = $derived(
+		[...data.today.agendaScheduled, ...data.today.agendaFlexible]
+			.map(toSchedulable)
+			.filter((x): x is SchedulableItem => x !== null)
+	);
+
+	let scheduledSchedulablesToday = $derived(
+		filteredScheduled.map(toSchedulable).filter((x): x is SchedulableItem => x !== null)
+	);
+
+	async function handleMoveScheduled(item: TodayAgendaItem, direction: -1 | 1) {
+		const changes = computeAdjacentSwapSchedule(
+			scheduledSchedulablesToday,
+			item.id,
+			direction,
+			data.today.dayCycle.rolloverMinutes
+		);
+		if (changes.length === 0) return;
+		const other = changes.find((c) => c.rowId !== item.id);
+		await applyScheduleChanges(
+			changes,
+			other
+				? m.schedule_swapped_toast({ a: item.title, b: other.title })
+				: m.schedule_cascaded_toast({ count: String(changes.length) })
+		);
+	}
+
+	async function handleCompleteSwap(target: TodayAgendaItem) {
+		const source = swapSource;
+		swapSource = null;
+		if (!source || source.id === target.id) return;
+		const a = toSchedulable(source);
+		const b = toSchedulable(target);
+		if (!a || !b) return;
+		const changes = computeDirectSwapSchedule(a, b, data.today.dayCycle.rolloverMinutes);
+		if (changes.length === 0) return;
+		await applyScheduleChanges(
+			changes,
+			m.schedule_swapped_toast({ a: source.title, b: target.title })
+		);
+	}
+
+	async function handleSubmitCascade(changes: ScheduleTimeChange[]) {
+		changeTimeTarget = null;
+		await applyScheduleChanges(
+			changes,
+			m.schedule_cascaded_toast({ count: String(changes.length) })
+		);
+	}
+
+	async function handleSubmitReflow(changes: ScheduleTimeChange[]) {
+		reflowDialogOpen = false;
+		await applyScheduleChanges(
+			changes,
+			m.schedule_cascaded_toast({ count: String(changes.length) })
+		);
+	}
+
+	async function handleToggleAllowOverlap(item: TodayAgendaItem) {
+		const s = toSchedulable(item);
+		if (!s) return;
+		await toggleItemAllowOverlap(s.kind, s.entityId, !item.allowOverlap);
+	}
+
 	const agendaNav = createListNavigation({
 		getItems: () => selectableAgendaItems,
 		getId: (item) => item.id,
 		onOpen: (item) => {
+			if (swapSource) {
+				if (swapSource.id !== item.id) {
+					void handleCompleteSwap(item);
+				} else {
+					swapSource = null;
+				}
+				return;
+			}
 			const href = getAgendaDetailHref(item);
 			if (href) void goto(href);
 		}
 	});
+
+	useShortcuts(
+		{
+			'list.clear': () => {
+				swapSource = null;
+			}
+		},
+		{ when: () => swapSource !== null }
+	);
 
 	useShortcuts(
 		{
@@ -246,6 +367,31 @@
 					if (agendaNav.selectedItem) handleSkipRoutine(agendaNav.selectedItem);
 				},
 				when: () => agendaNav.selectedItem?.kind === 'ROUTINE'
+			},
+			'today.moveUp': {
+				run: () => {
+					if (agendaNav.selectedItem) void handleMoveScheduled(agendaNav.selectedItem, -1);
+				},
+				when: () => Boolean(agendaNav.selectedItem?.time)
+			},
+			'today.moveDown': {
+				run: () => {
+					if (agendaNav.selectedItem) void handleMoveScheduled(agendaNav.selectedItem, 1);
+				},
+				when: () => Boolean(agendaNav.selectedItem?.time)
+			},
+			'today.swap': () => {
+				const item = agendaNav.selectedItem;
+				if (!item) return;
+				if (swapSource) {
+					if (swapSource.id === item.id) {
+						swapSource = null;
+					} else {
+						void handleCompleteSwap(item);
+					}
+				} else {
+					swapSource = item;
+				}
 			}
 		},
 		{ when: () => agendaNav.selectedItem !== null }
@@ -684,6 +830,22 @@
 	<div class="grid gap-8 lg:grid-cols-3">
 		<!-- Main Column: Unified deduplicated Today Agenda -->
 		<div class="space-y-6 lg:col-span-2">
+			{#if swapSource}
+				<div
+					class="flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-xs"
+				>
+					<div class="flex min-w-0 items-center gap-2">
+						<ArrowLeftRight class="size-3.5 shrink-0 text-primary" />
+						<span class="truncate font-medium">
+							{m.schedule_swap_banner({ title: swapSource.title })}
+						</span>
+					</div>
+					<Button variant="ghost" size="xs" onclick={() => (swapSource = null)}>
+						{m.schedule_swap_cancel()}
+					</Button>
+				</div>
+			{/if}
+
 			{#if filteredScheduled.length === 0 && filteredFlexible.length === 0}
 				<div
 					class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-12 text-center"
@@ -707,16 +869,36 @@
 							<h2 class="text-sm font-semibold tracking-tight">
 								{m.today_scheduled_heading({ count: String(filteredScheduled.length) })}
 							</h2>
+							{#if data.today.agendaScheduled.length > 0}
+								<Button
+									variant="ghost"
+									size="xs"
+									class="text-muted-foreground"
+									onclick={() => (reflowDialogOpen = true)}
+								>
+									<ListRestart class="size-3.5" />
+									{m.schedule_reflow_btn()}
+								</Button>
+							{/if}
 						</div>
 
 						<div class="border-t">
-							{#each filteredScheduled as item (item.id)}
+							{#each filteredScheduled as item, schedIdx (item.id)}
 								<TodayAgendaRow
 									{item}
 									isNext={item.id === nextScheduledId}
 									showTimeColumn={true}
 									selected={agendaNav.isSelected(item.id)}
 									onSelect={() => agendaNav.select(item.id)}
+									isSwapSource={swapSource?.id === item.id}
+									swapModeActive={swapSource !== null}
+									canMoveUp={schedIdx > 0}
+									canMoveDown={schedIdx < filteredScheduled.length - 1}
+									onMoveUp={(i) => handleMoveScheduled(i, -1)}
+									onMoveDown={(i) => handleMoveScheduled(i, 1)}
+									onStartSwap={(target) => (swapSource = target)}
+									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}
@@ -750,6 +932,11 @@
 									showTimeColumn={false}
 									selected={agendaNav.isSelected(item.id)}
 									onSelect={() => agendaNav.select(item.id)}
+									isSwapSource={swapSource?.id === item.id}
+									swapModeActive={swapSource !== null}
+									onStartSwap={(target) => (swapSource = target)}
+									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}
@@ -1284,8 +1471,22 @@
 	description={m.today_set_time_desc()}
 	submitLabel={m.picker_save_time()}
 	bind:value={changeTimeValue}
+	cascadeItems={allSchedulableToday}
+	cascadeTargetRowId={changeTimeTarget?.id ?? null}
+	rolloverMinutes={data.today.dayCycle.rolloverMinutes}
 	onSubmit={submitChangeTime}
+	onSubmitCascade={handleSubmitCascade}
 	onClose={() => (changeTimeTarget = null)}
+/>
+
+<ReflowDayDialog
+	open={reflowDialogOpen}
+	description={m.schedule_reflow_desc_today()}
+	items={allSchedulableToday}
+	defaultStartTime={getRoundedNowHm()}
+	rolloverMinutes={data.today.dayCycle.rolloverMinutes}
+	onSubmit={handleSubmitReflow}
+	onClose={() => (reflowDialogOpen = false)}
 />
 
 <DatePromptDialog

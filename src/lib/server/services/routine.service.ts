@@ -72,6 +72,7 @@ export interface RoutineView {
 	focusLevel: FocusLevel;
 	timeSlot: TimeSlot;
 	preferredTime: string | null;
+	allowOverlap: boolean;
 	estimatedMinutes: number;
 	recurrenceType: RecurrenceType;
 	frequencyDays: number | null;
@@ -175,6 +176,7 @@ export async function getRoutinesPageData(
 				focusLevel: routines.focusLevel,
 				timeSlot: routines.timeSlot,
 				preferredTime: routines.preferredTime,
+				allowOverlap: routines.allowOverlap,
 				estimatedMinutes: routines.estimatedMinutes,
 				recurrenceType: routines.recurrenceType,
 				frequencyDays: routines.frequencyDays,
@@ -300,6 +302,7 @@ export async function getRoutinesPageData(
 			focusLevel: r.focusLevel,
 			timeSlot: effectiveTimeSlot,
 			preferredTime: r.preferredTime,
+			allowOverlap: r.allowOverlap,
 			estimatedMinutes: r.estimatedMinutes,
 			recurrenceType: r.recurrenceType,
 			frequencyDays: r.frequencyDays,
@@ -890,6 +893,7 @@ export async function getRoutineDetails(
 			focusLevel: routines.focusLevel,
 			timeSlot: routines.timeSlot,
 			preferredTime: routines.preferredTime,
+			allowOverlap: routines.allowOverlap,
 			estimatedMinutes: routines.estimatedMinutes,
 			recurrenceType: routines.recurrenceType,
 			frequencyDays: routines.frequencyDays,
@@ -981,6 +985,7 @@ export async function getRoutineDetails(
 		focusLevel: row.focusLevel,
 		timeSlot: effectiveTimeSlot,
 		preferredTime: row.preferredTime,
+		allowOverlap: row.allowOverlap,
 		estimatedMinutes: row.estimatedMinutes,
 		recurrenceType: row.recurrenceType,
 		frequencyDays: row.frequencyDays,

@@ -4,6 +4,8 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
+	import ListRestart from '@lucide/svelte/icons/list-restart';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import Layers from '@lucide/svelte/icons/layers';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
@@ -17,6 +19,7 @@
 	import FilterBar from '#lib/components/shared/FilterBar.svelte';
 	import DatePromptDialog from '#lib/components/shared/DatePromptDialog.svelte';
 	import TimePromptDialog from '#lib/components/shared/TimePromptDialog.svelte';
+	import ReflowDayDialog from '#lib/components/shared/ReflowDayDialog.svelte';
 	import DurationPromptDialog from '#lib/components/shared/DurationPromptDialog.svelte';
 	import PlanningBudgetStrip from '#lib/components/tomorrow/PlanningBudgetStrip.svelte';
 	import TomorrowPlanRow from '#lib/components/tomorrow/TomorrowPlanRow.svelte';
@@ -34,6 +37,13 @@
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { applyScheduleChanges, toggleItemAllowOverlap } from '#lib/utils/schedule-actions.js';
+	import {
+		computeAdjacentSwapSchedule,
+		computeDirectSwapSchedule,
+		type SchedulableItem,
+		type ScheduleTimeChange
+	} from '#lib/domain/schedule-reorder.js';
 	import type {
 		TomorrowPlanItem,
 		TomorrowUnfinishedTodayItem
@@ -177,9 +187,102 @@
 		return null;
 	}
 
+	let swapSource = $state<TomorrowPlanItem | null>(null);
+	let reflowDialogOpen = $state(false);
+
+	function toSchedulable(item: TomorrowPlanItem): SchedulableItem | null {
+		const entityId =
+			item.kind === 'ROUTINE'
+				? item.routineId
+				: item.kind === 'TODO'
+					? item.todoId
+					: item.planItemId;
+		if (!entityId) return null;
+		return {
+			rowId: item.id,
+			kind: item.kind,
+			entityId,
+			title: item.title,
+			time: item.time,
+			estimatedMinutes: item.estimatedMinutes,
+			isFixedByDefault: item.kind === 'PLAN' && item.planType === 'EVENT',
+			allowOverlap: item.allowOverlap
+		};
+	}
+
+	let allSchedulableTomorrow = $derived(
+		[...data.tomorrow.scheduledItems, ...data.tomorrow.flexibleItems]
+			.map(toSchedulable)
+			.filter((x): x is SchedulableItem => x !== null)
+	);
+
+	let scheduledSchedulablesTomorrow = $derived(
+		filteredScheduled.map(toSchedulable).filter((x): x is SchedulableItem => x !== null)
+	);
+
+	async function handleMoveScheduled(item: TomorrowPlanItem, direction: -1 | 1) {
+		const changes = computeAdjacentSwapSchedule(
+			scheduledSchedulablesTomorrow,
+			item.id,
+			direction,
+			data.tomorrow.dayCycle.rolloverMinutes
+		);
+		if (changes.length === 0) return;
+		const other = changes.find((c) => c.rowId !== item.id);
+		await applyScheduleChanges(
+			changes,
+			other
+				? m.schedule_swapped_toast({ a: item.title, b: other.title })
+				: m.schedule_cascaded_toast({ count: String(changes.length) })
+		);
+	}
+
+	async function handleCompleteSwap(target: TomorrowPlanItem) {
+		const source = swapSource;
+		swapSource = null;
+		if (!source || source.id === target.id) return;
+		const a = toSchedulable(source);
+		const b = toSchedulable(target);
+		if (!a || !b) return;
+		const changes = computeDirectSwapSchedule(a, b, data.tomorrow.dayCycle.rolloverMinutes);
+		if (changes.length === 0) return;
+		await applyScheduleChanges(
+			changes,
+			m.schedule_swapped_toast({ a: source.title, b: target.title })
+		);
+	}
+
+	async function handleSubmitCascade(changes: ScheduleTimeChange[]) {
+		changeTimeTarget = null;
+		await applyScheduleChanges(
+			changes,
+			m.schedule_cascaded_toast({ count: String(changes.length) })
+		);
+	}
+
+	async function handleSubmitReflow(changes: ScheduleTimeChange[]) {
+		reflowDialogOpen = false;
+		await applyScheduleChanges(
+			changes,
+			m.schedule_cascaded_toast({ count: String(changes.length) })
+		);
+	}
+
+	async function handleToggleAllowOverlap(item: TomorrowPlanItem) {
+		const s = toSchedulable(item);
+		if (!s) return;
+		await toggleItemAllowOverlap(s.kind, s.entityId, !item.allowOverlap);
+	}
+
 	function canReorderSelected(direction: -1 | 1): boolean {
 		const item = planNav.selectedItem;
 		if (!item) return false;
+		if (item.time) {
+			const idx = filteredScheduled.findIndex((x) => x.id === item.id);
+			if (idx < 0) return false;
+			const targetIdx = idx + direction;
+			return targetIdx >= 0 && targetIdx < filteredScheduled.length;
+		}
 		const idx = reorderableFlexible.findIndex((x) => x.id === item.id);
 		if (idx < 0) return false;
 		const targetIdx = idx + direction;
@@ -190,10 +293,27 @@
 		getItems: () => selectableItems,
 		getId: (item) => item.id,
 		onOpen: (item) => {
+			if (swapSource) {
+				if (swapSource.id !== item.id) {
+					void handleCompleteSwap(item);
+				} else {
+					swapSource = null;
+				}
+				return;
+			}
 			const href = getTomorrowDetailHref(item);
 			if (href) void goto(href);
 		}
 	});
+
+	useShortcuts(
+		{
+			'list.clear': () => {
+				swapSource = null;
+			}
+		},
+		{ when: () => swapSource !== null }
+	);
 
 	useShortcuts({
 		'page.create': {
@@ -226,15 +346,34 @@
 			},
 			'tomorrow.moveDown': {
 				run: () => {
-					if (planNav.selectedItem) void reorderFlexible(planNav.selectedItem, 1);
+					const item = planNav.selectedItem;
+					if (!item) return;
+					if (item.time) void handleMoveScheduled(item, 1);
+					else void reorderFlexible(item, 1);
 				},
 				when: () => canReorderSelected(1)
 			},
 			'tomorrow.moveUp': {
 				run: () => {
-					if (planNav.selectedItem) void reorderFlexible(planNav.selectedItem, -1);
+					const item = planNav.selectedItem;
+					if (!item) return;
+					if (item.time) void handleMoveScheduled(item, -1);
+					else void reorderFlexible(item, -1);
 				},
 				when: () => canReorderSelected(-1)
+			},
+			'tomorrow.swap': () => {
+				const item = planNav.selectedItem;
+				if (!item) return;
+				if (swapSource) {
+					if (swapSource.id === item.id) {
+						swapSource = null;
+					} else {
+						void handleCompleteSwap(item);
+					}
+				} else {
+					swapSource = item;
+				}
 			},
 			'tomorrow.removeOrUnplan': () => {
 				const item = planNav.selectedItem;
@@ -692,6 +831,22 @@
 	<div class="grid gap-8 lg:grid-cols-3">
 		<!-- Main Column: Tomorrow's Plan Builder -->
 		<div class="space-y-6 lg:col-span-2">
+			{#if swapSource}
+				<div
+					class="flex items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-xs"
+				>
+					<div class="flex min-w-0 items-center gap-2">
+						<ArrowLeftRight class="size-3.5 shrink-0 text-primary" />
+						<span class="truncate font-medium">
+							{m.schedule_swap_banner({ title: swapSource.title })}
+						</span>
+					</div>
+					<Button variant="ghost" size="xs" onclick={() => (swapSource = null)}>
+						{m.schedule_swap_cancel()}
+					</Button>
+				</div>
+			{/if}
+
 			{#if filteredScheduled.length === 0 && filteredFlexible.length === 0}
 				<div
 					class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-12 text-center"
@@ -712,20 +867,44 @@
 			{:else}
 				{#if filteredScheduled.length > 0}
 					<section class="space-y-2">
-						<div class="flex items-center justify-between">
+						<div class="flex items-center justify-between gap-2">
 							<h2 class="text-sm font-semibold tracking-tight">
 								{m.tomorrow_scheduled_heading({ count: String(filteredScheduled.length) })}
 							</h2>
-							<span class="text-xs text-muted-foreground">{m.tomorrow_scheduled_hint()}</span>
+							<div class="flex items-center gap-2">
+								<span class="hidden text-xs text-muted-foreground sm:inline">
+									{m.tomorrow_scheduled_hint()}
+								</span>
+								{#if data.tomorrow.scheduledItems.length > 0}
+									<Button
+										variant="ghost"
+										size="xs"
+										class="text-muted-foreground"
+										onclick={() => (reflowDialogOpen = true)}
+									>
+										<ListRestart class="size-3.5" />
+										{m.schedule_reflow_btn()}
+									</Button>
+								{/if}
+							</div>
 						</div>
 
 						<div class="border-t">
-							{#each filteredScheduled as item (item.id)}
+							{#each filteredScheduled as item, schedIdx (item.id)}
 								<TomorrowPlanRow
 									{item}
 									showTimeColumn={true}
 									selected={planNav.isSelected(item.id)}
 									onSelect={() => planNav.select(item.id)}
+									isSwapSource={swapSource?.id === item.id}
+									swapModeActive={swapSource !== null}
+									onStartSwap={(target) => (swapSource = target)}
+									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
+									canMoveUp={schedIdx > 0}
+									canMoveDown={schedIdx < filteredScheduled.length - 1}
+									onMoveUp={(i) => handleMoveScheduled(i, -1)}
+									onMoveDown={(i) => handleMoveScheduled(i, 1)}
 									snapAfterTime={getSnapAfterTimeForItem(item)}
 									onChangeTime={handleOpenChangeTime}
 									onSnapToTime={(target, nextTime) => updateItemTime(target, nextTime)}
@@ -762,6 +941,11 @@
 									showTimeColumn={false}
 									selected={planNav.isSelected(item.id)}
 									onSelect={() => planNav.select(item.id)}
+									isSwapSource={swapSource?.id === item.id}
+									swapModeActive={swapSource !== null}
+									onStartSwap={(target) => (swapSource = target)}
+									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									snapAfterTime={getSnapAfterTimeForItem(item)}
 									canMoveUp={reorderIdx > 0}
 									canMoveDown={reorderIdx >= 0 && reorderIdx < reorderableFlexible.length - 1}
@@ -1036,8 +1220,22 @@
 	label={m.calendar_start_time_label()}
 	submitLabel={m.calendar_save_start_time()}
 	bind:value={changeTimeValue}
+	cascadeItems={allSchedulableTomorrow}
+	cascadeTargetRowId={changeTimeTarget?.id ?? null}
+	rolloverMinutes={data.tomorrow.dayCycle.rolloverMinutes}
 	onSubmit={submitChangeTime}
+	onSubmitCascade={handleSubmitCascade}
 	onClose={() => (changeTimeTarget = null)}
+/>
+
+<ReflowDayDialog
+	open={reflowDialogOpen}
+	description={m.schedule_reflow_desc_tomorrow()}
+	items={allSchedulableTomorrow}
+	defaultStartTime={data.tomorrow.scheduledItems[0]?.time ?? data.tomorrow.schedule.wakeTime}
+	rolloverMinutes={data.tomorrow.dayCycle.rolloverMinutes}
+	onSubmit={handleSubmitReflow}
+	onClose={() => (reflowDialogOpen = false)}
 />
 
 <DurationPromptDialog

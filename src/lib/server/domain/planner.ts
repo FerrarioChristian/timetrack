@@ -39,6 +39,7 @@ export interface TimeBlockOverlapInput {
 	title: string;
 	time: string; // 'HH:MM'
 	estimatedMinutes: number | null;
+	allowOverlap?: boolean;
 }
 
 /**
@@ -132,7 +133,8 @@ export function detectTimeBlockOverlaps(
 			id: item.id,
 			title: item.title,
 			start,
-			end: start + duration
+			end: start + duration,
+			allowOverlap: Boolean(item.allowOverlap)
 		};
 	});
 
@@ -142,6 +144,7 @@ export function detectTimeBlockOverlaps(
 		const a = blocks[i];
 		for (let j = i + 1; j < blocks.length; j++) {
 			const b = blocks[j];
+			if (a.allowOverlap || b.allowOverlap) continue;
 			if (a.start < b.end && b.start < a.end) {
 				const aList = overlaps.get(a.id) ?? [];
 				aList.push(b.title);
