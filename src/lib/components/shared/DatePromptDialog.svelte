@@ -22,9 +22,9 @@
 		open,
 		title,
 		description,
-		label = 'Target date',
-		placeholder = 'Pick a date...',
-		submitLabel = 'Save date',
+		label,
+		placeholder,
+		submitLabel,
 		value = $bindable(''),
 		onSubmit,
 		onClose
@@ -65,12 +65,17 @@
 			class="space-y-4"
 		>
 			<div class="space-y-2 py-1">
-				<Label>{label}</Label>
-				<DatePicker bind:triggerRef bind:value {placeholder} class="w-full" />
+				<Label>{label ?? m.picker_target_date()}</Label>
+				<DatePicker
+					bind:triggerRef
+					bind:value
+					placeholder={placeholder ?? m.picker_pick_date_dots()}
+					class="w-full"
+				/>
 			</div>
 			<Dialog.Footer>
 				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
-				<Button type="submit" disabled={!value}>{submitLabel}</Button>
+				<Button type="submit" disabled={!value}>{submitLabel ?? m.picker_save_date()}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

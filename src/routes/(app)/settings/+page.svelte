@@ -5,6 +5,7 @@
 	import Sun from '@lucide/svelte/icons/sun';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Monitor from '@lucide/svelte/icons/monitor';
+	import Globe from '@lucide/svelte/icons/globe';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -20,8 +21,11 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
+	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { commandRegistry } from '#lib/stores/commands.svelte.js';
+	import { getLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
+	import { getIntlLocale } from '#lib/utils/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -34,20 +38,44 @@
 	let copiedToken = $state(false);
 	let copiedConfig = $state(false);
 
-	const SCOPE_DESCRIPTIONS: Record<string, { label: string; desc: string }> = {
+	let selectedLocale = $derived<string>(getLocale());
+
+	const LOCALE_LABELS: Record<Locale, () => string> = {
+		en: m.settings_language_en,
+		it: m.settings_language_it,
+		fr: m.settings_language_fr,
+		de: m.settings_language_de,
+		es: m.settings_language_es
+	};
+
+	const languageOptions = $derived<ComboboxOption[]>(
+		locales.map((locale) => ({
+			value: locale,
+			label: LOCALE_LABELS[locale](),
+			keywords: [locale]
+		}))
+	);
+
+	function handleLocaleChange(nextValue: string) {
+		const nextLocale = nextValue as Locale;
+		if (!locales.includes(nextLocale) || nextLocale === getLocale()) return;
+		setLocale(nextLocale);
+	}
+
+	const SCOPE_DESCRIPTIONS = $derived<Record<string, { label: string; desc: string }>>({
 		read: {
 			label: 'read',
-			desc: 'Read today agenda, tomorrow plan, backlog, activities, and MCP resources.'
+			desc: m.settings_scope_read_desc()
 		},
 		timer: {
 			label: 'timer',
-			desc: 'Start and stop live timers for activities, plan items, and routines.'
+			desc: m.settings_scope_timer_desc()
 		},
 		plan: {
 			label: 'plan',
-			desc: 'Create tomorrow plan items and reschedule existing blocks or todos.'
+			desc: m.settings_scope_plan_desc()
 		}
-	};
+	});
 
 	const createdToken = $derived(
 		form && 'createdToken' in form && form.createdToken ? form.createdToken : null
@@ -59,10 +87,10 @@
 			if ('error' in form && form.error) {
 				toast.error(form.error);
 			} else if (form.action === 'createToken' && createdToken) {
-				toast.success(`Token "${createdToken.name}" created`);
+				toast.success(m.settings_token_created_toast({ name: createdToken.name }));
 				tokenName = '';
 			} else if (form.action === 'revokeToken') {
-				toast.success('Token revoked');
+				toast.success(m.settings_token_revoked_toast());
 			}
 		}
 	});
@@ -85,15 +113,15 @@
 				copiedConfig = true;
 				setTimeout(() => (copiedConfig = false), 2000);
 			}
-			toast.success('Copied to clipboard');
+			toast.success(m.settings_copied_toast());
 		} catch {
-			toast.error('Failed to copy');
+			toast.error(m.settings_copy_error());
 		}
 	}
 
 	function formatDate(iso: string | null): string {
-		if (!iso) return 'Never';
-		return new Date(iso).toLocaleDateString(undefined, {
+		if (!iso) return m.settings_never();
+		return new Date(iso).toLocaleDateString(getIntlLocale(), {
 			year: 'numeric',
 			month: 'short',
 			day: 'numeric'
@@ -122,30 +150,30 @@
 </script>
 
 <svelte:head>
-	<title>{m.nav_settings()} · Diem</title>
+	<title>{m.nav_settings()} · {m.app_name()}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-4xl space-y-6">
 	<div>
 		<h1 class="text-2xl font-semibold tracking-tight">{m.nav_settings()}</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
-			Manage appearance, keyboard shortcuts, MCP Personal Access Tokens, and your account.
+			{m.settings_subtitle()}
 		</p>
 	</div>
 
 	<Tabs.Root bind:value={activeTab} class="space-y-6">
 		<Tabs.List>
-			<Tabs.Trigger value="general">General</Tabs.Trigger>
-			<Tabs.Trigger value="tokens">API &amp; MCP Tokens</Tabs.Trigger>
-			<Tabs.Trigger value="account">Account</Tabs.Trigger>
+			<Tabs.Trigger value="general">{m.settings_tab_general()}</Tabs.Trigger>
+			<Tabs.Trigger value="tokens">{m.settings_tab_tokens()}</Tabs.Trigger>
+			<Tabs.Trigger value="account">{m.settings_tab_account()}</Tabs.Trigger>
 		</Tabs.List>
 
 		<!-- GENERAL TAB -->
 		<Tabs.Content value="general" class="space-y-4">
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>Appearance</Card.Title>
-					<Card.Description>Choose how Diem looks on your device.</Card.Description>
+					<Card.Title>{m.settings_appearance_title()}</Card.Title>
+					<Card.Description>{m.settings_appearance_desc()}</Card.Description>
 				</Card.Header>
 				<Card.Content>
 					<div class="flex flex-wrap gap-2">
@@ -154,21 +182,21 @@
 							onclick={() => setMode('light')}
 						>
 							<Sun class="mr-2 size-4" />
-							Light
+							{m.settings_theme_light()}
 						</Button>
 						<Button
 							variant={userPrefersMode.current === 'dark' ? 'default' : 'outline'}
 							onclick={() => setMode('dark')}
 						>
 							<Moon class="mr-2 size-4" />
-							Dark
+							{m.settings_theme_dark()}
 						</Button>
 						<Button
 							variant={userPrefersMode.current === 'system' ? 'default' : 'outline'}
 							onclick={() => resetMode()}
 						>
 							<Monitor class="mr-2 size-4" />
-							System
+							{m.settings_theme_system()}
 						</Button>
 					</div>
 				</Card.Content>
@@ -176,9 +204,30 @@
 
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>Keyboard Shortcuts</Card.Title>
+					<Card.Title class="flex items-center gap-2">
+						<Globe class="size-4" />
+						{m.settings_language_title()}
+					</Card.Title>
+					<Card.Description>{m.settings_language_desc()}</Card.Description>
+				</Card.Header>
+				<Card.Content>
+					<Combobox
+						id="settings-language"
+						bind:value={selectedLocale}
+						options={languageOptions}
+						searchPlaceholder={m.settings_language_search()}
+						ariaLabel={m.settings_language_title()}
+						class="w-full sm:w-64"
+						onValueChange={handleLocaleChange}
+					/>
+				</Card.Content>
+			</Card.Root>
+
+			<Card.Root>
+				<Card.Header>
+					<Card.Title>{m.settings_shortcuts_title()}</Card.Title>
 					<Card.Description>
-						Navigate pages, start timers, and open the command palette without leaving the keyboard.
+						{m.settings_shortcuts_desc()}
 					</Card.Description>
 				</Card.Header>
 				<Card.Content>
@@ -196,7 +245,7 @@
 			{#if createdToken}
 				<Alert.Root class="border-primary/40 bg-primary/5">
 					<ShieldCheck class="size-4" />
-					<Alert.Title>Copy your new token now — it won’t be shown again</Alert.Title>
+					<Alert.Title>{m.settings_token_alert_title()}</Alert.Title>
 					<Alert.Description class="mt-2 space-y-3">
 						<div class="flex items-center gap-2">
 							<code
@@ -211,10 +260,10 @@
 							>
 								{#if copiedToken}
 									<Check class="mr-1.5 size-3.5" />
-									Copied
+									{m.settings_copied()}
 								{:else}
 									<Copy class="mr-1.5 size-3.5" />
-									Copy
+									{m.settings_copy()}
 								{/if}
 							</Button>
 						</div>
@@ -222,7 +271,7 @@
 						<div class="space-y-1.5">
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-medium text-muted-foreground">
-									MCP host config snippet (`mcp_config.json`)
+									{m.settings_mcp_snippet_label()}
 								</span>
 								<Button
 									size="sm"
@@ -232,10 +281,10 @@
 								>
 									{#if copiedConfig}
 										<Check class="mr-1 size-3" />
-										Copied
+										{m.settings_copied()}
 									{:else}
 										<Copy class="mr-1 size-3" />
-										Copy JSON
+										{m.settings_copy_json()}
 									{/if}
 								</Button>
 							</div>
@@ -250,10 +299,10 @@
 				<Card.Header>
 					<Card.Title class="flex items-center gap-2">
 						<KeyRound class="size-4" />
-						Create Personal Access Token
+						{m.settings_create_token_title()}
 					</Card.Title>
 					<Card.Description>
-						Generate scoped tokens for MCP clients (Antigravity, Claude Desktop, Cursor) tied to
+						{m.settings_create_token_desc_prefix()}
 						<span class="font-mono">@{data.user.username}</span>.
 					</Card.Description>
 				</Card.Header>
@@ -261,35 +310,35 @@
 					<form method="POST" action="?/createToken" use:enhance class="space-y-4">
 						<div class="grid gap-4 sm:grid-cols-2">
 							<div class="space-y-1.5">
-								<Label for="token-name">Token name</Label>
+								<Label for="token-name">{m.settings_token_name_label()}</Label>
 								<Input
 									id="token-name"
 									name="name"
 									bind:value={tokenName}
-									placeholder="e.g. Antigravity MCP"
+									placeholder={m.settings_token_name_placeholder()}
 									required
 									maxlength={80}
 								/>
 							</div>
 
 							<div class="space-y-1.5">
-								<Label for="token-expiry">Expiration</Label>
+								<Label for="token-expiry">{m.settings_token_expiry_label()}</Label>
 								<select
 									id="token-expiry"
 									name="expiresInDays"
 									bind:value={expiresInDays}
 									class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs ring-offset-background focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
 								>
-									<option value="0">No expiration</option>
-									<option value="30">30 days</option>
-									<option value="90">90 days</option>
-									<option value="365">1 year</option>
+									<option value="0">{m.settings_expiry_never()}</option>
+									<option value="30">{m.settings_expiry_30d()}</option>
+									<option value="90">{m.settings_expiry_90d()}</option>
+									<option value="365">{m.settings_expiry_1y()}</option>
 								</select>
 							</div>
 						</div>
 
 						<div class="space-y-2">
-							<Label>Scopes</Label>
+							<Label>{m.settings_scopes_label()}</Label>
 							<div class="grid gap-2 sm:grid-cols-3">
 								{#each Object.entries(SCOPE_DESCRIPTIONS) as [scope, info] (scope)}
 									{@const checked = selectedScopes.includes(scope)}
@@ -315,7 +364,7 @@
 
 						<div class="flex justify-end">
 							<Button type="submit" disabled={selectedScopes.length === 0 || !tokenName.trim()}>
-								Generate token
+								{m.settings_generate_token()}
 							</Button>
 						</div>
 					</form>
@@ -324,15 +373,15 @@
 
 			<Card.Root>
 				<Card.Header>
-					<Card.Title>Your Tokens</Card.Title>
+					<Card.Title>{m.settings_your_tokens_title()}</Card.Title>
 					<Card.Description>
-						Only token prefixes are stored visibly; raw secrets are hashed with SHA-256.
+						{m.settings_your_tokens_desc()}
 					</Card.Description>
 				</Card.Header>
 				<Card.Content>
 					{#if data.tokens.length === 0}
 						<p class="py-4 text-center text-sm text-muted-foreground">
-							No Personal Access Tokens yet.
+							{m.settings_tokens_empty()}
 						</p>
 					{:else}
 						<div class="divide-y">
@@ -348,22 +397,28 @@
 												{tok.tokenPrefix}…
 											</code>
 											{#if isRevoked}
-												<Badge variant="destructive">Revoked</Badge>
+												<Badge variant="destructive">{m.settings_token_revoked()}</Badge>
 											{:else if isExpired}
-												<Badge variant="secondary">Expired</Badge>
+												<Badge variant="secondary">{m.settings_token_expired()}</Badge>
 											{:else}
-												<Badge variant="outline">Active</Badge>
+												<Badge variant="outline">{m.settings_token_active()}</Badge>
 											{/if}
 										</div>
 										<div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-											<span>Scopes:</span>
+											<span>{m.settings_token_scopes_prefix()}</span>
 											{#each tok.scopes as s (s)}
 												<Badge variant="secondary" class="font-mono text-[11px]">{s}</Badge>
 											{/each}
-											<span>· Created {formatDate(tok.createdAt)}</span>
-											<span>· Last used {formatDate(tok.lastUsedAt)}</span>
+											<span>
+												{m.settings_token_created_meta({ date: formatDate(tok.createdAt) })}
+											</span>
+											<span>
+												{m.settings_token_last_used_meta({ date: formatDate(tok.lastUsedAt) })}
+											</span>
 											{#if tok.expiresAt}
-												<span>· Expires {formatDate(tok.expiresAt)}</span>
+												<span>
+													{m.settings_token_expires_meta({ date: formatDate(tok.expiresAt) })}
+												</span>
 											{/if}
 										</div>
 									</div>
@@ -371,7 +426,9 @@
 									{#if !isRevoked}
 										<form method="POST" action="?/revokeToken" use:enhance>
 											<input type="hidden" name="tokenId" value={tok.id} />
-											<Button type="submit" size="sm" variant="destructive">Revoke</Button>
+											<Button type="submit" size="sm" variant="destructive">
+												{m.settings_revoke()}
+											</Button>
 										</form>
 									{/if}
 								</div>
@@ -388,18 +445,18 @@
 				<Card.Header>
 					<Card.Title class="flex items-center gap-2">
 						<User class="size-4" />
-						Account
+						{m.settings_account_title()}
 					</Card.Title>
-					<Card.Description>Signed-in profile details and session control.</Card.Description>
+					<Card.Description>{m.settings_account_desc()}</Card.Description>
 				</Card.Header>
 				<Card.Content class="space-y-4">
 					<div class="grid gap-3 text-sm sm:grid-cols-2">
 						<div>
-							<div class="text-xs text-muted-foreground">Username</div>
+							<div class="text-xs text-muted-foreground">{m.settings_username()}</div>
 							<div class="font-mono font-medium">@{data.user.username}</div>
 						</div>
 						<div>
-							<div class="text-xs text-muted-foreground">Timezone</div>
+							<div class="text-xs text-muted-foreground">{m.settings_timezone()}</div>
 							<div class="font-mono font-medium">{data.user.timezone}</div>
 						</div>
 					</div>

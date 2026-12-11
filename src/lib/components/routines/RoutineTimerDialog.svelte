@@ -109,7 +109,7 @@
 			if (elapsed >= t.targetSeconds && !notifiedCountdownKeys[key]) {
 				notifiedCountdownKeys[key] = true;
 				if (elapsed - t.targetSeconds < 5) {
-					toast.success(`Countdown finished: ${t.routineName}`);
+					toast.success(m.routine_timer_countdown_finished({ name: t.routineName }));
 					routineTimer.openActiveById(t.routineId);
 				}
 			}
@@ -141,16 +141,18 @@
 							class="gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300"
 						>
 							<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
-							Tracking
+							{m.routine_timer_status_tracking()}
 						</Badge>
 					{:else if activeStatus === 'paused'}
-						<Badge variant="outline" class="text-xs text-muted-foreground">Paused</Badge>
+						<Badge variant="outline" class="text-xs text-muted-foreground">
+							{m.routine_timer_status_paused()}
+						</Badge>
 					{:else if activeStatus === 'completed'}
 						<Badge
 							variant="outline"
 							class="border-amber-500/40 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300"
 						>
-							Countdown done
+							{m.routine_timer_status_countdown_done()}
 						</Badge>
 					{/if}
 				</div>
@@ -160,7 +162,7 @@
 				{:else if routine.activityName}
 					<Dialog.Description class="inline-flex items-center gap-1.5 text-xs">
 						<Link2 class="size-3" />
-						Logs session to {routine.activityName} on completion
+						{m.routine_timer_logs_to_activity({ activity: routine.activityName })}
 					</Dialog.Description>
 				{/if}
 			</Dialog.Header>
@@ -173,8 +175,10 @@
 					}}
 				>
 					<Tabs.List class="grid w-full grid-cols-2">
-						<Tabs.Trigger value="stopwatch">Stopwatch</Tabs.Trigger>
-						<Tabs.Trigger value="countdown">Countdown ({targetMinutesLabel}m)</Tabs.Trigger>
+						<Tabs.Trigger value="stopwatch">{m.routine_timer_mode_stopwatch()}</Tabs.Trigger>
+						<Tabs.Trigger value="countdown">
+							{m.routine_timer_mode_countdown({ minutes: String(targetMinutesLabel) })}
+						</Tabs.Trigger>
 					</Tabs.List>
 				</Tabs.Root>
 
@@ -211,11 +215,11 @@
 							</span>
 							{#if activeStatus === 'completed'}
 								<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-									Time's up
+									{m.active_sessions_times_up()}
 								</span>
 							{:else if mode === 'countdown' && elapsedSeconds > 0}
 								<span class="text-xs text-muted-foreground tabular-nums">
-									{formatMinSec(elapsedSeconds)} elapsed
+									{m.routine_timer_elapsed({ time: formatMinSec(elapsedSeconds) })}
 								</span>
 							{/if}
 						</div>
@@ -320,7 +324,7 @@
 							class="text-muted-foreground hover:text-destructive"
 							onclick={() => routineTimer.discard(active.routineId)}
 						>
-							Discard
+							{m.routine_timer_discard()}
 						</Button>
 					{:else}
 						<Button type="button" variant="ghost" size="sm" onclick={() => routineTimer.minimize()}>
@@ -337,7 +341,7 @@
 							size="sm"
 							onclick={() => routineTimer.minimize()}
 						>
-							Minimize
+							{m.pomodoro_minimize()}
 						</Button>
 					{/if}
 					<Button

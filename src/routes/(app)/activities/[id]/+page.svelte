@@ -53,12 +53,12 @@
 				const json = await res.json().catch(() => ({}));
 				toast(
 					json.isFavorite
-						? `Pinned "${data.activity.name}" to Quick Start`
-						: `Removed "${data.activity.name}" from Quick Start`
+						? m.activities_pinned_toast({ name: data.activity.name })
+						: m.activities_unpinned_toast({ name: data.activity.name })
 				);
 				await invalidateAll();
 			} else {
-				toast.error('Could not update favorite');
+				toast.error(m.activities_favorite_error());
 			}
 		} finally {
 			togglingFav = false;
@@ -141,7 +141,7 @@
 		const isRestoring = Boolean(data.activity.archivedAt);
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
-				toast.success(isRestoring ? 'Activity restored' : 'Activity archived');
+				toast.success(isRestoring ? m.activities_restored_toast() : m.activities_archived_toast());
 			}
 			await update();
 		};
@@ -234,8 +234,10 @@
 				size="icon-sm"
 				disabled={togglingFav}
 				onclick={handleToggleFavorite}
-				title={data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
-				aria-label={data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+				title={data.activity.isFavorite ? m.today_unpin_quick_start() : m.today_pin_quick_start()}
+				aria-label={data.activity.isFavorite
+					? m.today_unpin_quick_start()
+					: m.today_pin_quick_start()}
 			>
 				<Star
 					class="size-4 {data.activity.isFavorite
@@ -257,7 +259,7 @@
 						<Star
 							class="size-4 {data.activity.isFavorite ? 'fill-amber-400 text-amber-400' : ''}"
 						/>
-						{data.activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+						{data.activity.isFavorite ? m.today_unpin_quick_start() : m.today_pin_quick_start()}
 						<DropdownMenu.Shortcut>
 							<ShortcutHint id="activities.favorite" variant="menu" />
 						</DropdownMenu.Shortcut>
@@ -418,9 +420,11 @@
 <AlertDialog.Root bind:open={deleteActivityOpen}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Delete "{data.activity.name}"?</AlertDialog.Title>
+			<AlertDialog.Title>
+				{m.activity_details_delete_title({ name: data.activity.name })}
+			</AlertDialog.Title>
 			<AlertDialog.Description>
-				This activity and its tracked sessions and todos will be permanently deleted.
+				{m.activity_details_delete_desc()}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
@@ -442,9 +446,9 @@
 >
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Delete session?</AlertDialog.Title>
+			<AlertDialog.Title>{m.activity_details_delete_session_title()}</AlertDialog.Title>
 			<AlertDialog.Description>
-				This recorded session will be permanently removed from your statistics.
+				{m.activity_details_delete_session_desc()}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
@@ -455,7 +459,9 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						deletingSession = null;
-						if (result.type === 'success') toast.success('Session deleted');
+						if (result.type === 'success') {
+							toast.success(m.activity_details_session_deleted_toast());
+						}
 						await update();
 					};
 				}}

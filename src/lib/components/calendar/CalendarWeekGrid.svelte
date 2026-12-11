@@ -173,7 +173,7 @@
 			<ContextMenu.Separator />
 			<ContextMenu.Item onclick={() => onOpenDetails(item)}>
 				<ExternalLink class="size-4" />
-				Open details
+				{m.common_open_details()}
 			</ContextMenu.Item>
 		{/if}
 		{#if item.kind === 'WORK_BLOCK' || item.kind === 'EVENT'}
@@ -221,7 +221,10 @@
 									{#if day.plannedTotalMinutes > 0}
 										<span
 											class="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
-											title="{capMeta.label}: {formatMinutes(day.plannedTotalMinutes)}"
+											title={m.calendar_day_planned_tooltip({
+												status: capMeta.label,
+												duration: formatMinutes(day.plannedTotalMinutes)
+											})}
 										>
 											<span class="size-1.5 rounded-full {capMeta.dotClass}"></span>
 											{formatMinutes(day.plannedTotalMinutes)}
@@ -233,23 +236,23 @@
 						<ContextMenu.Content>
 							<ContextMenu.Item onclick={() => onAddForDate(day.date, '', 'WORK_BLOCK')}>
 								<Briefcase class="size-4" />
-								New {m.calendar_type_work_target()}
+								{m.calendar_new_type({ type: m.calendar_type_work_target() })}
 								<ContextMenu.Shortcut>
 									<ShortcutHint id="page.create" variant="menu" />
 								</ContextMenu.Shortcut>
 							</ContextMenu.Item>
 							<ContextMenu.Item onclick={() => onAddForDate(day.date, '', 'TODO')}>
 								<ListTodo class="size-4" />
-								New {m.calendar_type_todo()}
+								{m.calendar_new_type({ type: m.calendar_type_todo() })}
 							</ContextMenu.Item>
 							<ContextMenu.Item onclick={() => onAddForDate(day.date, '', 'EVENT')}>
 								<CalendarClock class="size-4" />
-								New {m.calendar_type_event()}
+								{m.calendar_new_type({ type: m.calendar_type_event() })}
 							</ContextMenu.Item>
 							<ContextMenu.Separator />
 							<ContextMenu.Item onclick={() => onSelectDay(day)}>
 								<PanelRightOpen class="size-4" />
-								Open day agenda
+								{m.calendar_open_day_agenda()}
 							</ContextMenu.Item>
 						</ContextMenu.Content>
 					</ContextMenu.Root>
@@ -328,8 +331,8 @@
 											{...props}
 											type="button"
 											onclick={() => onAddForDate(day.date, hr.label)}
-											title="Add item on {day.date} at {hr.label}"
-											aria-label="Add item on {day.date} at {hr.label}"
+											title={m.calendar_add_item_at({ date: day.date, time: hr.label })}
+											aria-label={m.calendar_add_item_at({ date: day.date, time: hr.label })}
 											class="block w-full border-b border-border/45 transition-colors hover:bg-muted/35"
 											style="height: {HOUR_HEIGHT}px"
 										></button>
@@ -338,20 +341,23 @@
 								<ContextMenu.Content>
 									<ContextMenu.Item onclick={() => onAddForDate(day.date, hr.label, 'WORK_BLOCK')}>
 										<Briefcase class="size-4" />
-										New {m.calendar_type_work_target()} ({hr.label})
+										{m.calendar_new_type_at({
+											type: m.calendar_type_work_target(),
+											time: hr.label
+										})}
 									</ContextMenu.Item>
 									<ContextMenu.Item onclick={() => onAddForDate(day.date, hr.label, 'TODO')}>
 										<ListTodo class="size-4" />
-										New {m.calendar_type_todo()} ({hr.label})
+										{m.calendar_new_type_at({ type: m.calendar_type_todo(), time: hr.label })}
 									</ContextMenu.Item>
 									<ContextMenu.Item onclick={() => onAddForDate(day.date, hr.label, 'EVENT')}>
 										<CalendarClock class="size-4" />
-										New {m.calendar_type_event()} ({hr.label})
+										{m.calendar_new_type_at({ type: m.calendar_type_event(), time: hr.label })}
 									</ContextMenu.Item>
 									<ContextMenu.Separator />
 									<ContextMenu.Item onclick={() => onSelectDay(day)}>
 										<PanelRightOpen class="size-4" />
-										Open day agenda
+										{m.calendar_open_day_agenda()}
 									</ContextMenu.Item>
 								</ContextMenu.Content>
 							</ContextMenu.Root>

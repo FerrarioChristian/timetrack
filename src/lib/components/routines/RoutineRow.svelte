@@ -27,6 +27,7 @@
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatMinSec } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { formatRecurrenceLabel } from '#lib/utils/i18n.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import type { RoutineView } from '#lib/server/services/routine.service.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -74,11 +75,11 @@
 	async function handleUndoLast() {
 		const ok = await postJson(`/api/routines/${routine.id}/undo`);
 		if (ok) {
-			toast(`Undid last completion of "${routine.name}"`);
+			toast(m.routines_undid_last_toast({ name: routine.name }));
 			const { invalidateAll } = await import('$app/navigation');
 			await invalidateAll();
 		} else {
-			toast.error('Could not undo completion');
+			toast.error(m.routines_undo_error());
 		}
 	}
 </script>
@@ -97,10 +98,10 @@
 				postponeDialogOpen = false;
 				toastWithUndo(
 					targetDate
-						? `Postponed "${routineName}" until ${targetDate}`
-						: `Postponed "${routineName}" to tomorrow`,
+						? m.routines_postponed_date_toast({ name: routineName, date: targetDate })
+						: m.routines_postponed_tomorrow_toast({ name: routineName }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routineName}" to today` }
+					{ undoSuccessMessage: m.routines_restored_today_toast({ name: routineName }) }
 				);
 			}
 			await update();
@@ -124,9 +125,9 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Skipped occurrence of "${routineName}"`,
+					m.routines_skipped_toast({ name: routineName }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routineName}"` }
+					{ undoSuccessMessage: m.common_restored_toast({ title: routineName }) }
 				);
 			}
 			await update();
@@ -147,9 +148,9 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Pulled "${routineName}" to today`,
+					m.routines_pulled_today_toast({ name: routineName }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routineName}" schedule` }
+					{ undoSuccessMessage: m.routines_restored_schedule_toast({ name: routineName }) }
 				);
 			}
 			await update();
@@ -186,9 +187,9 @@
 								try {
 									if (result.type === 'success') {
 										toastWithUndo(
-											`Completed "${routineName}"`,
+											m.routines_completed_toast({ name: routineName }),
 											() => postJson(`/api/routines/${routineId}/undo`),
-											{ undoSuccessMessage: `Undid "${routineName}"` }
+											{ undoSuccessMessage: m.routines_undid_toast({ name: routineName }) }
 										);
 									}
 									await update();
@@ -274,7 +275,7 @@
 								<Clock class="size-3.5" />
 								~{routine.estimatedMinutes}m
 							</span>
-							<span>{routine.recurrenceLabel}</span>
+							<span>{formatRecurrenceLabel(routine)}</span>
 							<span>{focus.label}</span>
 							{#if routine.activityName}
 								<span class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400">
@@ -337,7 +338,7 @@
 									}}
 								>
 									<CalendarDays class="size-4" />
-									Postpone until date...
+									{m.todos_postpone_date()}
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => skipForm?.requestSubmit()}>
 									<FastForward class="size-4" />
@@ -393,14 +394,14 @@
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => void routineTimer.startDirect(routine, 'countdown')}>
 			<Clock class="size-4 text-amber-500" />
-			Start countdown
+			{m.timer_start_countdown()}
 			<ContextMenu.Shortcut>
 				<ShortcutHint id="workspace.countdown" variant="menu" />
 			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => goto(`/routines/${routine.id}`)}>
 			<ExternalLink class="size-4" />
-			Open details
+			{m.common_open_details()}
 			<ContextMenu.Shortcut>
 				<ShortcutHint id="list.open" variant="menu" />
 			</ContextMenu.Shortcut>
@@ -421,7 +422,7 @@
 				}}
 			>
 				<CalendarDays class="size-4" />
-				Postpone until date...
+				{m.todos_postpone_date()}
 			</ContextMenu.Item>
 			<ContextMenu.Item onclick={() => skipForm?.requestSubmit()}>
 				<FastForward class="size-4" />
@@ -458,9 +459,9 @@
 
 <DatePromptDialog
 	open={postponeDialogOpen}
-	title={`Postpone "${routine.name}"`}
-	description="Choose the date when this routine should next become due. Once completed on that day, its cycle will continue from there."
-	label="Next due date"
+	title={m.routines_postpone_dialog_title({ name: routine.name })}
+	description={m.routines_postpone_dialog_desc()}
+	label={m.routines_next_due_date_label()}
 	bind:value={postponeUntilDate}
 	onSubmit={() => submitPostpone(postponeUntilDate)}
 	onClose={() => (postponeDialogOpen = false)}

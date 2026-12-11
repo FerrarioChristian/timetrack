@@ -75,19 +75,21 @@
 			if (ok) {
 				await invalidateAll();
 				toastWithUndo(
-					wasDone ? `Reopened "${todo.title}"` : `Completed "${todo.title}"`,
+					wasDone
+						? m.todos_reopened_toast({ title: todo.title })
+						: m.todos_completed_toast({ title: todo.title }),
 					() => postJson(`/api/todos/${todo.id}/toggle`),
 					{
 						undoSuccessMessage: wasDone
-							? `Marked "${todo.title}" done again`
-							: `Reopened "${todo.title}"`
+							? m.todos_marked_done_again_toast({ title: todo.title })
+							: m.todos_reopened_toast({ title: todo.title })
 					}
 				);
 			} else {
-				toast.error('Could not update to-do');
+				toast.error(m.todos_update_error());
 			}
 		} catch {
-			toast.error('Could not update to-do');
+			toast.error(m.todos_update_error());
 		} finally {
 			pendingTodoIds.delete(todo.id);
 		}
@@ -105,19 +107,21 @@
 		return addDays(todayLocal, 1);
 	}
 
-	async function rescheduleTodoTo(todo: ActivityTodoView, targetDate: string, label: string) {
+	async function rescheduleTodoTo(todo: ActivityTodoView, targetDate: string, isTomorrow = false) {
 		const prevDate = todo.plannedDate;
 		const ok = await postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: targetDate });
 		if (ok) {
 			postponeTarget = null;
 			await invalidateAll();
 			toastWithUndo(
-				`Scheduled "${todo.title}" for ${label}`,
+				isTomorrow
+					? m.todos_scheduled_tomorrow_toast({ title: todo.title })
+					: m.todos_scheduled_for_toast({ title: todo.title, date: targetDate }),
 				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: prevDate }),
-				{ undoSuccessMessage: `Restored schedule for "${todo.title}"` }
+				{ undoSuccessMessage: m.todos_restored_schedule_toast({ title: todo.title }) }
 			);
 		} else {
-			toast.error('Could not reschedule todo');
+			toast.error(m.todos_reschedule_error());
 		}
 	}
 
@@ -183,7 +187,7 @@
 			'today.postponeTomorrow': {
 				run: () => {
 					if (todoNav.selectedItem) {
-						void rescheduleTodoTo(todoNav.selectedItem, tomorrowStr(), 'tomorrow');
+						void rescheduleTodoTo(todoNav.selectedItem, tomorrowStr(), true);
 					}
 				},
 				when: () => Boolean(todoNav.selectedItem && todoNav.selectedItem.status !== 'DONE')
@@ -209,7 +213,7 @@
 	class="hidden"
 	use:enhance={() => {
 		return async ({ result, update }) => {
-			if (result.type === 'success') toast('Todo deleted');
+			if (result.type === 'success') toast(m.todos_deleted_toast());
 			await update();
 		};
 	}}
@@ -221,7 +225,9 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex items-center gap-2">
 			<h2 class="text-base font-semibold tracking-tight">{m.todos_title()}</h2>
-			<Badge variant="secondary" class="font-mono tabular-nums">{openTodos.length} open</Badge>
+			<Badge variant="secondary" class="font-mono tabular-nums">
+				{m.todos_open_badge({ count: String(openTodos.length) })}
+			</Badge>
 		</div>
 		<div class="flex items-center gap-1.5">
 			<Button
@@ -229,14 +235,14 @@
 				variant={!showDone ? 'default' : 'outline'}
 				onclick={() => (showDone = false)}
 			>
-				Open ({openTodos.length})
+				{m.todos_tab_open({ count: String(openTodos.length) })}
 			</Button>
 			<Button
 				size="xs"
 				variant={showDone ? 'default' : 'outline'}
 				onclick={() => (showDone = true)}
 			>
-				Done ({doneTodos.length})
+				{m.todos_tab_done({ count: String(doneTodos.length) })}
 			</Button>
 		</div>
 	</div>
@@ -253,9 +259,9 @@
 					newEstimate = '';
 					newPlannedDate = '';
 					newTimeSlot = 'FLEXIBLE';
-					toast('Todo added');
+					toast(m.todos_added_toast());
 				} else if (result.type === 'failure') {
-					toast.error(String(result.data?.error ?? 'Could not add todo'));
+					toast.error(String(result.data?.error ?? m.todos_add_error()));
 				}
 				await update();
 			};
@@ -278,16 +284,16 @@
 			min={1}
 			max={720}
 			bind:value={newEstimate}
-			placeholder="Min"
+			placeholder={m.todos_min_placeholder()}
 			class="w-20"
-			aria-label="Estimated minutes"
+			aria-label={m.todos_estimated_minutes_aria()}
 		/>
 		<DatePicker
 			name="plannedDate"
 			bind:value={newPlannedDate}
-			placeholder="Date"
+			placeholder={m.common_date()}
 			class="w-40"
-			ariaLabel="Planned date"
+			ariaLabel={m.todos_planned_date_aria()}
 		/>
 		<Select.Root type="single" bind:value={newTimeSlot}>
 			<Select.Trigger class="w-32">
@@ -307,7 +313,7 @@
 
 	{#if displayedTodos.length === 0}
 		<p class="py-6 text-center text-sm text-muted-foreground">
-			{showDone ? 'No completed todos yet.' : m.todos_empty()}
+			{showDone ? m.todos_empty_done() : m.todos_empty()}
 		</p>
 	{:else}
 		<div>
@@ -344,7 +350,7 @@
 													variant="outline"
 													class="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 												>
-													Tracking now
+													{m.todos_tracking_now()}
 												</Badge>
 											{/if}
 										</div>
@@ -353,14 +359,16 @@
 											{#if todo.estimatedMinutes}
 												<span class="inline-flex items-center gap-1 font-mono tabular-nums">
 													<Clock class="size-3" />
-													Est. {todo.estimatedMinutes}m
+													{m.todos_est_minutes({ minutes: String(todo.estimatedMinutes) })}
 												</span>
 											{/if}
 											{#if todo.trackedSeconds > 0}
 												<span
 													class="inline-flex items-center gap-1 font-mono font-medium text-foreground tabular-nums"
 												>
-													Tracked {formatDuration(todo.trackedSeconds)}
+													{m.todos_tracked_duration({
+														duration: formatDuration(todo.trackedSeconds)
+													})}
 												</span>
 											{/if}
 											{#if todo.plannedDate}
@@ -409,10 +417,10 @@
 											<DropdownMenu.Item onclick={() => triggerToggle(todo)}>
 												{#if todo.status === 'DONE'}
 													<RotateCcw class="size-4" />
-													Reopen todo
+													{m.todos_reopen_btn()}
 												{:else}
 													<Check class="size-4 text-emerald-600" />
-													Mark done
+													{m.todos_mark_done()}
 												{/if}
 												<DropdownMenu.Shortcut>
 													<ShortcutHint id="today.complete" variant="menu" />
@@ -420,10 +428,10 @@
 											</DropdownMenu.Item>
 											{#if todo.status !== 'DONE'}
 												<DropdownMenu.Item
-													onclick={() => rescheduleTodoTo(todo, tomorrowStr(), 'tomorrow')}
+													onclick={() => rescheduleTodoTo(todo, tomorrowStr(), true)}
 												>
 													<CalendarArrowUp class="size-4" />
-													Postpone to tomorrow
+													{m.routines_postpone_tomorrow()}
 													<DropdownMenu.Shortcut>
 														<ShortcutHint id="today.postponeTomorrow" variant="menu" />
 													</DropdownMenu.Shortcut>
@@ -435,7 +443,7 @@
 													}}
 												>
 													<CalendarDays class="size-4" />
-													Postpone until date...
+													{m.todos_postpone_date()}
 													<DropdownMenu.Shortcut>
 														<ShortcutHint id="today.postponeDate" variant="menu" />
 													</DropdownMenu.Shortcut>
@@ -445,7 +453,7 @@
 												onclick={() => goto(`/activities/${activityId}/todos/${todo.id}`)}
 											>
 												<ExternalLink class="size-4" />
-												Open details
+												{m.common_open_details()}
 												<DropdownMenu.Shortcut>
 													<ShortcutHint id="list.open" variant="menu" />
 												</DropdownMenu.Shortcut>
@@ -469,7 +477,7 @@
 						{#if todo.status !== 'DONE' && !isTrackingThis}
 							<ContextMenu.Item onclick={() => startTodoTimer(todo)}>
 								<Play class="size-4" />
-								Start Timer
+								{m.todos_start_timer()}
 								<ContextMenu.Shortcut>
 									<ShortcutHint id="workspace.timer" variant="menu" />
 								</ContextMenu.Shortcut>
@@ -487,10 +495,10 @@
 						<ContextMenu.Item onclick={() => triggerToggle(todo)}>
 							{#if todo.status === 'DONE'}
 								<RotateCcw class="size-4" />
-								Reopen todo
+								{m.todos_reopen_btn()}
 							{:else}
 								<Check class="size-4 text-emerald-600" />
-								Mark done
+								{m.todos_mark_done()}
 							{/if}
 							<ContextMenu.Shortcut>
 								<ShortcutHint id="today.complete" variant="menu" />
@@ -498,16 +506,16 @@
 						</ContextMenu.Item>
 						<ContextMenu.Item onclick={() => goto(`/activities/${activityId}/todos/${todo.id}`)}>
 							<ExternalLink class="size-4" />
-							Open details
+							{m.common_open_details()}
 							<ContextMenu.Shortcut>
 								<ShortcutHint id="list.open" variant="menu" />
 							</ContextMenu.Shortcut>
 						</ContextMenu.Item>
 						{#if todo.status !== 'DONE'}
 							<ContextMenu.Separator />
-							<ContextMenu.Item onclick={() => rescheduleTodoTo(todo, tomorrowStr(), 'tomorrow')}>
+							<ContextMenu.Item onclick={() => rescheduleTodoTo(todo, tomorrowStr(), true)}>
 								<CalendarArrowUp class="size-4" />
-								Postpone to tomorrow
+								{m.routines_postpone_tomorrow()}
 								<ContextMenu.Shortcut>
 									<ShortcutHint id="today.postponeTomorrow" variant="menu" />
 								</ContextMenu.Shortcut>
@@ -519,7 +527,7 @@
 								}}
 							>
 								<CalendarDays class="size-4" />
-								Postpone until date...
+								{m.todos_postpone_date()}
 								<ContextMenu.Shortcut>
 									<ShortcutHint id="today.postponeDate" variant="menu" />
 								</ContextMenu.Shortcut>
@@ -539,13 +547,13 @@
 
 <DatePromptDialog
 	open={postponeTarget !== null}
-	title={`Reschedule "${postponeTarget?.title ?? ''}"`}
-	description="Choose the planned date for this todo."
-	label="Planned date"
+	title={m.todos_reschedule_title({ title: postponeTarget?.title ?? '' })}
+	description={m.todos_reschedule_desc()}
+	label={m.session_wrap_planned_date()}
 	bind:value={postponeDate}
 	onSubmit={() => {
 		if (postponeTarget && postponeDate) {
-			return rescheduleTodoTo(postponeTarget, postponeDate, postponeDate);
+			return rescheduleTodoTo(postponeTarget, postponeDate, false);
 		}
 	}}
 	onClose={() => (postponeTarget = null)}

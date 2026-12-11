@@ -190,9 +190,9 @@
 					addingTag = false;
 					if (result.type === 'success') {
 						newTagName = '';
-						toast('Tag created');
+						toast(m.tags_created_toast());
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not create tag'));
+						toast.error(String(result.data?.error ?? m.tags_create_error()));
 					}
 					await update();
 				};
@@ -209,7 +209,7 @@
 					required
 					maxlength={40}
 					bind:value={newTagName}
-					placeholder="e.g. train, outside, studio..."
+					placeholder={m.tags_name_placeholder()}
 					class="pl-8"
 				/>
 			</div>
@@ -291,7 +291,7 @@
 										variant="ghost"
 										size="icon-sm"
 										onclick={() => openEditTag(tag)}
-										aria-label="Edit tag"
+										aria-label={m.tags_edit_title()}
 									>
 										<Pencil class="size-4" />
 									</Button>
@@ -344,9 +344,9 @@
 					savingTag = false;
 					if (result.type === 'success') {
 						editingTag = null;
-						toast('Tag updated');
+						toast(m.tags_updated_toast());
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not update tag'));
+						toast.error(String(result.data?.error ?? m.tags_update_error()));
 					}
 					await update();
 				};
@@ -431,7 +431,7 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						deletingId = null;
-						if (result.type === 'success') toast('Category deleted');
+						if (result.type === 'success') toast(m.categories_deleted_toast());
 						await update();
 					};
 				}}
@@ -466,7 +466,7 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						deletingTagId = null;
-						if (result.type === 'success') toast('Tag deleted');
+						if (result.type === 'success') toast(m.tags_deleted_toast());
 						await update();
 					};
 				}}

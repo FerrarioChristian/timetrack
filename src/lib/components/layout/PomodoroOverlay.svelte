@@ -79,7 +79,7 @@
 			if (endMs <= now && !notifiedKeys[key]) {
 				notifiedKeys[key] = true;
 				if (now - endMs < 5000 && s.activityId) {
-					toast.success(`Pomodoro block finished: ${s.activityName}`);
+					toast.success(m.pomodoro_finished_toast({ name: s.activityName }));
 					pomodoro.openForActivity(s.activityId, s.activityName);
 				}
 			}
@@ -103,7 +103,7 @@
 				<Dialog.Title>{m.pomodoro_title()}</Dialog.Title>
 				{#if pomodoro.status === 'running'}
 					<Badge variant="secondary" class="text-xs text-amber-600 dark:text-amber-400">
-						Active
+						{m.pomodoro_status_active()}
 					</Badge>
 				{/if}
 			</div>
@@ -157,7 +157,7 @@
 					</span>
 					{#if pomodoro.status === 'completed'}
 						<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-							Block complete
+							{m.active_sessions_block_complete()}
 						</span>
 					{/if}
 				</div>
@@ -171,8 +171,8 @@
 				>
 					<Play class="size-4" />
 					{alreadyTracking
-						? 'Attach Pomodoro countdown'
-						: `Start ${pomodoro.durationMinutes}m session`}
+						? m.pomodoro_attach()
+						: m.pomodoro_start_session({ minutes: String(pomodoro.durationMinutes) })}
 					<Kbd.Root
 						class="ml-0.5 hidden bg-primary-foreground/15 text-primary-foreground sm:inline-flex"
 					>
@@ -197,7 +197,7 @@
 						onclick={() => pomodoro.stopAndWrapUp()}
 					>
 						<Square class="size-3.5 fill-current" />
-						Stop &amp; Save
+						{m.pomodoro_stop_save()}
 					</Button>
 				</div>
 			{/if}
@@ -215,10 +215,10 @@
 					class="text-muted-foreground"
 					onclick={() => pomodoro.clearCountdown()}
 				>
-					Clear countdown
+					{m.pomodoro_clear()}
 				</Button>
 				<Button variant="outline" size="sm" onclick={() => (pomodoro.open = false)}>
-					Minimize
+					{m.pomodoro_minimize()}
 				</Button>
 			{/if}
 		</Dialog.Footer>

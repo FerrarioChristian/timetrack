@@ -7,6 +7,7 @@ import type {
 import type { ProjectedRoutineEvent } from '#lib/server/domain/projection.js';
 import type { ActivityTodoView } from '#lib/server/services/todo.service.js';
 import type { FocusLevel } from '#lib/utils/focus.js';
+import * as m from '#lib/paraglide/messages.js';
 
 export type CalendarTypeFilter = 'all' | 'WORK' | 'ROUTINE' | 'EVENT';
 
@@ -60,22 +61,30 @@ export const CAPACITY_BADGE_META: Record<
 	{ label: string; badgeClass: string; dotClass: string }
 > = {
 	LIGHT: {
-		label: 'Light',
+		get label() {
+			return m.calendar_capacity_light();
+		},
 		badgeClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
 		dotClass: 'bg-emerald-500'
 	},
 	BALANCED: {
-		label: 'Balanced',
+		get label() {
+			return m.calendar_capacity_balanced();
+		},
 		badgeClass: 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300',
 		dotClass: 'bg-blue-500'
 	},
 	HEAVY: {
-		label: 'Heavy',
+		get label() {
+			return m.calendar_capacity_heavy();
+		},
 		badgeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
 		dotClass: 'bg-amber-500'
 	},
 	OVERBOOKED: {
-		label: 'Overbooked',
+		get label() {
+			return m.calendar_capacity_overbooked();
+		},
 		badgeClass: 'border-destructive/40 bg-destructive/10 text-destructive',
 		dotClass: 'bg-destructive'
 	}

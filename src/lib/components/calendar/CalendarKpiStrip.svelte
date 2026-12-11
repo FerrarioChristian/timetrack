@@ -34,10 +34,12 @@
 					{formatDuration(kpis.totalTrackedSeconds, { showSeconds: false })}
 				</span>
 				{#if kpis.totalTargetMinutes > 0}
-					<span class="text-xs text-muted-foreground">{workCompletionPct}% of planned</span>
+					<span class="text-xs text-muted-foreground">
+						{m.calendar_kpi_of_planned({ percent: String(workCompletionPct) })}
+					</span>
 				{/if}
 			</div>
-			<p class="text-xs text-muted-foreground">Logged in period</p>
+			<p class="text-xs text-muted-foreground">{m.calendar_kpi_logged_period()}</p>
 		</div>
 
 		<div>
@@ -47,7 +49,7 @@
 					{formatMinutes(kpis.totalTargetMinutes)}
 				</span>
 			</div>
-			<p class="text-xs text-muted-foreground">Blocks &amp; todos</p>
+			<p class="text-xs text-muted-foreground">{m.calendar_kpi_blocks_todos()}</p>
 		</div>
 
 		<div>
@@ -58,7 +60,9 @@
 				</span>
 				<span class="text-xs text-muted-foreground">/ {kpis.routinesTotal}</span>
 			</div>
-			<p class="text-xs text-muted-foreground tabular-nums">{routinesPct}% completion</p>
+			<p class="text-xs text-muted-foreground tabular-nums">
+				{m.calendar_kpi_completion_pct({ percent: String(routinesPct) })}
+			</p>
 		</div>
 
 		<div>
@@ -69,7 +73,7 @@
 				</span>
 				<span class="text-xs text-muted-foreground">/ {kpis.eventsTotal}</span>
 			</div>
-			<p class="text-xs text-muted-foreground">Scheduled events</p>
+			<p class="text-xs text-muted-foreground">{m.calendar_kpi_scheduled_events()}</p>
 		</div>
 	</div>
 </section>

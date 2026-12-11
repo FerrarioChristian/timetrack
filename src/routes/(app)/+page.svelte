@@ -36,6 +36,7 @@
 	import ScheduleSettingsDialog from '#lib/components/sleep/ScheduleSettingsDialog.svelte';
 	import CategoryIcon from '#lib/components/shared/CategoryIcon.svelte';
 	import { addDays } from '#lib/utils/date.js';
+	import { formatLocalizedDate } from '#lib/utils/i18n.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { postFormAction, postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { pomodoro } from '#lib/stores/pomodoro.svelte.js';
@@ -83,11 +84,11 @@
 	const pendingAgendaIds = new SvelteSet<string>();
 
 	let formattedToday = $derived(
-		new Intl.DateTimeFormat('en-US', {
+		formatLocalizedDate(data.today.todayStr, {
 			weekday: 'long',
 			month: 'long',
 			day: 'numeric'
-		}).format(new Date(`${data.today.todayStr}T12:00:00Z`))
+		})
 	);
 
 	function matchesAgendaFilters(item: TodayAgendaItem): boolean {
@@ -354,13 +355,13 @@
 				() => postJson(`/api/routines/${routineId}/complete`),
 				() =>
 					toastWithUndo(
-						`Completed "${item.title}"`,
+						m.routines_completed_toast({ name: item.title }),
 						() => postJson(`/api/routines/${routineId}/undo`),
 						{
-							undoSuccessMessage: `Undid "${item.title}"`
+							undoSuccessMessage: m.routines_undid_toast({ name: item.title })
 						}
 					),
-				'Could not complete routine'
+				m.routines_complete_error()
 			);
 		} else if (item.kind === 'TODO' && item.todoId) {
 			const todoId = item.todoId;
@@ -370,15 +371,17 @@
 				() => postJson(`/api/todos/${todoId}/toggle`),
 				() =>
 					toastWithUndo(
-						wasDone ? `Reopened "${item.title}"` : `Completed "${item.title}"`,
+						wasDone
+							? m.todos_reopened_toast({ title: item.title })
+							: m.todos_completed_toast({ title: item.title }),
 						() => postJson(`/api/todos/${todoId}/toggle`),
 						{
 							undoSuccessMessage: wasDone
-								? `Marked "${item.title}" done again`
-								: `Reopened "${item.title}"`
+								? m.todos_marked_done_again_toast({ title: item.title })
+								: m.todos_reopened_toast({ title: item.title })
 						}
 					),
-				'Could not update to-do'
+				m.todos_update_error()
 			);
 		} else if (item.kind === 'PLAN' && item.planItemId) {
 			const planItemId = item.planItemId;
@@ -388,15 +391,17 @@
 				() => postJson(`/api/plan-items/${planItemId}/toggle`),
 				() =>
 					toastWithUndo(
-						wasDone ? `Reopened "${item.title}"` : `Completed "${item.title}"`,
+						wasDone
+							? m.todos_reopened_toast({ title: item.title })
+							: m.todos_completed_toast({ title: item.title }),
 						() => postJson(`/api/plan-items/${planItemId}/toggle`),
 						{
 							undoSuccessMessage: wasDone
-								? `Marked "${item.title}" done again`
-								: `Reopened "${item.title}"`
+								? m.todos_marked_done_again_toast({ title: item.title })
+								: m.todos_reopened_toast({ title: item.title })
 						}
 					),
-				'Could not update item'
+				m.today_update_item_error()
 			);
 		}
 	}
@@ -423,13 +428,13 @@
 				}),
 			() =>
 				toastWithUndo(
-					`Completed "${target.title}"`,
+					m.routines_completed_toast({ name: target.title }),
 					() => postJson(`/api/routines/${routineId}/undo`),
 					{
-						undoSuccessMessage: `Undid "${target.title}"`
+						undoSuccessMessage: m.routines_undid_toast({ name: target.title })
 					}
 				),
-			'Could not complete routine'
+			m.routines_complete_error()
 		);
 	}
 
@@ -441,7 +446,7 @@
 	function handleRunGroup(groupId: string) {
 		const summary = data.today.dueSessionGroups.find((g) => g.groupId === groupId);
 		if (!summary || summary.dueRoutines.length === 0) {
-			toast('No due routines in this group');
+			toast(m.today_no_due_in_group());
 			return;
 		}
 		runnerSession = summary;
@@ -479,8 +484,8 @@
 			await invalidateAll();
 			toastWithUndo(
 				nextTime
-					? `Moved "${target.title}" to ${nextTime}`
-					: `Removed fixed time for "${target.title}"`,
+					? m.today_moved_time_toast({ title: target.title, time: nextTime })
+					: m.today_removed_time_toast({ title: target.title }),
 				() => {
 					if (target.kind === 'ROUTINE' && target.routineId) {
 						return postJson(`/api/routines/${target.routineId}/reschedule-time`, {
@@ -496,14 +501,18 @@
 						startTime: prevTime
 					});
 				},
-				{ undoSuccessMessage: `Restored time for "${target.title}"` }
+				{ undoSuccessMessage: m.today_restored_time_toast({ title: target.title }) }
 			);
 		} else {
-			toast.error('Could not update time');
+			toast.error(m.common_update_time_error());
 		}
 	}
 
-	async function rescheduleItemToDate(item: TodayAgendaItem, targetDate: string, label: string) {
+	async function rescheduleItemToDate(
+		item: TodayAgendaItem,
+		targetDate: string,
+		isTomorrow = false
+	) {
 		if (item.kind === 'ROUTINE' && item.routineId) {
 			const routineId = item.routineId;
 			postponeDateTarget = null;
@@ -513,12 +522,12 @@
 				() =>
 					toastWithUndo(
 						targetDate === addDays(data.today.todayStr, 1)
-							? `Postponed "${item.title}" to tomorrow`
-							: `Postponed "${item.title}" until ${targetDate}`,
+							? m.routines_postponed_tomorrow_toast({ name: item.title })
+							: m.routines_postponed_date_toast({ name: item.title, date: targetDate }),
 						() => postJson(`/api/routines/${routineId}/clear-schedule`),
-						{ undoSuccessMessage: `Restored "${item.title}" to today` }
+						{ undoSuccessMessage: m.routines_restored_today_toast({ name: item.title }) }
 					),
-				'Could not postpone routine'
+				m.routines_postpone_error()
 			);
 			return;
 		}
@@ -532,11 +541,13 @@
 				() => postJson(`/api/todos/${todoId}/reschedule`, { plannedDate: targetDate }),
 				() =>
 					toastWithUndo(
-						`Moved "${item.title}" to ${label}`,
+						isTomorrow
+							? m.common_moved_tomorrow_toast({ title: item.title })
+							: m.common_moved_date_toast({ title: item.title, date: targetDate }),
 						() => postJson(`/api/todos/${todoId}/reschedule`, { plannedDate: prevDate }),
-						{ undoSuccessMessage: `Restored "${item.title}"` }
+						{ undoSuccessMessage: m.common_restored_toast({ title: item.title }) }
 					),
-				'Could not reschedule todo'
+				m.todos_reschedule_error()
 			);
 			return;
 		}
@@ -550,17 +561,19 @@
 				() => postJson(`/api/plan-items/${planItemId}/reschedule`, { date: targetDate }),
 				() =>
 					toastWithUndo(
-						`Moved "${item.title}" to ${label}`,
+						isTomorrow
+							? m.common_moved_tomorrow_toast({ title: item.title })
+							: m.common_moved_date_toast({ title: item.title, date: targetDate }),
 						() => postJson(`/api/plan-items/${planItemId}/reschedule`, { date: prevDate }),
-						{ undoSuccessMessage: `Restored "${item.title}"` }
+						{ undoSuccessMessage: m.common_restored_toast({ title: item.title }) }
 					),
-				'Could not reschedule item'
+				m.common_reschedule_item_error()
 			);
 		}
 	}
 
 	function handlePostponeTomorrow(item: TodayAgendaItem) {
-		void rescheduleItemToDate(item, addDays(data.today.todayStr, 1), 'tomorrow');
+		void rescheduleItemToDate(item, addDays(data.today.todayStr, 1), true);
 	}
 
 	function handleOpenPostponeDate(item: TodayAgendaItem) {
@@ -576,11 +589,11 @@
 			() => postFormAction('?/skip', { id: routineId }),
 			() =>
 				toastWithUndo(
-					`Skipped occurrence of "${item.title}"`,
+					m.routines_skipped_toast({ name: item.title }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${item.title}"` }
+					{ undoSuccessMessage: m.common_restored_toast({ title: item.title }) }
 				),
-			'Could not skip routine'
+			m.routines_skip_error()
 		);
 	}
 
@@ -588,9 +601,9 @@
 		const ok = await postJson(`/api/routines/${routineId}/undo`);
 		if (ok) {
 			await invalidateAll();
-			toast(`Undid "${routineName}"`);
+			toast(m.routines_undid_toast({ name: routineName }));
 		} else {
-			toast.error('Could not undo completion');
+			toast.error(m.routines_undo_error());
 		}
 	}
 
@@ -598,9 +611,9 @@
 		const ok = await postJson(`/api/todos/${todoId}/toggle`);
 		if (ok) {
 			await invalidateAll();
-			toast(`Reopened "${todoTitle}"`);
+			toast(m.todos_reopened_toast({ title: todoTitle }));
 		} else {
-			toast.error('Could not reopen todo');
+			toast.error(m.todos_reopen_error());
 		}
 	}
 
@@ -610,12 +623,12 @@
 			const json = await res.json().catch(() => ({}));
 			toast(
 				json.isFavorite
-					? `Pinned "${act.name}" to Quick Start`
-					: `Removed "${act.name}" from Quick Start`
+					? m.activities_pinned_toast({ name: act.name })
+					: m.activities_unpinned_toast({ name: act.name })
 			);
 			await invalidateAll();
 		} else {
-			toast.error('Could not update favorite');
+			toast.error(m.activities_favorite_error());
 		}
 	}
 </script>
@@ -639,10 +652,9 @@
 	{#if !data.today.sleep.todayLog}
 		<Alert.Root class="pr-28">
 			<Moon class="size-4 text-indigo-500" />
-			<Alert.Title>Log last night's sleep</Alert.Title>
+			<Alert.Title>{m.today_sleep_prompt_title()}</Alert.Title>
 			<Alert.Description>
-				Enter your sleep window to calibrate today's waking budget. Full history lives in
-				Statistics.
+				{m.today_sleep_prompt_desc()}
 			</Alert.Description>
 			<Alert.Action>
 				<Button size="sm" variant="outline" onclick={() => (sleepDialogOpen = true)}>
@@ -657,7 +669,7 @@
 	<!-- Unified Search & Filter Bar -->
 	<FilterBar
 		bind:search={searchQuery}
-		searchPlaceholder="Search tasks, routines, groups..."
+		searchPlaceholder={m.today_search_placeholder()}
 		categories={data.today.categories}
 		bind:selectedCategoryId
 		tags={data.today.tags}
@@ -679,7 +691,7 @@
 					<CheckCircle2 class="size-7 text-emerald-500" />
 					<p class="text-sm font-medium">
 						{hasActiveFilters
-							? 'No items match the current filters.'
+							? m.tomorrow_empty_filtered_title()
 							: m.dashboard_today_routines_empty()}
 					</p>
 					{#if hasActiveFilters}
@@ -874,7 +886,7 @@
 														onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
 													>
 														<Square class="size-3 fill-current" />
-														Stop
+														{m.activities_stop()}
 													</Button>
 												{:else}
 													<Button
@@ -890,7 +902,7 @@
 															})}
 													>
 														<Play class="size-3" />
-														Start
+														{m.activities_start()}
 													</Button>
 												{/if}
 
@@ -925,12 +937,14 @@
 																	? 'fill-amber-400 text-amber-400'
 																	: ''}"
 															/>
-															{act.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+															{act.isFavorite
+																? m.today_unpin_quick_start()
+																: m.today_pin_quick_start()}
 														</DropdownMenu.Item>
 														<DropdownMenu.Separator />
 														<DropdownMenu.Item onclick={() => goto(`/activities/${act.id}`)}>
 															<ExternalLink class="size-4" />
-															Open details
+															{m.tomorrow_row_open_details()}
 														</DropdownMenu.Item>
 													</DropdownMenu.Content>
 												</DropdownMenu.Root>
@@ -944,7 +958,7 @@
 											onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
 										>
 											<Square class="size-4 fill-current text-destructive" />
-											Stop
+											{m.activities_stop()}
 										</ContextMenu.Item>
 									{:else}
 										<ContextMenu.Item
@@ -957,7 +971,7 @@
 												})}
 										>
 											<Play class="size-4" />
-											Start
+											{m.activities_start()}
 										</ContextMenu.Item>
 									{/if}
 									<ContextMenu.Item
@@ -1014,7 +1028,7 @@
 											type="button"
 											onclick={() => (selectedGroupFilterId = isFiltered ? null : grp.groupId)}
 											class="block w-full text-left"
-											title="Click to filter agenda by this group"
+											title={m.today_group_filter_tooltip()}
 										>
 											<div class="flex flex-wrap items-center gap-1.5">
 												<span class="truncate text-sm font-medium">{grp.sessionGroup}</span>
@@ -1056,7 +1070,7 @@
 															[grp.groupId]: !isExpanded
 														})}
 													aria-expanded={isExpanded}
-													aria-label="Toggle upcoming routines"
+													aria-label={m.today_toggle_upcoming_aria()}
 													class="inline-flex items-center gap-0.5 text-muted-foreground transition-colors hover:text-foreground"
 												>
 													<span>
@@ -1079,7 +1093,7 @@
 											onclick={() => handleRunGroup(grp.groupId)}
 										>
 											<Play class="size-3 fill-current" />
-											Run
+											{m.today_run_group_btn()}
 										</Button>
 									{/if}
 								</div>
@@ -1087,14 +1101,16 @@
 								{#if isExpanded && grp.upcomingSoonRoutines.length > 0}
 									<div class="mt-2 space-y-1.5 border-t pt-2">
 										<p class="text-xs font-medium text-muted-foreground">
-											Upcoming soon (pull into today):
+											{m.today_upcoming_pull_hint()}
 										</p>
 										{#each grp.upcomingSoonRoutines as up (up.id)}
 											<div class="flex items-center justify-between gap-2 text-xs">
 												<span class="truncate text-muted-foreground">
 													{up.name}
 													<span class="opacity-70">
-														({up.daysUntilDue === 1 ? 'tomorrow' : `in ${up.daysUntilDue}d`})
+														({up.daysUntilDue === 1
+															? m.today_due_tomorrow()
+															: m.today_due_in_days({ days: String(up.daysUntilDue) })})
 													</span>
 												</span>
 												<form
@@ -1106,9 +1122,13 @@
 														return async ({ result, update }) => {
 															if (result.type === 'success') {
 																toastWithUndo(
-																	`Pulled "${upName}" into today`,
+																	m.routines_pulled_today_toast({ name: upName }),
 																	() => postJson(`/api/routines/${upId}/clear-schedule`),
-																	{ undoSuccessMessage: `Restored "${upName}" schedule` }
+																	{
+																		undoSuccessMessage: m.routines_restored_schedule_toast({
+																			name: upName
+																		})
+																	}
 																);
 															}
 															await update();
@@ -1118,7 +1138,7 @@
 													<input type="hidden" name="id" value={up.id} />
 													<Button type="submit" variant="outline" size="xs">
 														<CalendarPlus class="size-3" />
-														Pull
+														{m.tomorrow_pull_btn()}
 													</Button>
 												</form>
 											</div>
@@ -1134,7 +1154,7 @@
 			{#if data.today.standaloneUpcomingSoonRoutines.length > 0}
 				<section class="space-y-2pt-4">
 					<h3 class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-						Upcoming Standalone
+						{m.today_upcoming_standalone_heading()}
 					</h3>
 					<div class="space-y-1.5">
 						{#each data.today.standaloneUpcomingSoonRoutines as up (up.id)}
@@ -1142,7 +1162,9 @@
 								<a href="/routines/{up.id}" class="truncate font-medium hover:underline">
 									{up.name}
 									<span class="font-normal text-muted-foreground">
-										· {up.daysUntilDue === 1 ? 'tomorrow' : `in ${up.daysUntilDue}d`}
+										· {up.daysUntilDue === 1
+											? m.today_due_tomorrow()
+											: m.today_due_in_days({ days: String(up.daysUntilDue) })}
 									</span>
 								</a>
 								<form
@@ -1154,9 +1176,13 @@
 										return async ({ result, update }) => {
 											if (result.type === 'success') {
 												toastWithUndo(
-													`Pulled "${upName}" into today`,
+													m.routines_pulled_today_toast({ name: upName }),
 													() => postJson(`/api/routines/${upId}/clear-schedule`),
-													{ undoSuccessMessage: `Restored "${upName}" schedule` }
+													{
+														undoSuccessMessage: m.routines_restored_schedule_toast({
+															name: upName
+														})
+													}
 												);
 											}
 											await update();
@@ -1166,7 +1192,7 @@
 									<input type="hidden" name="id" value={up.id} />
 									<Button type="submit" variant="outline" size="xs">
 										<CalendarPlus class="size-3" />
-										Pull
+										{m.tomorrow_pull_btn()}
 									</Button>
 								</form>
 							</div>
@@ -1194,9 +1220,11 @@
 		class="sm:max-w-md"
 	>
 		<Dialog.Header>
-			<Dialog.Title>Complete "{logDurationTarget?.title ?? ''}"</Dialog.Title>
+			<Dialog.Title>
+				{m.today_log_duration_title({ title: logDurationTarget?.title ?? '' })}
+			</Dialog.Title>
 			<Dialog.Description>
-				Log how long this routine actually took so your stats and estimates stay accurate.
+				{m.today_log_duration_desc()}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form
@@ -1209,7 +1237,7 @@
 		>
 			<div class="space-y-3 py-1">
 				<div class="space-y-1.5">
-					<Label for="log-dur-min">Actual duration (minutes)</Label>
+					<Label for="log-dur-min">{m.today_log_duration_label()}</Label>
 					<Input
 						bind:ref={logDurationMinInputEl}
 						id="log-dur-min"
@@ -1220,11 +1248,11 @@
 					/>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="log-dur-notes">Notes ({m.common_optional()})</Label>
+					<Label for="log-dur-notes">{m.common_notes()} ({m.common_optional()})</Label>
 					<Input
 						id="log-dur-notes"
 						maxlength={300}
-						placeholder="Optional note..."
+						placeholder={m.today_log_duration_notes_placeholder()}
 						bind:value={logDurationNotes}
 					/>
 				</div>
@@ -1233,7 +1261,7 @@
 				<Button type="button" variant="ghost" onclick={() => (logDurationTarget = null)}>
 					{m.common_cancel()}
 				</Button>
-				<Button type="submit">Complete &amp; Log</Button>
+				<Button type="submit">{m.today_log_duration_submit()}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>
@@ -1241,9 +1269,9 @@
 
 <TimePromptDialog
 	open={changeTimeTarget !== null}
-	title={`Set time for "${changeTimeTarget?.title ?? ''}"`}
-	description="Move this item to another time today, or clear the time to make it flexible."
-	submitLabel="Save time"
+	title={m.today_set_time_title({ title: changeTimeTarget?.title ?? '' })}
+	description={m.today_set_time_desc()}
+	submitLabel={m.picker_save_time()}
 	bind:value={changeTimeValue}
 	onSubmit={submitChangeTime}
 	onClose={() => (changeTimeTarget = null)}
@@ -1251,12 +1279,12 @@
 
 <DatePromptDialog
 	open={postponeDateTarget !== null}
-	title={`Postpone "${postponeDateTarget?.title ?? ''}"`}
-	description="Choose the date when this item should next appear."
+	title={m.today_postpone_title({ title: postponeDateTarget?.title ?? '' })}
+	description={m.today_postpone_desc()}
 	bind:value={postponeDateValue}
 	onSubmit={() => {
 		if (postponeDateTarget && postponeDateValue) {
-			return rescheduleItemToDate(postponeDateTarget, postponeDateValue, postponeDateValue);
+			return rescheduleItemToDate(postponeDateTarget, postponeDateValue, false);
 		}
 	}}
 	onClose={() => (postponeDateTarget = null)}

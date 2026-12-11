@@ -1,3 +1,5 @@
+import * as m from '#lib/paraglide/messages.js';
+
 export const CATEGORY_COLORS = [
 	'blue',
 	'indigo',
@@ -23,7 +25,9 @@ export interface CategoryColorToken {
 export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	blue: {
 		key: 'blue',
-		label: 'Blue',
+		get label() {
+			return m.color_blue();
+		},
 		dotClass: 'bg-blue-500',
 		textClass: 'text-blue-600 dark:text-blue-400',
 		badgeClass:
@@ -32,7 +36,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	indigo: {
 		key: 'indigo',
-		label: 'Indigo',
+		get label() {
+			return m.color_indigo();
+		},
 		dotClass: 'bg-indigo-500',
 		textClass: 'text-indigo-600 dark:text-indigo-400',
 		badgeClass:
@@ -41,7 +47,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	violet: {
 		key: 'violet',
-		label: 'Violet',
+		get label() {
+			return m.color_violet();
+		},
 		dotClass: 'bg-violet-500',
 		textClass: 'text-violet-600 dark:text-violet-400',
 		badgeClass:
@@ -50,7 +58,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	cyan: {
 		key: 'cyan',
-		label: 'Cyan',
+		get label() {
+			return m.color_cyan();
+		},
 		dotClass: 'bg-cyan-500',
 		textClass: 'text-cyan-600 dark:text-cyan-400',
 		badgeClass:
@@ -59,7 +69,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	teal: {
 		key: 'teal',
-		label: 'Teal',
+		get label() {
+			return m.color_teal();
+		},
 		dotClass: 'bg-teal-500',
 		textClass: 'text-teal-600 dark:text-teal-400',
 		badgeClass:
@@ -68,7 +80,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	emerald: {
 		key: 'emerald',
-		label: 'Emerald',
+		get label() {
+			return m.color_emerald();
+		},
 		dotClass: 'bg-emerald-500',
 		textClass: 'text-emerald-600 dark:text-emerald-400',
 		badgeClass:
@@ -77,7 +91,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	sky: {
 		key: 'sky',
-		label: 'Sky',
+		get label() {
+			return m.color_sky();
+		},
 		dotClass: 'bg-sky-500',
 		textClass: 'text-sky-600 dark:text-sky-400',
 		badgeClass:
@@ -86,7 +102,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 	},
 	slate: {
 		key: 'slate',
-		label: 'Slate',
+		get label() {
+			return m.color_slate();
+		},
 		dotClass: 'bg-slate-500',
 		textClass: 'text-slate-600 dark:text-slate-400',
 		badgeClass:
@@ -98,7 +116,9 @@ export const CATEGORY_COLOR_MAP: Record<CategoryColor, CategoryColorToken> = {
 const LEGACY_CATEGORY_COLORS: Record<string, CategoryColorToken> = {
 	amber: {
 		key: 'amber',
-		label: 'Amber',
+		get label() {
+			return m.color_amber();
+		},
 		dotClass: 'bg-amber-500',
 		textClass: 'text-amber-600 dark:text-amber-400',
 		badgeClass:
@@ -107,7 +127,9 @@ const LEGACY_CATEGORY_COLORS: Record<string, CategoryColorToken> = {
 	},
 	rose: {
 		key: 'rose',
-		label: 'Rose',
+		get label() {
+			return m.color_rose();
+		},
 		dotClass: 'bg-rose-500',
 		textClass: 'text-rose-600 dark:text-rose-400',
 		badgeClass:
@@ -116,7 +138,9 @@ const LEGACY_CATEGORY_COLORS: Record<string, CategoryColorToken> = {
 	},
 	orange: {
 		key: 'orange',
-		label: 'Orange',
+		get label() {
+			return m.color_orange();
+		},
 		dotClass: 'bg-orange-500',
 		textClass: 'text-orange-600 dark:text-orange-400',
 		badgeClass:

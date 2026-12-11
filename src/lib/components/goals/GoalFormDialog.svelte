@@ -87,10 +87,10 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing ? 'Goal updated' : 'Goal created');
+						toast.success(editing ? m.goals_updated_toast() : m.goals_created_toast());
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save goal'));
+						toast.error(String(result.data?.error ?? m.goals_save_error()));
 					}
 					await update();
 				};
@@ -163,7 +163,7 @@
 						bind:value={categoryId}
 						options={categoryOptions}
 						placeholder={m.goals_scope_category()}
-						searchPlaceholder="Search categories..."
+						searchPlaceholder={m.filter_search_categories()}
 						class="w-full"
 					/>
 				</div>
@@ -176,7 +176,7 @@
 						bind:value={activityId}
 						options={activityOptions}
 						placeholder={m.goals_scope_activity()}
-						searchPlaceholder="Search activities..."
+						searchPlaceholder={m.tomorrow_search_activities()}
 						class="w-full"
 					/>
 				</div>

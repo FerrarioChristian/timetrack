@@ -175,12 +175,12 @@
 			if (ok) {
 				await invalidateAll();
 				toastWithUndo(
-					`Moved "${item.title}" to ${targetDate}`,
+					m.common_moved_date_toast({ title: item.title, date: targetDate }),
 					() => postJson(`/api/todos/${id}/reschedule`, { plannedDate: fromDate }),
-					{ undoSuccessMessage: `Restored "${item.title}"` }
+					{ undoSuccessMessage: m.common_restored_toast({ title: item.title }) }
 				);
 			} else {
-				toast.error('Could not move todo');
+				toast.error(m.todos_move_error());
 			}
 			return;
 		}
@@ -192,12 +192,12 @@
 			if (ok) {
 				await invalidateAll();
 				toastWithUndo(
-					`Moved "${item.title}" to ${targetDate}`,
+					m.common_moved_date_toast({ title: item.title, date: targetDate }),
 					() => postJson(`/api/plan-items/${id}/reschedule`, { date: fromDate }),
-					{ undoSuccessMessage: `Restored "${item.title}"` }
+					{ undoSuccessMessage: m.common_restored_toast({ title: item.title }) }
 				);
 			} else {
-				toast.error('Could not move item');
+				toast.error(m.calendar_move_error());
 			}
 			return;
 		}
@@ -248,8 +248,8 @@
 			await invalidateAll();
 			toastWithUndo(
 				nextTime
-					? `Scheduled "${target.title}" at ${nextTime}`
-					: `Cleared start time for "${target.title}"`,
+					? m.tomorrow_scheduled_at_toast({ title: target.title, time: nextTime })
+					: m.calendar_cleared_time_toast({ title: target.title }),
 				() => {
 					if (target.kind === 'ROUTINE' && target.rawRoutine) {
 						return postJson(`/api/routines/${target.rawRoutine.routineId}/reschedule-time`, {
@@ -265,10 +265,10 @@
 						startTime: prevTime
 					});
 				},
-				{ undoSuccessMessage: `Restored start time for "${target.title}"` }
+				{ undoSuccessMessage: m.calendar_restored_time_toast({ title: target.title }) }
 			);
 		} else {
-			toast.error('Could not update start time');
+			toast.error(m.calendar_update_time_error());
 		}
 	}
 
@@ -301,9 +301,9 @@
 		if (ok) {
 			editDurationTarget = null;
 			await invalidateAll();
-			toast(`Updated "${target.title}" to ~${mins}m`);
+			toast(m.common_updated_duration_toast({ title: target.title, minutes: String(mins) }));
 		} else {
-			toast.error('Could not update duration');
+			toast.error(m.calendar_update_duration_error());
 		}
 	}
 
@@ -327,12 +327,14 @@
 		if (ok) {
 			await invalidateAll();
 			toastWithUndo(
-				`Moved "${item.title}" back to backlog`,
+				m.todos_moved_backlog_toast({ title: item.title }),
 				() => postJson(`/api/todos/${id}/reschedule`, { plannedDate: prevDate }),
-				{ undoSuccessMessage: `Restored "${item.title}" to ${prevDate}` }
+				{
+					undoSuccessMessage: m.calendar_restored_date_toast({ title: item.title, date: prevDate })
+				}
 			);
 		} else {
-			toast.error('Could not unplan todo');
+			toast.error(m.todos_unplan_error());
 		}
 	}
 
@@ -366,12 +368,12 @@
 		if (ok) {
 			await invalidateAll();
 			toastWithUndo(
-				`Planned "${todo.title}" for ${dateStr}`,
+				m.calendar_planned_for_toast({ title: todo.title, date: dateStr }),
 				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: null }),
-				{ undoSuccessMessage: `Moved "${todo.title}" back to backlog` }
+				{ undoSuccessMessage: m.todos_moved_backlog_toast({ title: todo.title }) }
 			);
 		} else {
-			toast.error('Could not plan todo');
+			toast.error(m.todos_plan_error());
 		}
 	}
 </script>
@@ -393,9 +395,9 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Postponed "${title}" to ${until}`,
+					m.routines_postponed_date_toast({ name: title, date: until }),
 					() => postJson(`/api/routines/${id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${title}" schedule` }
+					{ undoSuccessMessage: m.routines_restored_schedule_toast({ name: title }) }
 				);
 			}
 			await update();
@@ -418,9 +420,9 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Moved "${title}" to ${target}`,
+					m.common_moved_date_toast({ title, date: target }),
 					() => postJson(`/api/routines/${id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${title}" schedule` }
+					{ undoSuccessMessage: m.routines_restored_schedule_toast({ name: title }) }
 				);
 			}
 			await update();
@@ -441,9 +443,13 @@
 		const title = skipRoutineTitle;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
-				toastWithUndo(`Skipped "${title}"`, () => postJson(`/api/routines/${id}/clear-schedule`), {
-					undoSuccessMessage: `Restored "${title}"`
-				});
+				toastWithUndo(
+					m.tomorrow_skipped_toast({ title }),
+					() => postJson(`/api/routines/${id}/clear-schedule`),
+					{
+						undoSuccessMessage: m.common_restored_toast({ title })
+					}
+				);
 			}
 			await update();
 		};
@@ -461,7 +467,7 @@
 	use:enhance={() => {
 		const title = deletePlanTitle;
 		return async ({ result, update }) => {
-			if (result.type === 'success') toast(`Removed "${title}"`);
+			if (result.type === 'success') toast(m.common_removed_toast({ title }));
 			await update();
 		};
 	}}
@@ -567,10 +573,10 @@
 <!-- Inline Dialogs -->
 <TimePromptDialog
 	open={changeTimeTarget !== null}
-	title={`Set start time for "${changeTimeTarget?.title ?? ''}"`}
-	description="Assign a start time, or clear it to keep the item under Anytime."
-	label="Start time"
-	submitLabel="Save start time"
+	title={m.calendar_set_time_title({ title: changeTimeTarget?.title ?? '' })}
+	description={m.calendar_set_time_desc()}
+	label={m.calendar_start_time_label()}
+	submitLabel={m.calendar_save_start_time()}
 	bind:value={changeTimeValue}
 	onSubmit={submitChangeTime}
 	onClose={() => (changeTimeTarget = null)}
@@ -578,8 +584,8 @@
 
 <DurationPromptDialog
 	open={editDurationTarget !== null}
-	title={`Edit duration for "${editDurationTarget?.title ?? ''}"`}
-	description="Adjust the duration in minutes."
+	title={m.calendar_edit_duration_title({ title: editDurationTarget?.title ?? '' })}
+	description={m.calendar_edit_duration_desc()}
 	inputId="cal-edit-dur"
 	bind:value={editDurationMinutes}
 	onSubmit={submitEditDuration}
@@ -588,8 +594,8 @@
 
 <DatePromptDialog
 	open={moveDateTarget !== null}
-	title={`Move "${moveDateTarget?.title ?? ''}"`}
-	description="Choose another date for this item."
+	title={m.calendar_move_title({ title: moveDateTarget?.title ?? '' })}
+	description={m.calendar_move_desc()}
 	bind:value={moveDateValue}
 	onSubmit={async () => {
 		if (moveDateTarget && moveDateValue) {

@@ -25,7 +25,7 @@
 
 	const chartConfig = {
 		hours: {
-			label: 'Hours',
+			label: m.stats_chart_hours(),
 			color: 'var(--chart-1)'
 		}
 	} satisfies Chart.ChartConfig;
@@ -55,7 +55,7 @@
 						{#snippet formatter({ item })}
 							{@const hours = Number(item.value ?? 0)}
 							<div class="flex w-full items-center justify-between gap-4">
-								<span class="text-muted-foreground">Tracked</span>
+								<span class="text-muted-foreground">{m.stats_chart_tracked()}</span>
 								<span class="font-mono font-medium tabular-nums">
 									{formatDuration(Math.round(hours * 3600))}
 								</span>

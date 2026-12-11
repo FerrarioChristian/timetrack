@@ -130,7 +130,9 @@
 							<button
 								type="button"
 								onclick={() => onChangeTime(item)}
-								title={endTime ? `Change time (${item.time}–${endTime})` : 'Change time'}
+								title={endTime
+									? m.today_agenda_change_time_span({ start: item.time ?? '', end: endTime })
+									: m.today_agenda_change_time()}
 								class="mt-0.5 w-12 shrink-0 text-left leading-tight tabular-nums transition-colors hover:text-foreground hover:underline {isNext
 									? 'text-foreground'
 									: 'text-muted-foreground'}"
@@ -153,8 +155,8 @@
 								class="mt-0.5 shrink-0 {activeRoutineTimer
 									? 'bg-emerald-600 text-white hover:bg-emerald-700'
 									: ''}"
-								title={activeRoutineTimer ? 'Open active timer' : 'Start timer'}
-								aria-label={activeRoutineTimer ? 'Open active timer' : 'Start timer'}
+								title={activeRoutineTimer ? m.timer_open_active() : m.timer_start_timer()}
+								aria-label={activeRoutineTimer ? m.timer_open_active() : m.timer_start_timer()}
 							>
 								{#if activeRoutineTimer}
 									<Timer class="size-3.5" />
@@ -177,8 +179,8 @@
 													item.activityName ?? item.title
 												)}
 									class="mt-0.5 shrink-0"
-									title="Stop timer"
-									aria-label="Stop timer"
+									title={m.timer_stop_timer()}
+									aria-label={m.timer_stop_timer()}
 								>
 									<Square class="size-3 fill-current" />
 								</Button>
@@ -190,8 +192,8 @@
 									disabled={timerFlow.busy}
 									onclick={startActivityTimer}
 									class="mt-0.5 shrink-0"
-									title="Start timer"
-									aria-label="Start timer"
+									title={m.timer_start_timer()}
+									aria-label={m.timer_start_timer()}
 								>
 									<Play class="size-3.5 fill-current" />
 								</Button>
@@ -227,13 +229,17 @@
 										{#if activeRoutineStatus === 'running'}
 											<span class="size-1.5 animate-pulse rounded-full bg-emerald-500"></span>
 										{/if}
-										{activeRoutineStatus === 'paused' ? 'Paused' : 'Tracking'}
+										{activeRoutineStatus === 'paused'
+											? m.routine_timer_status_paused()
+											: m.routine_timer_status_tracking()}
 										{formatClock(routineTimer.getElapsedSeconds(activeRoutineTimer))}
 									</button>
 								{/if}
 
 								{#if isNext}
-									<Badge variant="default" class="h-5 px-1.5 text-xs">Up next</Badge>
+									<Badge variant="default" class="h-5 px-1.5 text-xs">
+										{m.today_agenda_up_next()}
+									</Badge>
 								{/if}
 
 								{#if item.isOverdue}
@@ -243,7 +249,7 @@
 									>
 										{item.daysOverdue > 0
 											? m.routines_status_overdue({ days: String(item.daysOverdue) })
-											: 'Overdue'}
+											: m.today_agenda_overdue()}
 									</Badge>
 								{/if}
 
@@ -253,7 +259,7 @@
 											<button
 												type="button"
 												onclick={() => onRunGroup(grp.id)}
-												title="Run group session: {grp.name}"
+												title={m.today_agenda_run_group_tooltip({ name: grp.name })}
 												class="inline-flex h-5 items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-1.5 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300"
 											>
 												<Layers class="size-2.5" />
@@ -265,7 +271,7 @@
 											variant="outline"
 											class="h-5 px-1.5 text-xs font-normal text-muted-foreground"
 										>
-											Routine
+											{m.active_sessions_routine_badge()}
 										</Badge>
 									{/if}
 								{:else if item.kind === 'TODO'}
@@ -280,7 +286,11 @@
 										variant="outline"
 										class="h-5 px-1.5 text-xs font-normal text-muted-foreground"
 									>
-										{item.subtitle ?? 'Plan'}
+										{item.subtitle === 'Event'
+											? m.calendar_type_event()
+											: item.subtitle === 'Activity Block'
+												? m.calendar_type_work_target()
+												: (item.subtitle ?? m.today_agenda_plan_badge())}
 									</Badge>
 								{/if}
 							</div>
@@ -297,7 +307,7 @@
 								{/if}
 								{#if item.trackedSeconds > 0}
 									<span class="text-foreground tabular-nums">
-										Tracked {formatDuration(item.trackedSeconds)}
+										{m.todos_tracked_duration({ duration: formatDuration(item.trackedSeconds) })}
 									</span>
 								{/if}
 								{#if !showTimeColumn && item.timeSlot !== 'FLEXIBLE'}
@@ -310,7 +320,10 @@
 										class="inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium text-foreground/80 transition-colors hover:bg-muted"
 									>
 										<ListChecks class="size-3" />
-										{completedStepCount}/{item.checklistItems.length} steps
+										{m.today_agenda_steps_count({
+											done: String(completedStepCount),
+											total: String(item.checklistItems.length)
+										})}
 									</button>
 								{/if}
 								{#each item.tags as tag (tag.id)}
@@ -348,7 +361,7 @@
 									</DropdownMenu.Item>
 									<DropdownMenu.Item onclick={() => onLogDuration(item)}>
 										<Clock class="size-4" />
-										Complete with duration...
+										{m.today_agenda_complete_duration()}
 									</DropdownMenu.Item>
 									<DropdownMenu.Item onclick={() => onOpenRoutineTimer(item)}>
 										<Timer class="size-4" />
@@ -360,7 +373,7 @@
 									{#if onStartCountdown}
 										<DropdownMenu.Item onclick={() => onStartCountdown(item)}>
 											<Clock class="size-4 text-amber-500" />
-											Start countdown
+											{m.timer_start_countdown()}
 											<DropdownMenu.Shortcut>
 												<ShortcutHint id="today.countdown" variant="menu" />
 											</DropdownMenu.Shortcut>
@@ -369,14 +382,14 @@
 									{#each item.groups as grp (grp.id)}
 										<DropdownMenu.Item onclick={() => onRunGroup(grp.id)}>
 											<Layers class="size-4 text-indigo-500" />
-											Run group "{grp.name}"
+											{m.today_agenda_run_group({ name: grp.name })}
 										</DropdownMenu.Item>
 									{/each}
 								{:else}
 									{#if item.activityId || item.planItemId}
 										<DropdownMenu.Item onclick={startActivityTimer}>
 											<Play class="size-4" />
-											Start Timer
+											{m.todos_start_timer()}
 											<DropdownMenu.Shortcut>
 												<ShortcutHint id="today.timer" variant="menu" />
 											</DropdownMenu.Shortcut>
@@ -393,7 +406,7 @@
 									{/if}
 									<DropdownMenu.Item onclick={() => onCompleteItem(item)}>
 										<Check class="size-4 text-emerald-600" />
-										Mark done
+										{m.todos_mark_done()}
 										<DropdownMenu.Shortcut>
 											<ShortcutHint id="today.complete" variant="menu" />
 										</DropdownMenu.Shortcut>
@@ -403,21 +416,21 @@
 								<DropdownMenu.Separator />
 								<DropdownMenu.Item onclick={() => onChangeTime(item)}>
 									<Clock class="size-4" />
-									{item.time ? 'Change time...' : 'Set time for today...'}
+									{item.time ? m.today_agenda_change_time_menu() : m.today_agenda_set_time_menu()}
 									<DropdownMenu.Shortcut>
 										<ShortcutHint id="today.changeTime" variant="menu" />
 									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onPostponeTomorrow(item)}>
 									<CalendarArrowUp class="size-4" />
-									Postpone to tomorrow
+									{m.routines_postpone_tomorrow()}
 									<DropdownMenu.Shortcut>
 										<ShortcutHint id="today.postponeTomorrow" variant="menu" />
 									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
 								<DropdownMenu.Item onclick={() => onPostponeDate(item)}>
 									<CalendarDays class="size-4" />
-									Postpone until date...
+									{m.todos_postpone_date()}
 									<DropdownMenu.Shortcut>
 										<ShortcutHint id="today.postponeDate" variant="menu" />
 									</DropdownMenu.Shortcut>
@@ -436,7 +449,7 @@
 									<DropdownMenu.Separator />
 									<DropdownMenu.Item onclick={() => goto(detailHref!)}>
 										<ExternalLink class="size-4" />
-										Open details
+										{m.common_open_details()}
 										<DropdownMenu.Shortcut>
 											<ShortcutHint id="list.open" variant="menu" />
 										</DropdownMenu.Shortcut>
@@ -479,7 +492,7 @@
 			</ContextMenu.Item>
 			<ContextMenu.Item onclick={() => onLogDuration(item)}>
 				<Clock class="size-4" />
-				Complete with duration...
+				{m.today_agenda_complete_duration()}
 			</ContextMenu.Item>
 			<ContextMenu.Item onclick={() => onOpenRoutineTimer(item)}>
 				<Timer class="size-4" />
@@ -491,7 +504,7 @@
 			{#if onStartCountdown}
 				<ContextMenu.Item onclick={() => onStartCountdown(item)}>
 					<Clock class="size-4 text-amber-500" />
-					Start countdown
+					{m.timer_start_countdown()}
 					<ContextMenu.Shortcut>
 						<ShortcutHint id="today.countdown" variant="menu" />
 					</ContextMenu.Shortcut>
@@ -500,14 +513,14 @@
 			{#each item.groups as grp (grp.id)}
 				<ContextMenu.Item onclick={() => onRunGroup(grp.id)}>
 					<Layers class="size-4 text-indigo-500" />
-					Run group "{grp.name}"
+					{m.today_agenda_run_group({ name: grp.name })}
 				</ContextMenu.Item>
 			{/each}
 		{:else}
 			{#if item.activityId || item.planItemId}
 				<ContextMenu.Item onclick={startActivityTimer}>
 					<Play class="size-4" />
-					Start Timer
+					{m.todos_start_timer()}
 					<ContextMenu.Shortcut>
 						<ShortcutHint id="today.timer" variant="menu" />
 					</ContextMenu.Shortcut>
@@ -524,7 +537,7 @@
 			{/if}
 			<ContextMenu.Item onclick={() => onCompleteItem(item)}>
 				<Check class="size-4 text-emerald-600" />
-				Mark done
+				{m.todos_mark_done()}
 				<ContextMenu.Shortcut>
 					<ShortcutHint id="today.complete" variant="menu" />
 				</ContextMenu.Shortcut>
@@ -534,21 +547,21 @@
 		<ContextMenu.Separator />
 		<ContextMenu.Item onclick={() => onChangeTime(item)}>
 			<Clock class="size-4" />
-			{item.time ? 'Change time...' : 'Set time for today...'}
+			{item.time ? m.today_agenda_change_time_menu() : m.today_agenda_set_time_menu()}
 			<ContextMenu.Shortcut>
 				<ShortcutHint id="today.changeTime" variant="menu" />
 			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onPostponeTomorrow(item)}>
 			<CalendarArrowUp class="size-4" />
-			Postpone to tomorrow
+			{m.routines_postpone_tomorrow()}
 			<ContextMenu.Shortcut>
 				<ShortcutHint id="today.postponeTomorrow" variant="menu" />
 			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
 		<ContextMenu.Item onclick={() => onPostponeDate(item)}>
 			<CalendarDays class="size-4" />
-			Postpone until date...
+			{m.todos_postpone_date()}
 			<ContextMenu.Shortcut>
 				<ShortcutHint id="today.postponeDate" variant="menu" />
 			</ContextMenu.Shortcut>
@@ -567,7 +580,7 @@
 			<ContextMenu.Separator />
 			<ContextMenu.Item onclick={() => goto(detailHref!)}>
 				<ExternalLink class="size-4" />
-				Open details
+				{m.common_open_details()}
 				<ContextMenu.Shortcut>
 					<ShortcutHint id="list.open" variant="menu" />
 				</ContextMenu.Shortcut>

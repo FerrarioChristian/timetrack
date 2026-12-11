@@ -64,7 +64,7 @@
 					</Badge>
 				{/if}
 				<Badge variant="secondary" class="font-mono tabular-nums">
-					{summary.dueTasks} due
+					{m.today_due_count({ count: String(summary.dueTasks) })}
 				</Badge>
 				{#if summary.preferredTime}
 					<Badge variant="outline" class="font-mono font-normal tabular-nums">
@@ -147,7 +147,7 @@
 										</a>
 										<Badge variant="outline" class="font-normal text-muted-foreground">
 											{up.daysUntilDue === 1
-												? 'Tomorrow'
+												? m.nav_tomorrow()
 												: m.routines_status_upcoming({ days: String(up.daysUntilDue) })}
 										</Badge>
 										<span class="font-mono text-xs text-muted-foreground tabular-nums">
@@ -164,9 +164,13 @@
 											return async ({ result, update }) => {
 												if (result.type === 'success') {
 													toastWithUndo(
-														`Pulled "${upName}" into today's session`,
+														m.routines_pulled_session_toast({ name: upName }),
 														() => postJson(`/api/routines/${upId}/clear-schedule`),
-														{ undoSuccessMessage: `Restored "${upName}" schedule` }
+														{
+															undoSuccessMessage: m.routines_restored_schedule_toast({
+																name: upName
+															})
+														}
 													);
 												}
 												await update();

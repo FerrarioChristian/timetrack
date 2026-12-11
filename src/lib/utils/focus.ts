@@ -1,3 +1,5 @@
+import * as m from '#lib/paraglide/messages.js';
+
 export type FocusLevel = 'LOW' | 'MEDIUM' | 'HIGH';
 export type TimeSlot = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'FLEXIBLE';
 
@@ -23,9 +25,15 @@ export interface FocusLevelMeta {
 export const FOCUS_LEVEL_META: Record<FocusLevel, FocusLevelMeta> = {
 	LOW: {
 		level: 'LOW',
-		label: 'No Brain',
-		shortLabel: 'Low',
-		description: 'Low concentration — can be combined with podcasts, videos, or other light tasks.',
+		get label() {
+			return m.focus_low();
+		},
+		get shortLabel() {
+			return m.focus_low_short();
+		},
+		get description() {
+			return m.focus_low_desc();
+		},
 		dotClass: 'bg-emerald-500',
 		barClass: 'bg-emerald-500',
 		badgeClass: 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -33,10 +41,15 @@ export const FOCUS_LEVEL_META: Record<FocusLevel, FocusLevelMeta> = {
 	},
 	MEDIUM: {
 		level: 'MEDIUM',
-		label: 'Medium Focus',
-		shortLabel: 'Medium',
-		description:
-			'Moderate attention — compatible with passive or light background activities only.',
+		get label() {
+			return m.focus_medium();
+		},
+		get shortLabel() {
+			return m.focus_medium_short();
+		},
+		get description() {
+			return m.focus_medium_desc();
+		},
 		dotClass: 'bg-amber-500',
 		barClass: 'bg-amber-500',
 		badgeClass: 'border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300',
@@ -44,9 +57,15 @@ export const FOCUS_LEVEL_META: Record<FocusLevel, FocusLevelMeta> = {
 	},
 	HIGH: {
 		level: 'HIGH',
-		label: 'Deep Focus',
-		shortLabel: 'High',
-		description: 'Exclusive concentration required — avoid multitasking.',
+		get label() {
+			return m.focus_high();
+		},
+		get shortLabel() {
+			return m.focus_high_short();
+		},
+		get description() {
+			return m.focus_high_desc();
+		},
 		dotClass: 'bg-rose-500',
 		barClass: 'bg-rose-500',
 		badgeClass: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300',
@@ -58,10 +77,34 @@ export const TIME_SLOT_META: Record<
 	TimeSlot,
 	{ slot: TimeSlot; label: string; sortOrder: number }
 > = {
-	MORNING: { slot: 'MORNING', label: 'Morning', sortOrder: 0 },
-	AFTERNOON: { slot: 'AFTERNOON', label: 'Afternoon', sortOrder: 1 },
-	EVENING: { slot: 'EVENING', label: 'Evening', sortOrder: 2 },
-	FLEXIBLE: { slot: 'FLEXIBLE', label: 'Flexible', sortOrder: 3 }
+	MORNING: {
+		slot: 'MORNING',
+		get label() {
+			return m.time_slot_morning();
+		},
+		sortOrder: 0
+	},
+	AFTERNOON: {
+		slot: 'AFTERNOON',
+		get label() {
+			return m.time_slot_afternoon();
+		},
+		sortOrder: 1
+	},
+	EVENING: {
+		slot: 'EVENING',
+		get label() {
+			return m.time_slot_evening();
+		},
+		sortOrder: 2
+	},
+	FLEXIBLE: {
+		slot: 'FLEXIBLE',
+		get label() {
+			return m.time_slot_flexible();
+		},
+		sortOrder: 3
+	}
 };
 
 export function getFocusMeta(level: string | null | undefined): FocusLevelMeta {
@@ -117,7 +160,7 @@ export function checkFocusCompatibility<T extends ActiveSessionFocusRef>(
 		return {
 			compatible: false,
 			conflicting: others,
-			reason: 'Deep Focus activities require exclusive attention.'
+			reason: m.focus_conflict_incoming_high()
 		};
 	}
 
@@ -126,7 +169,7 @@ export function checkFocusCompatibility<T extends ActiveSessionFocusRef>(
 		return {
 			compatible: false,
 			conflicting: highActive,
-			reason: 'You already have a Deep Focus session running.'
+			reason: m.focus_conflict_active_high()
 		};
 	}
 
@@ -136,7 +179,7 @@ export function checkFocusCompatibility<T extends ActiveSessionFocusRef>(
 			return {
 				compatible: false,
 				conflicting: mediumActive,
-				reason: 'Running two Medium Focus activities at once can split your attention.'
+				reason: m.focus_conflict_medium_pair()
 			};
 		}
 	}

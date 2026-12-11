@@ -51,7 +51,9 @@
 					{:else}
 						<ListChecks class="size-4 shrink-0 text-muted-foreground" />
 					{/if}
-					<Card.Title class="truncate text-base">{goal.targetName}</Card.Title>
+					<Card.Title class="truncate text-base">
+						{goal.scope === 'global' ? m.goals_global_label() : goal.targetName}
+					</Card.Title>
 				</div>
 
 				<div class="flex flex-wrap items-center gap-1.5">
@@ -120,7 +122,9 @@
 				<span class="text-muted-foreground">{m.goals_within_limit()}</span>
 			{:else}
 				<span class="text-muted-foreground">
-					{formatDuration(Math.max(0, goal.targetSeconds - goal.currentSeconds))} remaining
+					{m.goals_remaining({
+						duration: formatDuration(Math.max(0, goal.targetSeconds - goal.currentSeconds))
+					})}
 				</span>
 			{/if}
 		</div>

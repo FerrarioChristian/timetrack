@@ -6,6 +6,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import Combobox, { type ComboboxOption } from '#lib/components/shared/Combobox.svelte';
 	import { buildConsistencyHeatmap, type HeatmapCompletionInput } from '#lib/domain/heatmap.js';
+	import { getIntlLocale } from '#lib/utils/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -35,7 +36,15 @@
 		})
 	);
 
-	const DAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'];
+	const DAY_LABELS = $derived([
+		m.calendar_day_mon(),
+		'',
+		m.calendar_day_wed(),
+		'',
+		m.calendar_day_fri(),
+		'',
+		m.calendar_day_sun()
+	]);
 
 	const LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
 		0: 'bg-muted/80 border-border/40',
@@ -45,20 +54,13 @@
 		4: 'bg-emerald-600 dark:bg-emerald-400 border-emerald-700/50 dark:border-emerald-300'
 	};
 
-	const MONTH_NAMES = [
-		'Jan',
-		'Feb',
-		'Mar',
-		'Apr',
-		'May',
-		'Jun',
-		'Jul',
-		'Aug',
-		'Sep',
-		'Oct',
-		'Nov',
-		'Dec'
-	];
+	const MONTH_NAMES = $derived.by(() => {
+		const fmt = new Intl.DateTimeFormat(getIntlLocale(), { month: 'short', timeZone: 'UTC' });
+		return Array.from({ length: 12 }, (_, idx) => {
+			const label = fmt.format(new Date(Date.UTC(2026, idx, 1)));
+			return label.charAt(0).toUpperCase() + label.slice(1);
+		});
+	});
 
 	function monthLabelForCol(weekIdx: number): string {
 		const firstCell = heatmap.weeks[weekIdx]?.[0];
@@ -81,10 +83,10 @@
 			bind:value={selectedRoutineId}
 			options={routineOptions}
 			placeholder={m.heatmap_filter_all()}
-			searchPlaceholder="Search routines..."
+			searchPlaceholder={m.routines_search_placeholder()}
 			class="min-w-52"
 			popoverClass="min-w-64"
-			ariaLabel="Filter heatmap by routine"
+			ariaLabel={m.heatmap_filter_aria()}
 		/>
 	</Card.Header>
 
@@ -155,7 +157,9 @@
 							<div class="flex flex-col gap-1">
 								{#each week as cell (cell.date)}
 									<div
-										title={`${cell.date}: ${cell.count} completion${cell.count === 1 ? '' : 's'}`}
+										title={cell.count === 1
+											? m.heatmap_cell_title_one({ date: cell.date })
+											: m.heatmap_cell_title_many({ date: cell.date, count: String(cell.count) })}
 										class="size-3.5 rounded-[3px] border transition-transform hover:scale-115 {cell.isFuture
 											? 'border-transparent bg-transparent'
 											: LEVEL_CLASSES[cell.level]}"

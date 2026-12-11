@@ -44,16 +44,16 @@
 				return [
 					{ label: m.nav_activities(), href: '/activities' },
 					{
-						label: todo.activityName ?? 'Activity',
+						label: todo.activityName ?? m.activities_col_activity(),
 						href: todo.activityId ? `/activities/${todo.activityId}` : '/activities'
 					},
-					{ label: todo.title ?? 'Todo' }
+					{ label: todo.title ?? m.stats_col_todo() }
 				];
 			}
 
 			return [
 				{ label: m.nav_activities(), href: '/activities' },
-				{ label: d.activity?.name ?? 'Activity' }
+				{ label: d.activity?.name ?? m.activities_col_activity() }
 			];
 		}
 
@@ -61,7 +61,7 @@
 			if (p === '/routines') return [{ label: m.nav_routines() }];
 			return [
 				{ label: m.nav_routines(), href: '/routines' },
-				{ label: d.detail?.routine?.name ?? 'Routine' }
+				{ label: d.detail?.routine?.name ?? m.active_sessions_routine_badge() }
 			];
 		}
 

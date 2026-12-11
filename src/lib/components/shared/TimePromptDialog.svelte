@@ -22,9 +22,9 @@
 		open,
 		title,
 		description,
-		label = 'Time',
-		placeholder = 'HH:MM (optional)',
-		submitLabel = 'Save time',
+		label,
+		placeholder,
+		submitLabel,
 		value = $bindable(''),
 		onSubmit,
 		onClose
@@ -63,12 +63,17 @@
 			class="space-y-4"
 		>
 			<div class="space-y-2 py-1">
-				<Label>{label}</Label>
-				<TimePicker bind:inputRef bind:value {placeholder} class="w-full" />
+				<Label>{label ?? m.picker_time_label()}</Label>
+				<TimePicker
+					bind:inputRef
+					bind:value
+					placeholder={placeholder ?? m.picker_time_placeholder()}
+					class="w-full"
+				/>
 			</div>
 			<Dialog.Footer>
 				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
-				<Button type="submit">{submitLabel}</Button>
+				<Button type="submit">{submitLabel ?? m.picker_save_time()}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

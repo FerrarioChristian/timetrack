@@ -1,3 +1,5 @@
+import * as m from '#lib/paraglide/messages.js';
+
 export const CATEGORY_ICON_KEYS = [
 	'folder',
 	'code',
@@ -25,22 +27,102 @@ export interface CategoryIconMeta {
 }
 
 export const CATEGORY_ICONS: readonly CategoryIconMeta[] = [
-	{ key: 'folder', label: 'Folder' },
-	{ key: 'code', label: 'Code' },
-	{ key: 'briefcase', label: 'Work' },
-	{ key: 'book-open', label: 'Study' },
-	{ key: 'dumbbell', label: 'Fitness' },
-	{ key: 'heart', label: 'Health' },
-	{ key: 'home', label: 'Home' },
-	{ key: 'utensils', label: 'Food' },
-	{ key: 'shopping-bag', label: 'Errands' },
-	{ key: 'music', label: 'Music' },
-	{ key: 'camera', label: 'Photo' },
-	{ key: 'gamepad-2', label: 'Gaming' },
-	{ key: 'palette', label: 'Creative' },
-	{ key: 'wrench', label: 'Tools' },
-	{ key: 'plane', label: 'Travel' },
-	{ key: 'sparkles', label: 'Personal' }
+	{
+		key: 'folder',
+		get label() {
+			return m.icon_folder();
+		}
+	},
+	{
+		key: 'code',
+		get label() {
+			return m.icon_code();
+		}
+	},
+	{
+		key: 'briefcase',
+		get label() {
+			return m.icon_work();
+		}
+	},
+	{
+		key: 'book-open',
+		get label() {
+			return m.icon_study();
+		}
+	},
+	{
+		key: 'dumbbell',
+		get label() {
+			return m.icon_fitness();
+		}
+	},
+	{
+		key: 'heart',
+		get label() {
+			return m.icon_health();
+		}
+	},
+	{
+		key: 'home',
+		get label() {
+			return m.icon_home();
+		}
+	},
+	{
+		key: 'utensils',
+		get label() {
+			return m.icon_food();
+		}
+	},
+	{
+		key: 'shopping-bag',
+		get label() {
+			return m.icon_errands();
+		}
+	},
+	{
+		key: 'music',
+		get label() {
+			return m.icon_music();
+		}
+	},
+	{
+		key: 'camera',
+		get label() {
+			return m.icon_photo();
+		}
+	},
+	{
+		key: 'gamepad-2',
+		get label() {
+			return m.icon_gaming();
+		}
+	},
+	{
+		key: 'palette',
+		get label() {
+			return m.icon_creative();
+		}
+	},
+	{
+		key: 'wrench',
+		get label() {
+			return m.icon_tools();
+		}
+	},
+	{
+		key: 'plane',
+		get label() {
+			return m.icon_travel();
+		}
+	},
+	{
+		key: 'sparkles',
+		get label() {
+			return m.icon_personal();
+		}
+	}
 ];
 
 export function normalizeCategoryIcon(icon: string | null | undefined): CategoryIconKey {

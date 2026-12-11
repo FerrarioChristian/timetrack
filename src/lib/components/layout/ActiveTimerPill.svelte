@@ -66,10 +66,10 @@
 					type="button"
 					onclick={() => pomodoro.openForActivity(s.activityId!, s.activityName)}
 					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
-					title="Open Pomodoro countdown"
+					title={m.timer_open_pomodoro()}
 				>
 					<Timer class="size-3" />
-					{pomoRem > 0 ? formatMinSec(pomoRem) : 'Done'}
+					{pomoRem > 0 ? formatMinSec(pomoRem) : m.common_done()}
 				</button>
 			{/if}
 			<Button
@@ -107,7 +107,7 @@
 				type="button"
 				onclick={() => routineTimer.openActiveById(rt.routineId)}
 				class="max-w-32 truncate font-medium hover:underline sm:max-w-48"
-				title="Open routine timer"
+				title={m.timer_open_routine()}
 			>
 				{rt.routineName}
 			</button>
@@ -123,13 +123,13 @@
 					type="button"
 					onclick={() => routineTimer.openActiveById(rt.routineId)}
 					class="inline-flex items-center gap-1 rounded-xl bg-amber-500/20 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/30 dark:text-amber-300"
-					title="Open routine countdown"
+					title={m.timer_open_routine_countdown()}
 				>
 					<Timer class="size-3" />
-					{status === 'completed' ? 'Done' : formatMinSec(remaining)}
+					{status === 'completed' ? m.common_done() : formatMinSec(remaining)}
 				</button>
 			{:else if status === 'paused'}
-				<span class="text-xs opacity-80">Paused</span>
+				<span class="text-xs opacity-80">{m.routine_timer_status_paused()}</span>
 			{/if}
 			<Button
 				variant="ghost"
@@ -191,7 +191,9 @@
 								<p class="text-xs text-muted-foreground tabular-nums">
 									{formatClock(getElapsedSeconds(s.startAt, nowMs))}
 									{#if s.pomodoroEndAt}
-										· Pomodoro {pomoRem > 0 ? `${formatMinSec(pomoRem)} left` : 'complete'}
+										· {pomoRem > 0
+											? m.pomodoro_pill_left({ time: formatMinSec(pomoRem) })
+											: m.pomodoro_pill_complete()}
 									{/if}
 								</p>
 							</div>
@@ -225,11 +227,13 @@
 									<span class="truncate">{rt.routineName}</span>
 								</button>
 								<p class="text-xs text-muted-foreground tabular-nums">
-									Routine · {formatClock(elapsed)}
+									{m.active_sessions_routine_badge()} · {formatClock(elapsed)}
 									{#if rt.mode === 'countdown'}
-										· {status === 'completed' ? "Time's up" : `${formatMinSec(remaining)} left`}
+										· {status === 'completed'
+											? m.active_sessions_times_up()
+											: m.active_sessions_pomo_left({ time: formatMinSec(remaining) })}
 									{:else if status === 'paused'}
-										· Paused
+										{m.active_sessions_paused()}
 									{/if}
 								</p>
 							</div>

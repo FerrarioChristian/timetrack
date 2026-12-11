@@ -1,5 +1,6 @@
 import { invalidateAll } from '$app/navigation';
 import { toast } from 'svelte-sonner';
+import * as m from '#lib/paraglide/messages.js';
 import type { FocusLevel } from '#lib/utils/focus.js';
 import type { ActiveSessionView } from '#lib/server/services/session.service.js';
 import type { CompactTodoRef } from '#lib/server/services/todo.service.js';
@@ -228,7 +229,7 @@ class PomodoroStore {
 				body: JSON.stringify(body)
 			});
 			if (!res.ok) {
-				toast.error('Could not update Pomodoro timer');
+				toast.error(m.pomodoro_update_error());
 				return false;
 			}
 			await invalidateAll();

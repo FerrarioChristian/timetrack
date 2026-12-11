@@ -1,6 +1,7 @@
 import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
+import * as m from '#lib/paraglide/messages.js';
 import type { FocusLevel } from '#lib/utils/focus.js';
 import type { RoutineTimerMode } from '#lib/server/db/schema.js';
 import type {
@@ -141,8 +142,11 @@ class RoutineTimerStore {
 				if (ok) {
 					toast.success(
 						mode === 'countdown'
-							? `Switched "${routine.name}" to countdown (${routine.estimatedMinutes}m)`
-							: `Switched "${routine.name}" to stopwatch`
+							? m.routine_timer_switched_countdown({
+									name: routine.name,
+									minutes: String(routine.estimatedMinutes)
+								})
+							: m.routine_timer_switched_stopwatch({ name: routine.name })
 					);
 				}
 				if (existing.segmentStartedAt === null) {
@@ -171,8 +175,11 @@ class RoutineTimerStore {
 				if (ok) {
 					toast.success(
 						mode === 'countdown'
-							? `Countdown (${routine.estimatedMinutes}m) started for "${routine.name}"`
-							: `Tracking "${routine.name}"`
+							? m.routine_timer_countdown_started({
+									minutes: String(routine.estimatedMinutes),
+									name: routine.name
+								})
+							: m.routine_timer_tracking_toast({ name: routine.name })
 					);
 				}
 			}
@@ -219,7 +226,7 @@ class RoutineTimerStore {
 				});
 				if (ok) {
 					this.draftRoutine = null;
-					toast.success(`Tracking "${draft.name}"`);
+					toast.success(m.routine_timer_tracking_toast({ name: draft.name }));
 				}
 			}
 		});
@@ -271,7 +278,9 @@ class RoutineTimerStore {
 		const active = this.getTimer(routineId);
 		const name =
 			active?.routineName ??
-			(this.draftRoutine?.id === routineId ? this.draftRoutine.name : 'Routine');
+			(this.draftRoutine?.id === routineId
+				? this.draftRoutine.name
+				: m.active_sessions_routine_badge());
 		const estMin =
 			active?.estimatedMinutes ??
 			(this.draftRoutine?.id === routineId ? this.draftRoutine.estimatedMinutes : 5);
@@ -288,7 +297,7 @@ class RoutineTimerStore {
 			});
 			if (!res.ok) {
 				const err = await res.json().catch(() => ({}));
-				toast.error(String(err.error ?? 'Could not complete routine'));
+				toast.error(String(err.error ?? m.routines_complete_error()));
 				return false;
 			}
 			if (this.selectedRoutineId === routineId) {
@@ -296,9 +305,13 @@ class RoutineTimerStore {
 				this.selectedRoutineId = null;
 				this.draftRoutine = null;
 			}
-			toastWithUndo(`Completed "${name}"`, () => postJson(`/api/routines/${routineId}/undo`), {
-				undoSuccessMessage: `Undid "${name}"`
-			});
+			toastWithUndo(
+				m.routines_completed_toast({ name }),
+				() => postJson(`/api/routines/${routineId}/undo`),
+				{
+					undoSuccessMessage: m.routines_undid_toast({ name })
+				}
+			);
 			await invalidateAll();
 			return true;
 		} finally {
@@ -317,7 +330,7 @@ class RoutineTimerStore {
 			});
 			if (!res.ok) {
 				const err = await res.json().catch(() => ({}));
-				toast.error(String(err.error ?? 'Could not update routine timer'));
+				toast.error(String(err.error ?? m.routine_timer_update_error()));
 				return false;
 			}
 			await invalidateAll();

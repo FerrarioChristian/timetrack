@@ -96,10 +96,14 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast(editing ? 'Session updated' : 'Session added');
+						toast(
+							editing
+								? m.activity_details_session_updated_toast()
+								: m.activity_details_session_added_toast()
+						);
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save session'));
+						toast.error(String(result.data?.error ?? m.activity_details_session_save_error()));
 					}
 					await update();
 				};
@@ -136,13 +140,15 @@
 
 			{#if todos.length > 0}
 				<div class="space-y-1.5">
-					<Label for="sess-todo">Project todo ({m.common_optional()})</Label>
+					<Label for="sess-todo">
+						{m.activity_details_session_todo_optional({ optional: m.common_optional() })}
+					</Label>
 					<Combobox
 						id="sess-todo"
 						bind:value={todoId}
 						options={todoOptions}
 						placeholder={m.common_none()}
-						searchPlaceholder="Search todos..."
+						searchPlaceholder={m.calendar_search_todos()}
 						class="w-full"
 					/>
 				</div>
@@ -156,7 +162,7 @@
 					rows={2}
 					maxlength={500}
 					bind:value={notes}
-					placeholder="What did you focus on?"
+					placeholder={m.activity_details_session_notes_placeholder()}
 				/>
 			</div>
 

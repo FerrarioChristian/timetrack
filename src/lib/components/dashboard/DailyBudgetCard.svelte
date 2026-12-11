@@ -205,9 +205,10 @@
 				<div
 					class="h-full bg-foreground/25 transition-all"
 					style="width: {elapsedPct}%"
-					title="Elapsed: {formatDuration(
-						budget.wakingElapsedMinutes * 60
-					)} ({budget.dayElapsedPercent}%)"
+					title={m.budget_elapsed_line({
+						duration: formatDuration(budget.wakingElapsedMinutes * 60),
+						percent: String(budget.dayElapsedPercent)
+					})}
 				></div>
 			{/if}
 			{#if upcomingPct > 0}
@@ -216,14 +217,18 @@
 						? 'bg-destructive/80'
 						: 'bg-blue-500/80'}"
 					style="width: {upcomingPct}%"
-					title="Upcoming tasks: {formatDuration(budget.plannedRemainingMinutes * 60)}"
+					title={m.budget_bar_next_tasks({
+						duration: formatDuration(budget.plannedRemainingMinutes * 60)
+					})}
 				></div>
 			{/if}
 			{#if freePct > 0}
 				<div
 					class="h-full bg-emerald-500/25 transition-all"
 					style="width: {freePct}%"
-					title="Free time left: {formatDuration(budget.remainingTrulyFreeMinutes * 60)}"
+					title={m.budget_bar_free({
+						duration: formatDuration(budget.remainingTrulyFreeMinutes * 60)
+					})}
 				></div>
 			{/if}
 		</div>

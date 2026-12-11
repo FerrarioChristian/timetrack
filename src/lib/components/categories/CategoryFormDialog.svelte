@@ -59,10 +59,10 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing ? 'Category updated' : 'Category created');
+						toast.success(editing ? m.categories_updated_toast() : m.categories_created_toast());
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save category'));
+						toast.error(String(result.data?.error ?? m.categories_save_error()));
 					}
 					await update();
 				};
@@ -83,7 +83,7 @@
 					required
 					maxlength={60}
 					bind:value={name}
-					placeholder="Software Engineering"
+					placeholder={m.categories_name_placeholder()}
 				/>
 			</div>
 

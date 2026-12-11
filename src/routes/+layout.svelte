@@ -4,6 +4,7 @@
 	import { ModeWatcher } from 'mode-watcher';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
@@ -13,7 +14,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>Diem</title>
+	<title>{m.app_name()}</title>
 </svelte:head>
 
 <ModeWatcher />

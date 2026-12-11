@@ -1,6 +1,7 @@
 import { deserialize } from '$app/forms';
 import { invalidateAll } from '$app/navigation';
 import { toast } from 'svelte-sonner';
+import * as m from '#lib/paraglide/messages.js';
 import { undoToast } from '#lib/stores/undo-toast.svelte.js';
 
 /**
@@ -27,17 +28,17 @@ export function toastWithUndo(
 					toast(opts.undoSuccessMessage);
 				}
 			} else {
-				toast.error('Could not undo action');
+				toast.error(m.common_undo_error());
 			}
 		} catch {
-			toast.error('Could not undo action');
+			toast.error(m.common_undo_error());
 		}
 	};
 
 	toastId = toast(message, {
 		description: opts?.description,
 		action: {
-			label: 'Undo (U)',
+			label: m.common_undo_shortcut(),
 			onClick: () => void executeUndo()
 		},
 		onDismiss: () => undoToast.clear(toastId),

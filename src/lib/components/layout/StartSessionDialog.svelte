@@ -103,7 +103,7 @@
 					</Badge>
 				</div>
 				<Dialog.Description class="min-w-0 break-words">
-					Pick a project todo to track time against, or start a general session.
+					{m.start_session_desc()}
 				</Dialog.Description>
 			</Dialog.Header>
 
@@ -146,20 +146,20 @@
 							? 'border-foreground bg-muted/60 font-medium'
 							: 'border-border text-muted-foreground hover:bg-muted/35'}"
 					>
-						<span>General session (no specific todo)</span>
+						<span>{m.start_session_general()}</span>
 					</button>
 				</div>
 
 				<div class="space-y-1.5">
 					<Label for="quick-new-todo" class="flex items-center gap-1.5 text-muted-foreground">
 						<Plus class="size-3.5" />
-						Or create & start a new todo
+						{m.start_session_new_todo()}
 					</Label>
 					<Input
 						id="quick-new-todo"
 						bind:value={newTodoTitle}
 						maxlength={180}
-						placeholder="e.g. Fix calendar timezone edge case"
+						placeholder={m.start_session_new_todo_placeholder()}
 					/>
 				</div>
 
