@@ -837,49 +837,29 @@
 							<ContextMenu.Root>
 								<ContextMenu.Trigger>
 									{#snippet child({ props })}
-										<div {...props} class="flex items-center justify-between gap-2 py-2.5">
-											<div class="min-w-0 flex-1">
-												<div class="flex items-center gap-1.5">
-													<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
-													<a
-														href="/activities/{act.id}"
-														class="truncate text-sm font-medium hover:underline"
-													>
-														{act.name}
-													</a>
-												</div>
-												<div
-													class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
-												>
-													{#if act.categoryName}
-														<span class="inline-flex items-center gap-1">
-															<CategoryIcon icon={act.categoryIcon} class="size-3 opacity-80" />
-															{act.categoryName}
-														</span>
-													{/if}
-													{#each act.tags as tag (tag.id)}
-														<span class="inline-flex items-center gap-0.5">
-															<Hash class="size-2.5 opacity-70" />{tag.name}
-														</span>
-													{/each}
-												</div>
-											</div>
-
-											<div class="flex shrink-0 items-center gap-1">
+										<div
+											{...props}
+											class="group -mx-2 flex items-center justify-between gap-2.5 px-2 py-2.5 transition-colors hover:bg-muted/20"
+										>
+											<div class="flex min-w-0 flex-1 items-start gap-2.5">
 												{#if act.isRunning}
 													<Button
+														type="button"
 														variant="destructive"
-														size="sm"
+														size="icon"
 														disabled={timerFlow.busy}
 														onclick={() => timerFlow.requestStopByActivityId(act.id, act.name)}
+														class="mt-0.5 shrink-0"
+														title="Stop timer"
+														aria-label="Stop timer"
 													>
 														<Square class="size-3 fill-current" />
-														Stop
 													</Button>
 												{:else}
 													<Button
-														variant="outline"
-														size="sm"
+														type="button"
+														variant="default"
+														size="icon"
 														disabled={timerFlow.busy}
 														onclick={() =>
 															timerFlow.requestStart({
@@ -888,23 +868,54 @@
 																focusLevel: act.focusLevel,
 																openTodos: act.openTodos
 															})}
+														class="mt-0.5 shrink-0"
+														title="Start timer"
+														aria-label="Start timer"
 													>
-														<Play class="size-3" />
-														Start
+														<Play class="size-3.5 fill-current" />
 													</Button>
 												{/if}
 
+												<div class="min-w-0 flex-1">
+													<div class="flex items-center gap-1.5">
+														<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+														<a
+															href="/activities/{act.id}"
+															class="truncate text-sm font-medium hover:underline"
+														>
+															{act.name}
+														</a>
+													</div>
+													<div
+														class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+													>
+														{#if act.categoryName}
+															<span class="inline-flex items-center gap-1">
+																<CategoryIcon icon={act.categoryIcon} class="size-3 opacity-80" />
+																{act.categoryName}
+															</span>
+														{/if}
+														{#each act.tags as tag (tag.id)}
+															<span class="inline-flex items-center gap-0.5">
+																<Hash class="size-2.5 opacity-70" />{tag.name}
+															</span>
+														{/each}
+													</div>
+												</div>
+											</div>
+
+											<div class="flex shrink-0 items-center">
 												<DropdownMenu.Root>
 													<DropdownMenu.Trigger>
 														{#snippet child({ props })}
 															<Button
 																{...props}
 																variant="ghost"
-																size="icon-sm"
-																class="size-7 text-muted-foreground"
+																size="icon"
+																class="text-muted-foreground transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100 lg:data-[state=open]:opacity-100"
 																aria-label={m.common_actions()}
 															>
-																<MoreHorizontal class="size-3.5" />
+																<MoreHorizontal class="size-4" />
 															</Button>
 														{/snippet}
 													</DropdownMenu.Trigger>
