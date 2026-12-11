@@ -25,6 +25,7 @@ export interface ActivityTodoView {
 	plannedDate: string | null;
 	timeSlot: TimeSlot;
 	preferredTime: string | null;
+	allowOverlap: boolean;
 	focusLevel: FocusLevel;
 	focusLevelOverride: FocusLevel | null;
 	trackedSeconds: number;
@@ -61,6 +62,7 @@ export async function listTodosForActivity(
 				plannedDate: activityTodos.plannedDate,
 				timeSlot: activityTodos.timeSlot,
 				preferredTime: activityTodos.preferredTime,
+				allowOverlap: activityTodos.allowOverlap,
 				focusLevelOverride: activityTodos.focusLevelOverride,
 				completedAt: activityTodos.completedAt,
 				createdAt: activityTodos.createdAt
@@ -114,6 +116,7 @@ export async function listTodosForActivity(
 		plannedDate: t.plannedDate,
 		timeSlot: t.timeSlot,
 		preferredTime: t.preferredTime,
+		allowOverlap: t.allowOverlap,
 		focusLevel: t.focusLevelOverride ?? t.activityFocus,
 		focusLevelOverride: t.focusLevelOverride,
 		trackedSeconds: secondsByTodo.get(t.id) ?? 0,
@@ -187,6 +190,7 @@ export async function listPlannedTodosForRange(params: {
 			plannedDate: activityTodos.plannedDate,
 			timeSlot: activityTodos.timeSlot,
 			preferredTime: activityTodos.preferredTime,
+			allowOverlap: activityTodos.allowOverlap,
 			focusLevelOverride: activityTodos.focusLevelOverride,
 			completedAt: activityTodos.completedAt,
 			createdAt: activityTodos.createdAt
@@ -236,6 +240,7 @@ export async function listPlannedTodosForRange(params: {
 		plannedDate: t.plannedDate,
 		timeSlot: t.timeSlot,
 		preferredTime: t.preferredTime,
+		allowOverlap: t.allowOverlap,
 		focusLevel: t.focusLevelOverride ?? t.activityFocus,
 		focusLevelOverride: t.focusLevelOverride,
 		trackedSeconds: secondsByTodo.get(t.id) ?? 0,
@@ -266,6 +271,7 @@ export async function listCompletedTodosInRange(
 			plannedDate: activityTodos.plannedDate,
 			timeSlot: activityTodos.timeSlot,
 			preferredTime: activityTodos.preferredTime,
+			allowOverlap: activityTodos.allowOverlap,
 			focusLevelOverride: activityTodos.focusLevelOverride,
 			completedAt: activityTodos.completedAt,
 			createdAt: activityTodos.createdAt
@@ -319,6 +325,7 @@ export async function listCompletedTodosInRange(
 		plannedDate: t.plannedDate,
 		timeSlot: t.timeSlot,
 		preferredTime: t.preferredTime,
+		allowOverlap: t.allowOverlap,
 		focusLevel: t.focusLevelOverride ?? t.activityFocus,
 		focusLevelOverride: t.focusLevelOverride,
 		trackedSeconds: secondsByTodo.get(t.id) ?? 0,
@@ -474,6 +481,7 @@ export async function listUnscheduledOpenTodos(userId: string): Promise<Activity
 			plannedDate: activityTodos.plannedDate,
 			timeSlot: activityTodos.timeSlot,
 			preferredTime: activityTodos.preferredTime,
+			allowOverlap: activityTodos.allowOverlap,
 			focusLevelOverride: activityTodos.focusLevelOverride,
 			completedAt: activityTodos.completedAt,
 			createdAt: activityTodos.createdAt
@@ -506,6 +514,7 @@ export async function listUnscheduledOpenTodos(userId: string): Promise<Activity
 		plannedDate: t.plannedDate,
 		timeSlot: t.timeSlot,
 		preferredTime: t.preferredTime,
+		allowOverlap: t.allowOverlap,
 		focusLevel: t.focusLevelOverride ?? t.activityFocus,
 		focusLevelOverride: t.focusLevelOverride,
 		trackedSeconds: 0,
@@ -582,6 +591,7 @@ export async function getTodoDetails(
 			plannedDate: activityTodos.plannedDate,
 			timeSlot: activityTodos.timeSlot,
 			preferredTime: activityTodos.preferredTime,
+			allowOverlap: activityTodos.allowOverlap,
 			focusLevelOverride: activityTodos.focusLevelOverride,
 			completedAt: activityTodos.completedAt,
 			createdAt: activityTodos.createdAt
@@ -639,6 +649,7 @@ export async function getTodoDetails(
 			plannedDate: row.plannedDate,
 			timeSlot: row.timeSlot,
 			preferredTime: row.preferredTime,
+			allowOverlap: row.allowOverlap,
 			focusLevel: row.focusLevelOverride ?? row.activityFocus,
 			focusLevelOverride: row.focusLevelOverride,
 			trackedSeconds,

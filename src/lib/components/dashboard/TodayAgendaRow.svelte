@@ -6,6 +6,7 @@
 	import Timer from '@lucide/svelte/icons/timer';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Layers from '@lucide/svelte/icons/layers';
+	import Layers2 from '@lucide/svelte/icons/layers-2';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import CalendarArrowUp from '@lucide/svelte/icons/calendar-arrow-up';
@@ -46,6 +47,7 @@
 		onMoveDown?: (item: TodayAgendaItem) => void;
 		onStartSwap?: (item: TodayAgendaItem) => void;
 		onSwapWith?: (item: TodayAgendaItem) => void;
+		onToggleAllowOverlap?: (item: TodayAgendaItem) => void;
 		onCompleteItem: (item: TodayAgendaItem) => void;
 		onLogDuration: (item: TodayAgendaItem) => void;
 		onOpenRoutineTimer: (item: TodayAgendaItem) => void;
@@ -71,6 +73,7 @@
 		onMoveDown,
 		onStartSwap,
 		onSwapWith,
+		onToggleAllowOverlap,
 		onCompleteItem,
 		onLogDuration,
 		onOpenRoutineTimer,
@@ -336,6 +339,15 @@
 								{#if item.estimatedMinutes}
 									<span class="tabular-nums">~{item.estimatedMinutes}m</span>
 								{/if}
+								{#if item.allowOverlap}
+									<span
+										class="inline-flex items-center gap-0.5 text-muted-foreground"
+										title={m.schedule_parallel_tooltip()}
+									>
+										<Layers2 class="size-3 opacity-80" />
+										{m.schedule_parallel_badge()}
+									</span>
+								{/if}
 								{#if item.trackedSeconds > 0}
 									<span class="text-foreground tabular-nums">
 										{m.todos_tracked_duration({ duration: formatDuration(item.trackedSeconds) })}
@@ -490,6 +502,14 @@
 										</DropdownMenu.Shortcut>
 									</DropdownMenu.Item>
 								{/if}
+								{#if onToggleAllowOverlap}
+									<DropdownMenu.Item onclick={() => onToggleAllowOverlap(item)}>
+										<Layers2 class="size-4" />
+										{item.allowOverlap
+											? m.schedule_allow_overlap_disable()
+											: m.schedule_allow_overlap_enable()}
+									</DropdownMenu.Item>
+								{/if}
 								<DropdownMenu.Item onclick={() => onPostponeTomorrow(item)}>
 									<CalendarArrowUp class="size-4" />
 									{m.routines_postpone_tomorrow()}
@@ -628,6 +648,12 @@
 				<ContextMenu.Shortcut>
 					<ShortcutHint id="today.swap" variant="menu" />
 				</ContextMenu.Shortcut>
+			</ContextMenu.Item>
+		{/if}
+		{#if onToggleAllowOverlap}
+			<ContextMenu.Item onclick={() => onToggleAllowOverlap(item)}>
+				<Layers2 class="size-4" />
+				{item.allowOverlap ? m.schedule_allow_overlap_disable() : m.schedule_allow_overlap_enable()}
 			</ContextMenu.Item>
 		{/if}
 		<ContextMenu.Item onclick={() => onPostponeTomorrow(item)}>

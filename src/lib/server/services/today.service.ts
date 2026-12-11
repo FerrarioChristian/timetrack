@@ -59,6 +59,7 @@ export interface TodayAgendaItem {
 	dayOffsetMinutes: number | null;
 	isAfterMidnight: boolean;
 	timeSlot: TimeSlot;
+	allowOverlap: boolean;
 	title: string;
 	subtitle: string | null;
 	categoryId: string | null;
@@ -92,6 +93,7 @@ export interface TodayPlanItemView {
 	itemType: DailyPlanType;
 	plannedMinutes: number | null;
 	startTime: string | null;
+	allowOverlap: boolean;
 	completed: boolean;
 	activityId: string | null;
 	activityName: string | null;
@@ -224,6 +226,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 				itemType: dailyPlanItems.itemType,
 				plannedMinutes: dailyPlanItems.plannedMinutes,
 				startTime: dailyPlanItems.startTime,
+				allowOverlap: dailyPlanItems.allowOverlap,
 				completed: dailyPlanItems.completed,
 				activityId: dailyPlanItems.activityId,
 				activityName: activities.name,
@@ -308,6 +311,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 		itemType: p.itemType,
 		plannedMinutes: p.plannedMinutes,
 		startTime: p.startTime,
+		allowOverlap: p.allowOverlap,
 		completed: p.completed,
 		activityId: p.activityId,
 		activityName: p.activityName,
@@ -428,6 +432,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, timelineRolloverMinutes) : null,
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, timelineRolloverMinutes) : false,
 			timeSlot: r.timeSlot,
+			allowOverlap: r.allowOverlap,
 			title: r.name,
 			subtitle: r.activityName,
 			categoryId: r.categoryId,
@@ -470,6 +475,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, timelineRolloverMinutes) : null,
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, timelineRolloverMinutes) : false,
 			timeSlot: t.timeSlot,
+			allowOverlap: t.allowOverlap,
 			title: t.title,
 			subtitle: t.activityName,
 			categoryId: activityCategoryMap.get(t.activityId) ?? null,
@@ -506,6 +512,7 @@ export async function getTodayCommandCenter(user: SessionUser): Promise<TodayCom
 			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, timelineRolloverMinutes) : null,
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, timelineRolloverMinutes) : false,
 			timeSlot: 'FLEXIBLE',
+			allowOverlap: p.allowOverlap,
 			title: p.itemType === 'WORK_TARGET' && p.activityName ? p.activityName : p.title,
 			subtitle: p.itemType === 'WORK_TARGET' ? 'Activity Block' : 'Event',
 			categoryId: p.categoryId,

@@ -37,7 +37,7 @@
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
-	import { applyScheduleChanges } from '#lib/utils/schedule-actions.js';
+	import { applyScheduleChanges, toggleItemAllowOverlap } from '#lib/utils/schedule-actions.js';
 	import {
 		computeAdjacentSwapSchedule,
 		computeDirectSwapSchedule,
@@ -205,7 +205,8 @@
 			title: item.title,
 			time: item.time,
 			estimatedMinutes: item.estimatedMinutes,
-			isFixedByDefault: item.kind === 'PLAN' && item.planType === 'EVENT'
+			isFixedByDefault: item.kind === 'PLAN' && item.planType === 'EVENT',
+			allowOverlap: item.allowOverlap
 		};
 	}
 
@@ -265,6 +266,12 @@
 			changes,
 			m.schedule_cascaded_toast({ count: String(changes.length) })
 		);
+	}
+
+	async function handleToggleAllowOverlap(item: TomorrowPlanItem) {
+		const s = toSchedulable(item);
+		if (!s) return;
+		await toggleItemAllowOverlap(s.kind, s.entityId, !item.allowOverlap);
 	}
 
 	function canReorderSelected(direction: -1 | 1): boolean {
@@ -893,6 +900,7 @@
 									swapModeActive={swapSource !== null}
 									onStartSwap={(target) => (swapSource = target)}
 									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									canMoveUp={schedIdx > 0}
 									canMoveDown={schedIdx < filteredScheduled.length - 1}
 									onMoveUp={(i) => handleMoveScheduled(i, -1)}
@@ -937,6 +945,7 @@
 									swapModeActive={swapSource !== null}
 									onStartSwap={(target) => (swapSource = target)}
 									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									snapAfterTime={getSnapAfterTimeForItem(item)}
 									canMoveUp={reorderIdx > 0}
 									canMoveDown={reorderIdx >= 0 && reorderIdx < reorderableFlexible.length - 1}

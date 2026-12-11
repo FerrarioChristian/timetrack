@@ -42,7 +42,7 @@
 	import { formatLocalizedDate } from '#lib/utils/i18n.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { postFormAction, postJson, toastWithUndo } from '#lib/utils/toast.js';
-	import { applyScheduleChanges } from '#lib/utils/schedule-actions.js';
+	import { applyScheduleChanges, toggleItemAllowOverlap } from '#lib/utils/schedule-actions.js';
 	import {
 		computeAdjacentSwapSchedule,
 		computeDirectSwapSchedule,
@@ -228,7 +228,8 @@
 			title: item.title,
 			time: item.time,
 			estimatedMinutes: item.estimatedMinutes,
-			isFixedByDefault: item.kind === 'PLAN' && !item.activityId
+			isFixedByDefault: item.kind === 'PLAN' && !item.activityId,
+			allowOverlap: item.allowOverlap
 		};
 	}
 
@@ -288,6 +289,12 @@
 			changes,
 			m.schedule_cascaded_toast({ count: String(changes.length) })
 		);
+	}
+
+	async function handleToggleAllowOverlap(item: TodayAgendaItem) {
+		const s = toSchedulable(item);
+		if (!s) return;
+		await toggleItemAllowOverlap(s.kind, s.entityId, !item.allowOverlap);
 	}
 
 	const agendaNav = createListNavigation({
@@ -891,6 +898,7 @@
 									onMoveDown={(i) => handleMoveScheduled(i, 1)}
 									onStartSwap={(target) => (swapSource = target)}
 									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}
@@ -928,6 +936,7 @@
 									swapModeActive={swapSource !== null}
 									onStartSwap={(target) => (swapSource = target)}
 									onSwapWith={handleCompleteSwap}
+									onToggleAllowOverlap={handleToggleAllowOverlap}
 									onCompleteItem={handleCompleteItem}
 									onLogDuration={handleOpenLogDuration}
 									onOpenRoutineTimer={handleOpenRoutineTimer}

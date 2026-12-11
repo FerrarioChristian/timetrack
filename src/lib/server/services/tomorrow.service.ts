@@ -41,6 +41,7 @@ export interface TomorrowPlanItem {
 	dayOffsetMinutes: number | null;
 	isAfterMidnight: boolean;
 	timeSlot: TimeSlot;
+	allowOverlap: boolean;
 	sortOrder: number;
 	title: string;
 	subtitle: string | null;
@@ -181,6 +182,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 				itemType: dailyPlanItems.itemType,
 				plannedMinutes: dailyPlanItems.plannedMinutes,
 				startTime: dailyPlanItems.startTime,
+				allowOverlap: dailyPlanItems.allowOverlap,
 				completed: dailyPlanItems.completed,
 				sortOrder: dailyPlanItems.sortOrder,
 				activityId: dailyPlanItems.activityId,
@@ -290,6 +292,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, rollover) : null,
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, rollover) : false,
 			timeSlot: r.timeSlot,
+			allowOverlap: r.allowOverlap,
 			sortOrder: 1000,
 			title: r.name,
 			subtitle: r.activityName,
@@ -335,6 +338,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, rollover) : null,
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, rollover) : false,
 			timeSlot: t.timeSlot,
+			allowOverlap: t.allowOverlap,
 			sortOrder: idx,
 			title: t.title,
 			subtitle: t.activityName,
@@ -381,6 +385,7 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			dayOffsetMinutes: time ? getDayCycleOffsetMinutes(time, rollover) : null,
 			isAfterMidnight: time ? isAfterMidnightInDayCycle(time, rollover) : false,
 			timeSlot: 'FLEXIBLE',
+			allowOverlap: p.allowOverlap,
 			sortOrder: p.sortOrder,
 			title: p.itemType === 'WORK_TARGET' && p.activityName ? p.activityName : p.title,
 			subtitle: p.itemType === 'WORK_TARGET' ? 'Activity Block' : 'Event',
@@ -414,7 +419,8 @@ export async function getTomorrowPlannerData(user: SessionUser): Promise<Tomorro
 			id: item.id,
 			title: item.title,
 			time: item.time!,
-			estimatedMinutes: item.estimatedMinutes
+			estimatedMinutes: item.estimatedMinutes,
+			allowOverlap: item.allowOverlap
 		})),
 		rollover
 	);

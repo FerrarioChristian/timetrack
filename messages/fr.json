@@ -1116,5 +1116,9 @@
 	"schedule_reflow_desc_tomorrow": "Replanifier les tâches prévues demain à partir d’une heure.",
 	"schedule_reflow_start_label": "Commencer à",
 	"schedule_reflow_apply": "Appliquer le planning",
-	"schedule_reflow_no_changes": "Toutes les tâches sont déjà alignées."
+	"schedule_reflow_no_changes": "Toutes les tâches sont déjà alignées.",
+	"schedule_allow_overlap_enable": "Autoriser le chevauchement (parallèle)",
+	"schedule_allow_overlap_disable": "Interdire le chevauchement",
+	"schedule_parallel_badge": "Parallèle",
+	"schedule_parallel_tooltip": "Chevauchement intentionnel autorisé"
 }

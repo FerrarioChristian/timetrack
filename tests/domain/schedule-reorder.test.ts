@@ -7,6 +7,7 @@ import {
 	getCascadeCandidates,
 	type SchedulableItem
 } from '../../src/lib/domain/schedule-reorder.js';
+import { detectTimeBlockOverlaps } from '../../src/lib/server/domain/planner.js';
 
 function makeItem(
 	id: string,
@@ -167,6 +168,41 @@ describe('schedule-reorder domain algorithms', () => {
 		expect(rippleChanges.map((c) => [c.rowId, c.newTime])).toEqual([
 			['todo:late1', '16:30'],
 			['todo:late2', '18:00']
+		]);
+	});
+
+	test('allowOverlap tasks move as a parallel cluster and do not trigger overlap warnings', () => {
+		const camomilla: SchedulableItem = {
+			...makeItem('camomilla', '22:00', 15, 'ROUTINE'),
+			allowOverlap: true
+		};
+		const planTomorrow = makeItem('plan', '22:00', 20, 'ROUTINE');
+		const sleep = makeItem('sleep', '22:20', 10, 'ROUTINE');
+
+		// No overlap warning when one item has allowOverlap = true
+		const overlaps = detectTimeBlockOverlaps(
+			[
+				{ id: '1', title: 'Camomilla', time: '22:00', estimatedMinutes: 15, allowOverlap: true },
+				{
+					id: '2',
+					title: 'Plan tomorrow',
+					time: '22:00',
+					estimatedMinutes: 20,
+					allowOverlap: false
+				}
+			],
+			0
+		);
+		expect(overlaps.size).toBe(0);
+
+		// Reflowing from 22:30 keeps Camomilla & Plan tomorrow synced at 22:30, and places sleep at 22:50 (max(15,20)=20m)
+		const changes = computeDayReflowSchedule([camomilla, planTomorrow, sleep], '22:30', {
+			mode: 'pack'
+		});
+		expect(changes.map((c) => [c.rowId, c.newTime])).toEqual([
+			['routine:camomilla', '22:30'],
+			['routine:plan', '22:30'],
+			['routine:sleep', '22:50']
 		]);
 	});
 });

@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Layers from '@lucide/svelte/icons/layers';
+	import Layers2 from '@lucide/svelte/icons/layers-2';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
@@ -40,6 +41,7 @@
 		swapModeActive?: boolean;
 		onStartSwap?: (item: TomorrowPlanItem) => void;
 		onSwapWith?: (item: TomorrowPlanItem) => void;
+		onToggleAllowOverlap?: (item: TomorrowPlanItem) => void;
 		snapAfterTime?: string | null;
 		canMoveUp?: boolean;
 		canMoveDown?: boolean;
@@ -65,6 +67,7 @@
 		swapModeActive = false,
 		onStartSwap,
 		onSwapWith,
+		onToggleAllowOverlap,
 		snapAfterTime = null,
 		canMoveUp = false,
 		canMoveDown = false,
@@ -243,6 +246,15 @@
 								{#if !showTimeColumn && item.timeSlot !== 'FLEXIBLE'}
 									<span>{getTimeSlotMeta(item.timeSlot).label}</span>
 								{/if}
+								{#if item.allowOverlap}
+									<span
+										class="inline-flex items-center gap-0.5 text-muted-foreground"
+										title={m.schedule_parallel_tooltip()}
+									>
+										<Layers2 class="size-3 opacity-80" />
+										{m.schedule_parallel_badge()}
+									</span>
+								{/if}
 								{#each item.tags as tag (tag.id)}
 									<span class="inline-flex items-center gap-0.5">
 										<Hash class="size-2.5 opacity-70" />{tag.name}
@@ -333,6 +345,14 @@
 										<DropdownMenu.Shortcut>
 											<ShortcutHint id="tomorrow.swap" variant="menu" />
 										</DropdownMenu.Shortcut>
+									</DropdownMenu.Item>
+								{/if}
+								{#if onToggleAllowOverlap}
+									<DropdownMenu.Item onclick={() => onToggleAllowOverlap(item)}>
+										<Layers2 class="size-4" />
+										{item.allowOverlap
+											? m.schedule_allow_overlap_disable()
+											: m.schedule_allow_overlap_enable()}
 									</DropdownMenu.Item>
 								{/if}
 								<DropdownMenu.Item onclick={() => onEditEstimate(item)}>
@@ -427,6 +447,12 @@
 				<ContextMenu.Shortcut>
 					<ShortcutHint id="tomorrow.swap" variant="menu" />
 				</ContextMenu.Shortcut>
+			</ContextMenu.Item>
+		{/if}
+		{#if onToggleAllowOverlap}
+			<ContextMenu.Item onclick={() => onToggleAllowOverlap(item)}>
+				<Layers2 class="size-4" />
+				{item.allowOverlap ? m.schedule_allow_overlap_disable() : m.schedule_allow_overlap_enable()}
 			</ContextMenu.Item>
 		{/if}
 		<ContextMenu.Item onclick={() => onEditEstimate(item)}>

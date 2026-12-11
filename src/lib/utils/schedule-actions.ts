@@ -1,8 +1,26 @@
 import { invalidateAll } from '$app/navigation';
 import { toast } from 'svelte-sonner';
-import type { ScheduleTimeChange } from '#lib/domain/schedule-reorder.js';
+import type { ScheduleItemKind, ScheduleTimeChange } from '#lib/domain/schedule-reorder.js';
 import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 import * as m from '#lib/paraglide/messages.js';
+
+export async function toggleItemAllowOverlap(
+	kind: ScheduleItemKind,
+	id: string,
+	allowOverlap: boolean
+): Promise<boolean> {
+	const res = await fetch('/api/planner/allow-overlap', {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ kind, id, allowOverlap })
+	});
+	if (!res.ok) {
+		toast.error(m.schedule_update_failed());
+		return false;
+	}
+	await invalidateAll();
+	return true;
+}
 
 export async function applyScheduleChanges(
 	changes: readonly ScheduleTimeChange[],

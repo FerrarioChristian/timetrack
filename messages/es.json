@@ -1116,5 +1116,9 @@
 	"schedule_reflow_desc_tomorrow": "Reprograma las tareas planificadas de mañana desde una hora elegida.",
 	"schedule_reflow_start_label": "Empezar desde",
 	"schedule_reflow_apply": "Aplicar horario",
-	"schedule_reflow_no_changes": "Todas las tareas ya están alineadas."
+	"schedule_reflow_no_changes": "Todas las tareas ya están alineadas.",
+	"schedule_allow_overlap_enable": "Permitir solapamiento (paralelo)",
+	"schedule_allow_overlap_disable": "Desactivar solapamiento",
+	"schedule_parallel_badge": "Paralelo",
+	"schedule_parallel_tooltip": "Solapamiento intencional permitido"
 }

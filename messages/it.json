@@ -1116,5 +1116,9 @@
 	"schedule_reflow_desc_tomorrow": "Riprogramma i task schedulati di domani a partire da un orario.",
 	"schedule_reflow_start_label": "Inizia dalle",
 	"schedule_reflow_apply": "Applica orari",
-	"schedule_reflow_no_changes": "Tutti i task sono già allineati."
+	"schedule_reflow_no_changes": "Tutti i task sono già allineati.",
+	"schedule_allow_overlap_enable": "Consenti sovrapposizione (parallelo)",
+	"schedule_allow_overlap_disable": "Disattiva sovrapposizione",
+	"schedule_parallel_badge": "Parallelo",
+	"schedule_parallel_tooltip": "Sovrapposizione intenzionale consentita"
 }

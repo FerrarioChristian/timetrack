@@ -8,6 +8,7 @@ export interface SchedulableItem {
 	time: string | null;
 	estimatedMinutes: number | null;
 	isFixedByDefault?: boolean;
+	allowOverlap?: boolean;
 }
 
 export interface ScheduleTimeChange {
@@ -76,12 +77,98 @@ export function getCascadeCandidates(
 		);
 }
 
+interface MovableEntry {
+	item: SchedulableItem;
+	origStart: number;
+	dur: number;
+}
+
+interface MovableCluster {
+	entries: MovableEntry[];
+	origStart: number;
+	effectiveDur: number;
+	allAllowOverlap: boolean;
+}
+
+function groupIntoParallelClusters(movable: readonly MovableEntry[]): MovableCluster[] {
+	const clusters: MovableCluster[] = [];
+	for (const entry of movable) {
+		const prev = clusters[clusters.length - 1];
+		if (
+			prev &&
+			prev.origStart === entry.origStart &&
+			(prev.entries.some((e) => e.item.allowOverlap) || Boolean(entry.item.allowOverlap))
+		) {
+			prev.entries.push(entry);
+			prev.effectiveDur = Math.max(prev.effectiveDur, entry.dur);
+			prev.allAllowOverlap = prev.allAllowOverlap && Boolean(entry.item.allowOverlap);
+		} else {
+			clusters.push({
+				entries: [entry],
+				origStart: entry.origStart,
+				effectiveDur: entry.dur,
+				allAllowOverlap: Boolean(entry.item.allowOverlap)
+			});
+		}
+	}
+	return clusters;
+}
+
+function placeMovableClusters(
+	movable: readonly MovableEntry[],
+	fixedIntervals: ReadonlyArray<{ start: number; end: number; allowOverlap: boolean }>,
+	initialCursor: number,
+	mode: 'ripple' | 'pack'
+): ScheduleTimeChange[] {
+	const clusters = groupIntoParallelClusters(movable);
+	const changes: ScheduleTimeChange[] = [];
+	let cursor = initialCursor;
+
+	for (const cluster of clusters) {
+		let start = mode === 'pack' ? cursor : Math.max(cluster.origStart, cursor);
+
+		if (!cluster.allAllowOverlap) {
+			let adjusted = true;
+			while (adjusted) {
+				adjusted = false;
+				for (const anchor of fixedIntervals) {
+					if (anchor.allowOverlap) continue;
+					if (start < anchor.end && anchor.start < start + cluster.effectiveDur) {
+						start = anchor.end;
+						adjusted = true;
+						break;
+					}
+				}
+			}
+		}
+
+		cursor = Math.max(cursor, start + cluster.effectiveDur);
+		const nextHm = formatMinutesToHm(start);
+		for (const entry of cluster.entries) {
+			if (nextHm !== entry.item.time) {
+				changes.push({
+					rowId: entry.item.rowId,
+					kind: entry.item.kind,
+					entityId: entry.item.entityId,
+					title: entry.item.title,
+					previousTime: entry.item.time,
+					newTime: nextHm
+				});
+			}
+		}
+	}
+
+	return changes;
+}
+
 /**
  * Computes time updates when moving `targetRowId` to `newTime` and cascading subsequent
  * movable items around any fixed anchors (`fixedRowIds`).
  *
  * In `ripple` mode (default), items are pushed only when they overlap the preceding block,
  * stopping naturally at free buffer gaps. In `pack` mode, movable items are packed back-to-back.
+ * Items sharing the same start time where at least one has `allowOverlap` move together as a
+ * parallel cluster using `max(duration)` instead of summing durations.
  */
 export function computeCascadeSchedule(
 	items: readonly SchedulableItem[],
@@ -95,7 +182,7 @@ export function computeCascadeSchedule(
 
 	const targetStart = toDayCycleOffset(newTime, rolloverMinutes);
 	const targetDur = getEffectiveDurationMinutes(target.estimatedMinutes);
-	const targetEnd = targetStart + targetDur;
+	const targetEnd = target.allowOverlap ? targetStart : targetStart + targetDur;
 
 	const changes: ScheduleTimeChange[] = [];
 	if (target.time !== newTime) {
@@ -112,14 +199,18 @@ export function computeCascadeSchedule(
 	const candidates = getCascadeCandidates(items, targetRowId, newTime, rolloverMinutes);
 	if (candidates.length === 0) return changes;
 
-	const fixedIntervals: Array<{ start: number; end: number }> = [];
-	const movable: Array<{ item: SchedulableItem; origStart: number; dur: number }> = [];
+	const fixedIntervals: Array<{ start: number; end: number; allowOverlap: boolean }> = [];
+	const movable: MovableEntry[] = [];
 
 	for (const item of candidates) {
 		const origStart = toDayCycleOffset(item.time!, rolloverMinutes);
 		const dur = getEffectiveDurationMinutes(item.estimatedMinutes);
 		if (fixedRowIds.has(item.rowId)) {
-			fixedIntervals.push({ start: origStart, end: origStart + dur });
+			fixedIntervals.push({
+				start: origStart,
+				end: origStart + dur,
+				allowOverlap: Boolean(item.allowOverlap)
+			});
 		} else {
 			movable.push({ item, origStart, dur });
 		}
@@ -127,38 +218,7 @@ export function computeCascadeSchedule(
 
 	fixedIntervals.sort((a, b) => a.start - b.start);
 
-	let cursor = targetEnd;
-
-	for (const entry of movable) {
-		let start = mode === 'pack' ? cursor : Math.max(entry.origStart, cursor);
-
-		// Jump cleanly past any fixed anchor that overlaps [start, start + dur)
-		let adjusted = true;
-		while (adjusted) {
-			adjusted = false;
-			for (const anchor of fixedIntervals) {
-				if (start < anchor.end && anchor.start < start + entry.dur) {
-					start = anchor.end;
-					adjusted = true;
-					break;
-				}
-			}
-		}
-
-		cursor = start + entry.dur;
-		const nextHm = formatMinutesToHm(start);
-		if (nextHm !== entry.item.time) {
-			changes.push({
-				rowId: entry.item.rowId,
-				kind: entry.item.kind,
-				entityId: entry.item.entityId,
-				title: entry.item.title,
-				previousTime: entry.item.time,
-				newTime: nextHm
-			});
-		}
-	}
-
+	changes.push(...placeMovableClusters(movable, fixedIntervals, targetEnd, mode));
 	return changes;
 }
 
@@ -190,14 +250,18 @@ export function computeDayReflowSchedule(
 
 	if (scheduled.length === 0) return [];
 
-	const fixedIntervals: Array<{ start: number; end: number }> = [];
-	const movable: Array<{ item: SchedulableItem; origStart: number; dur: number }> = [];
+	const fixedIntervals: Array<{ start: number; end: number; allowOverlap: boolean }> = [];
+	const movable: MovableEntry[] = [];
 
 	for (const item of scheduled) {
 		const origStart = toDayCycleOffset(item.time!, rolloverMinutes);
 		const dur = getEffectiveDurationMinutes(item.estimatedMinutes);
 		if (fixedRowIds.has(item.rowId)) {
-			fixedIntervals.push({ start: origStart, end: origStart + dur });
+			fixedIntervals.push({
+				start: origStart,
+				end: origStart + dur,
+				allowOverlap: Boolean(item.allowOverlap)
+			});
 		} else {
 			movable.push({ item, origStart, dur });
 		}
@@ -205,39 +269,7 @@ export function computeDayReflowSchedule(
 
 	fixedIntervals.sort((a, b) => a.start - b.start);
 
-	const changes: ScheduleTimeChange[] = [];
-	let cursor = anchorStart;
-
-	for (const entry of movable) {
-		let start = mode === 'pack' ? cursor : Math.max(entry.origStart, cursor);
-
-		let adjusted = true;
-		while (adjusted) {
-			adjusted = false;
-			for (const anchor of fixedIntervals) {
-				if (start < anchor.end && anchor.start < start + entry.dur) {
-					start = anchor.end;
-					adjusted = true;
-					break;
-				}
-			}
-		}
-
-		cursor = start + entry.dur;
-		const nextHm = formatMinutesToHm(start);
-		if (nextHm !== entry.item.time) {
-			changes.push({
-				rowId: entry.item.rowId,
-				kind: entry.item.kind,
-				entityId: entry.item.entityId,
-				title: entry.item.title,
-				previousTime: entry.item.time,
-				newTime: nextHm
-			});
-		}
-	}
-
-	return changes;
+	return placeMovableClusters(movable, fixedIntervals, anchorStart, mode);
 }
 
 /**
