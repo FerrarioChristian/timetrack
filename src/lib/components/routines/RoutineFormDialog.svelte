@@ -40,15 +40,15 @@
 		onClose: () => void;
 	}
 
-	const WEEKDAYS = [
-		{ id: 1, label: 'Mon' },
-		{ id: 2, label: 'Tue' },
-		{ id: 3, label: 'Wed' },
-		{ id: 4, label: 'Thu' },
-		{ id: 5, label: 'Fri' },
-		{ id: 6, label: 'Sat' },
-		{ id: 7, label: 'Sun' }
-	];
+	const WEEKDAYS = $derived([
+		{ id: 1, label: m.calendar_day_mon() },
+		{ id: 2, label: m.calendar_day_tue() },
+		{ id: 3, label: m.calendar_day_wed() },
+		{ id: 4, label: m.calendar_day_thu() },
+		{ id: 5, label: m.calendar_day_fri() },
+		{ id: 6, label: m.calendar_day_sat() },
+		{ id: 7, label: m.calendar_day_sun() }
+	]);
 
 	let {
 		open = $bindable(),
@@ -93,7 +93,7 @@
 		{
 			value: '__auto__',
 			label: inheritedGroupCategory?.categoryName
-				? `Auto (from group: ${inheritedGroupCategory.categoryName})`
+				? m.routines_auto_group_category({ name: inheritedGroupCategory.categoryName })
 				: m.common_uncategorized(),
 			dotClass: inheritedGroupCategory?.categoryName
 				? getCategoryColor(inheritedGroupCategory.categoryColor).dotClass
@@ -230,10 +230,10 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast(editing ? 'Routine updated' : 'Routine created');
+						toast(editing ? m.routines_updated_toast() : m.routines_created_toast());
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save routine'));
+						toast.error(String(result.data?.error ?? m.routines_save_error()));
 					}
 					await update();
 				};
@@ -259,7 +259,7 @@
 					required
 					maxlength={120}
 					bind:value={name}
-					placeholder="Clean Bathroom (Core)"
+					placeholder={m.routines_name_placeholder()}
 				/>
 			</div>
 
@@ -271,7 +271,7 @@
 						bind:value={categoryId}
 						options={categoryOptions}
 						placeholder={m.common_uncategorized()}
-						searchPlaceholder="Search categories..."
+						searchPlaceholder={m.filter_search_categories()}
 						class="w-full"
 					/>
 				</div>
@@ -295,7 +295,7 @@
 					<Label for="rt-group">
 						{m.routines_session_group()} ({m.common_optional()})
 					</Label>
-					<span class="text-xs text-muted-foreground">0, 1 or multiple</span>
+					<span class="text-xs text-muted-foreground">{m.routines_groups_multi_hint()}</span>
 				</div>
 
 				{#if selectedGroups.length > 0}
@@ -311,7 +311,7 @@
 									type="button"
 									onclick={() => removeGroup(grp.id)}
 									class="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-									aria-label={`Remove from ${grp.name}`}
+									aria-label={m.routines_remove_from_group_aria({ name: grp.name })}
 								>
 									<X class="size-3" />
 								</button>
@@ -320,7 +320,7 @@
 					</div>
 				{:else}
 					<p class="text-xs text-muted-foreground">
-						Standalone routine — appears on its own without a session group.
+						{m.routines_standalone_hint()}
 					</p>
 				{/if}
 
@@ -328,8 +328,10 @@
 					id="rt-group"
 					bind:value={groupPickerValue}
 					options={addGroupOptions}
-					placeholder={selectedGroups.length > 0 ? 'Add another group...' : 'Add to a group...'}
-					searchPlaceholder="Search groups..."
+					placeholder={selectedGroups.length > 0
+						? m.routines_add_another_group()
+						: m.routines_add_to_group()}
+					searchPlaceholder={m.filter_search_groups()}
 					class="w-full"
 					onValueChange={handlePickGroup}
 				/>
@@ -341,7 +343,7 @@
 							name="newGroupName"
 							maxlength={80}
 							bind:value={newGroupName}
-							placeholder="New group name (e.g. House — Bathroom)"
+							placeholder={m.routines_new_group_placeholder()}
 						/>
 						<Button
 							type="button"
@@ -351,7 +353,7 @@
 								showNewGroupInput = false;
 								newGroupName = '';
 							}}
-							aria-label="Cancel new group"
+							aria-label={m.routines_cancel_new_group_aria()}
 						>
 							<X class="size-4" />
 						</Button>
@@ -402,14 +404,14 @@
 						id="rt-time"
 						name="preferredTime"
 						bind:value={preferredTime}
-						placeholder="Optional"
+						placeholder={m.common_optional()}
 						class="w-full"
 					/>
 				</div>
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="rt-tags">Tags ({m.common_optional()})</Label>
+				<Label for="rt-tags">{m.activities_tags_optional({ optional: m.common_optional() })}</Label>
 				<TagPicker
 					id="rt-tags"
 					name="tagNames"
@@ -582,12 +584,11 @@
 					bind:value={activityId}
 					options={activityOptions}
 					placeholder={m.common_none()}
-					searchPlaceholder="Search activities..."
+					searchPlaceholder={m.tomorrow_search_activities()}
 					class="w-full"
 				/>
 				<p class="text-xs text-muted-foreground">
-					Routines count in Statistics and Goals automatically; link an activity only if you also
-					want timed runs listed inside that project.
+					{m.routines_linked_activity_hint()}
 				</p>
 			</div>
 

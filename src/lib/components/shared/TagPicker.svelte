@@ -149,17 +149,17 @@
 								class="inline-flex items-center gap-1.5 text-sm font-medium text-foreground hover:underline"
 							>
 								<Plus class="size-3.5" />
-								Create tag "#{normalizedQuery}"
+								{m.picker_create_tag({ name: normalizedQuery })}
 							</button>
 						{:else}
-							Type a name to create a new tag.
+							{m.picker_type_tag_hint()}
 						{/if}
 					</Command.Empty>
 					<Command.Group>
 						{#if canCreateNew}
 							<Command.Item value={`__create__:${normalizedQuery}`} onSelect={createAndAdd}>
 								<Plus class="size-3.5 text-muted-foreground" />
-								<span>Create tag <strong>#{normalizedQuery}</strong></span>
+								<span>{m.picker_create_tag_prefix()} <strong>#{normalizedQuery}</strong></span>
 							</Command.Item>
 						{/if}
 						{#each availableTags as tag (tag.id)}

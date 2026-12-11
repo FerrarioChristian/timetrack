@@ -76,7 +76,7 @@
 										type="button"
 										onclick={() => pomodoro.openForActivity(s.activityId!, s.activityName)}
 										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
-										title="Open Pomodoro countdown"
+										title={m.timer_open_pomodoro()}
 									>
 										<Timer class="size-3" />
 										{pomoRem > 0
@@ -124,7 +124,7 @@
 									type="button"
 									onclick={() => routineTimer.openActiveById(rt.routineId)}
 									class="truncate text-left text-sm font-medium hover:underline"
-									title="Open routine timer"
+									title={m.timer_open_routine()}
 								>
 									{rt.routineName}
 								</button>
@@ -150,7 +150,7 @@
 										type="button"
 										onclick={() => routineTimer.openActiveById(rt.routineId)}
 										class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-1.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums hover:bg-amber-500/25 dark:text-amber-300"
-										title="Open routine countdown"
+										title={m.timer_open_routine_countdown()}
 									>
 										<Timer class="size-3" />
 										{status === 'completed'
@@ -186,8 +186,8 @@
 								class="text-muted-foreground hover:text-destructive"
 								disabled={routineTimer.busyRoutineId === rt.routineId}
 								onclick={() => routineTimer.discard(rt.routineId)}
-								title="Discard timer"
-								aria-label="Discard timer"
+								title={m.timer_discard()}
+								aria-label={m.timer_discard()}
 							>
 								<X class="size-3.5" />
 							</Button>

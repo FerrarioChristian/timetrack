@@ -24,8 +24,8 @@
 		open,
 		title,
 		description,
-		label = 'Duration (min)',
-		submitLabel = 'Save duration',
+		label,
+		submitLabel,
 		inputId = 'duration-prompt-input',
 		min = 1,
 		max = 720,
@@ -67,12 +67,12 @@
 			class="space-y-4"
 		>
 			<div class="space-y-2 py-1">
-				<Label for={inputId}>{label}</Label>
+				<Label for={inputId}>{label ?? m.picker_duration_label()}</Label>
 				<Input bind:ref={inputRef} id={inputId} type="number" {min} {max} bind:value />
 			</div>
 			<Dialog.Footer>
 				<Button type="button" variant="ghost" onclick={onClose}>{m.common_cancel()}</Button>
-				<Button type="submit">{submitLabel}</Button>
+				<Button type="submit">{submitLabel ?? m.picker_save_duration()}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

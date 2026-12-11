@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { formatClock, formatDuration } from '#lib/utils/duration.js';
+	import { formatLocalizedDateTime } from '#lib/utils/i18n.js';
 	import type { ActivitySessionRow } from '#lib/server/services/activity.service.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -20,16 +21,6 @@
 	let visibleCount = $state(15);
 
 	let visibleSessions = $derived(sessions.slice(0, visibleCount));
-
-	function formatDateTime(iso: string): string {
-		return new Intl.DateTimeFormat('en-GB', {
-			day: '2-digit',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).format(new Date(iso));
-	}
 </script>
 
 {#if sessions.length === 0}
@@ -43,7 +34,9 @@
 				<Table.Head>{m.activity_details_start_time()}</Table.Head>
 				<Table.Head>{m.activity_details_end_time()}</Table.Head>
 				<Table.Head>{m.activity_details_duration()}</Table.Head>
-				<Table.Head class="hidden md:table-cell">Todo & {m.common_notes()}</Table.Head>
+				<Table.Head class="hidden md:table-cell">
+					{m.activity_details_col_todo_notes({ notes: m.common_notes() })}
+				</Table.Head>
 				<Table.Head class="w-24 text-right">{m.common_actions()}</Table.Head>
 			</Table.Row>
 		</Table.Header>
@@ -55,11 +48,11 @@
 					: session.durationSeconds}
 				<Table.Row>
 					<Table.Cell class="font-mono tabular-nums">
-						{formatDateTime(session.startAt)}
+						{formatLocalizedDateTime(session.startAt)}
 					</Table.Cell>
 					<Table.Cell class="font-mono tabular-nums">
 						{#if session.endAt}
-							{formatDateTime(session.endAt)}
+							{formatLocalizedDateTime(session.endAt)}
 						{:else}
 							<Badge
 								variant="outline"
@@ -128,7 +121,7 @@
 	{#if sessions.length > visibleCount}
 		<div class="flex justify-center border-t border-border/60 py-3">
 			<Button variant="ghost" size="sm" onclick={() => (visibleCount += 20)}>
-				Load more ({sessions.length - visibleCount} remaining)
+				{m.activity_details_load_more({ count: String(sessions.length - visibleCount) })}
 			</Button>
 		</div>
 	{/if}

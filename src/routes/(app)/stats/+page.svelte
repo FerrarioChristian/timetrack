@@ -24,14 +24,14 @@
 	let sleepDialogOpen = $state(false);
 
 	let periodLabel = $derived.by(() => {
-		if (data.stats.period === 'today') return 'Today';
-		if (data.stats.period === 'month') return 'Last 30 Days';
+		if (data.stats.period === 'today') return m.common_today();
+		if (data.stats.period === 'month') return m.activity_details_stats_month();
 		if (data.stats.period === 'custom') {
 			return data.stats.rangeStartStr === data.stats.rangeEndStr
 				? data.stats.rangeStartStr
 				: `${data.stats.rangeStartStr} → ${data.stats.rangeEndStr}`;
 		}
-		return 'This Week';
+		return m.stats_period_week();
 	});
 </script>
 
@@ -52,21 +52,21 @@
 				size="sm"
 				variant={data.stats.period === 'today' ? 'default' : 'outline'}
 			>
-				Today
+				{m.common_today()}
 			</Button>
 			<Button
 				href="/stats?period=week"
 				size="sm"
 				variant={data.stats.period === 'week' ? 'default' : 'outline'}
 			>
-				This Week
+				{m.stats_period_week()}
 			</Button>
 			<Button
 				href="/stats?period=month"
 				size="sm"
 				variant={data.stats.period === 'month' ? 'default' : 'outline'}
 			>
-				Last 30 Days
+				{m.activity_details_stats_month()}
 			</Button>
 			<DateRangePicker
 				from={data.stats.rangeStartStr}
@@ -83,7 +83,7 @@
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between space-y-0 pb-2">
 				<Card.Title class="text-sm font-medium text-muted-foreground">
-					Wall-Clock Tracked
+					{m.stats_kpi_wall_clock()}
 				</Card.Title>
 				<Clock class="size-4 text-muted-foreground" />
 			</Card.Header>
@@ -91,14 +91,16 @@
 				<p class="font-mono text-2xl font-semibold tabular-nums">
 					{formatDuration(data.stats.wallClockSeconds)}
 				</p>
-				<p class="mt-1 text-xs text-muted-foreground">{periodLabel} (merged intervals)</p>
+				<p class="mt-1 text-xs text-muted-foreground">
+					{m.stats_kpi_wall_clock_sub({ period: periodLabel })}
+				</p>
 			</Card.Content>
 		</Card.Root>
 
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between space-y-0 pb-2">
 				<Card.Title class="text-sm font-medium text-muted-foreground">
-					Attributed Activity Time
+					{m.stats_kpi_attributed()}
 				</Card.Title>
 				<Sparkles class="size-4 text-emerald-500" />
 			</Card.Header>
@@ -108,9 +110,11 @@
 				</p>
 				<p class="mt-1 text-xs text-muted-foreground">
 					{#if data.stats.multitaskedBonusSeconds > 0}
-						+{formatDuration(data.stats.multitaskedBonusSeconds)} multitasked overlap
+						{m.stats_kpi_multitask_overlap({
+							duration: formatDuration(data.stats.multitaskedBonusSeconds)
+						})}
 					{:else}
-						No overlapping sessions
+						{m.stats_kpi_no_overlap()}
 					{/if}
 				</p>
 			</Card.Content>
@@ -130,7 +134,9 @@
 					{data.stats.routineStats.onTimeRatePercent}%
 				</p>
 				<p class="mt-1 text-xs text-muted-foreground">
-					{data.stats.routineStats.completedThisWeekCount} routines this week
+					{m.stats_routines_this_week({
+						count: String(data.stats.routineStats.completedThisWeekCount)
+					})}
 				</p>
 			</Card.Content>
 		</Card.Root>
@@ -149,7 +155,9 @@
 						: '—'}
 				</p>
 				<p class="mt-1 text-xs text-muted-foreground">
-					Target {formatDuration(data.stats.sleepTargetMinutes * 60)}
+					{m.stats_sleep_target_sub({
+						duration: formatDuration(data.stats.sleepTargetMinutes * 60)
+					})}
 				</p>
 			</Card.Content>
 		</Card.Root>
@@ -159,7 +167,7 @@
 		<Card.Root class="lg:col-span-2">
 			<Card.Header>
 				<Card.Title>{m.dashboard_category_chart_title()}</Card.Title>
-				<Card.Description>Hours tracked per category ({periodLabel})</Card.Description>
+				<Card.Description>{m.stats_category_chart_desc({ period: periodLabel })}</Card.Description>
 			</Card.Header>
 			<Card.Content>
 				<WeeklyCategoryChart breakdown={data.stats.categoryBreakdown} />
@@ -172,20 +180,20 @@
 	<div class="grid gap-6 lg:grid-cols-2">
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Top Activities & Routines ({periodLabel})</Card.Title>
+				<Card.Title>{m.stats_top_activities_title({ period: periodLabel })}</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				{#if data.stats.topActivities.length === 0}
 					<p class="py-8 text-center text-sm text-muted-foreground">
-						No tracked activities or completed routines yet.
+						{m.stats_top_activities_empty()}
 					</p>
 				{:else}
 					<Table.Root>
 						<Table.Header>
 							<Table.Row>
-								<Table.Head>Item</Table.Head>
-								<Table.Head>Category</Table.Head>
-								<Table.Head class="text-right">Time</Table.Head>
+								<Table.Head>{m.stats_col_item()}</Table.Head>
+								<Table.Head>{m.activities_category()}</Table.Head>
+								<Table.Head class="text-right">{m.stats_col_time()}</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
@@ -206,7 +214,9 @@
 												{act.name}
 											</a>
 											{#if act.kind === 'ROUTINE'}
-												<Badge variant="secondary" class="font-normal">Routine</Badge>
+												<Badge variant="secondary" class="font-normal">
+													{m.active_sessions_routine_badge()}
+												</Badge>
 											{/if}
 										</div>
 									</Table.Cell>
@@ -233,20 +243,20 @@
 
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>Tracked Project Todos ({periodLabel})</Card.Title>
+				<Card.Title>{m.stats_top_todos_title({ period: periodLabel })}</Card.Title>
 			</Card.Header>
 			<Card.Content>
 				{#if data.stats.topTodos.length === 0}
 					<p class="py-8 text-center text-sm text-muted-foreground">
-						Link sessions to project todos to see per-task time here.
+						{m.stats_top_todos_empty()}
 					</p>
 				{:else}
 					<Table.Root>
 						<Table.Header>
 							<Table.Row>
-								<Table.Head>Todo</Table.Head>
-								<Table.Head>Project</Table.Head>
-								<Table.Head class="text-right">Time</Table.Head>
+								<Table.Head>{m.stats_col_todo()}</Table.Head>
+								<Table.Head>{m.stats_col_project()}</Table.Head>
+								<Table.Head class="text-right">{m.stats_col_time()}</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
@@ -277,8 +287,8 @@
 	<Card.Root>
 		<Card.Header class="flex flex-row items-center justify-between">
 			<div>
-				<Card.Title>Sleep Trend (Last 14 Days)</Card.Title>
-				<Card.Description>Nightly sleep duration compared against your target</Card.Description>
+				<Card.Title>{m.stats_sleep_trend_title()}</Card.Title>
+				<Card.Description>{m.stats_sleep_trend_desc()}</Card.Description>
 			</div>
 			<Button variant="outline" size="sm" onclick={() => (sleepDialogOpen = true)}>
 				<Moon class="size-4 text-indigo-500" />

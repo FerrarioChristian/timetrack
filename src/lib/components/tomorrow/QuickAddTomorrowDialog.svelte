@@ -144,7 +144,7 @@
 		<div
 			role="radiogroup"
 			tabindex={-1}
-			aria-label="Item type"
+			aria-label={m.tomorrow_quick_add_item_type()}
 			onkeydown={(e) => handleRovingRadioKeydown(e, MODE_OPTIONS, mode, selectMode, getModeButton)}
 			class="grid grid-cols-3 gap-2 pt-1"
 		>
@@ -208,14 +208,14 @@
 					if (result.type === 'success') {
 						toast.success(
 							mode === 'TODO'
-								? 'Activity todo scheduled for tomorrow'
+								? m.tomorrow_quick_add_todo_toast()
 								: mode === 'WORK_BLOCK'
-									? 'Activity block added to tomorrow'
-									: 'Event added to tomorrow'
+									? m.tomorrow_quick_add_block_toast()
+									: m.tomorrow_quick_add_event_toast()
 						);
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not add item'));
+						toast.error(String(result.data?.error ?? m.tomorrow_quick_add_error()));
 					}
 					await update();
 				};
@@ -266,8 +266,8 @@
 						maxlength={180}
 						bind:value={title}
 						placeholder={mode === 'TODO'
-							? 'e.g. Build Tomorrow planner page'
-							: 'e.g. Dentist appointment / Call Marco'}
+							? m.tomorrow_quick_add_todo_placeholder()
+							: m.tomorrow_quick_add_event_placeholder()}
 					/>
 				</div>
 			{/if}
@@ -321,7 +321,7 @@
 
 			{#if mode === 'TODO'}
 				<div class="space-y-1.5">
-					<Label for="qa-slot">Time Slot</Label>
+					<Label for="qa-slot">{m.time_slot()}</Label>
 					<Select.Root type="single" bind:value={timeSlot}>
 						<Select.Trigger id="qa-slot" class="w-full">
 							<span data-slot="select-value">{TIME_SLOT_META[timeSlot].label}</span>
@@ -343,7 +343,7 @@
 					rows={2}
 					maxlength={500}
 					bind:value={notes}
-					placeholder="Optional details..."
+					placeholder={m.tomorrow_quick_add_notes_placeholder()}
 				/>
 			</div>
 

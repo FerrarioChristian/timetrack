@@ -88,10 +88,10 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing ? 'Activity updated' : 'Activity created');
+						toast.success(editing ? m.activities_updated_toast() : m.activities_created_toast());
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save activity'));
+						toast.error(String(result.data?.error ?? m.activities_save_error()));
 					}
 					await update();
 				};
@@ -111,7 +111,7 @@
 					required
 					maxlength={100}
 					bind:value={name}
-					placeholder="TimeTrack App"
+					placeholder={m.activities_name_placeholder()}
 				/>
 			</div>
 
@@ -123,7 +123,7 @@
 					rows={2}
 					maxlength={500}
 					bind:value={description}
-					placeholder="Short context or scope..."
+					placeholder={m.activities_desc_placeholder()}
 				/>
 			</div>
 
@@ -151,7 +151,7 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="act-est">Default session (min)</Label>
+					<Label for="act-est">{m.activities_default_session_label()}</Label>
 					<Input
 						id="act-est"
 						name="defaultEstimatedMinutes"
@@ -176,26 +176,28 @@
 					bind:value={categoryId}
 					options={categoryOptions}
 					placeholder={m.common_uncategorized()}
-					searchPlaceholder="Search categories..."
+					searchPlaceholder={m.filter_search_categories()}
 					class="w-full"
 				/>
 			</div>
 
 			<div class="space-y-1.5">
 				<Label for="act-new-cat" class="text-sm text-muted-foreground">
-					Or create a new category ({m.common_optional()})
+					{m.activities_or_create_category({ optional: m.common_optional() })}
 				</Label>
 				<Input
 					id="act-new-cat"
 					name="newCategoryName"
 					maxlength={60}
 					bind:value={newCategoryName}
-					placeholder="e.g. Side Projects"
+					placeholder={m.activities_new_category_placeholder()}
 				/>
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="act-tags">Tags ({m.common_optional()})</Label>
+				<Label for="act-tags">
+					{m.activities_tags_optional({ optional: m.common_optional() })}
+				</Label>
 				<TagPicker
 					id="act-tags"
 					name="tagNames"

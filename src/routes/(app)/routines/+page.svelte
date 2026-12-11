@@ -189,22 +189,24 @@
 				await invalidateAll();
 				if (type === 'complete') {
 					toastWithUndo(
-						`Completed "${routine.name}"`,
+						m.routines_completed_toast({ name: routine.name }),
 						() => postJson(`/api/routines/${routine.id}/undo`),
-						{ undoSuccessMessage: `Undid "${routine.name}"` }
+						{ undoSuccessMessage: m.routines_undid_toast({ name: routine.name }) }
 					);
 				} else {
 					toastWithUndo(
-						`Postponed "${routine.name}" to tomorrow`,
+						m.routines_postponed_tomorrow_toast({ name: routine.name }),
 						() => postJson(`/api/routines/${routine.id}/clear-schedule`),
-						{ undoSuccessMessage: `Restored "${routine.name}" to today` }
+						{ undoSuccessMessage: m.routines_restored_today_toast({ name: routine.name }) }
 					);
 				}
 			} else {
-				toast.error(`Could not ${type} routine`);
+				toast.error(
+					type === 'complete' ? m.routines_complete_error() : m.routines_postpone_error()
+				);
 			}
 		} catch {
-			toast.error(`Could not ${type} routine`);
+			toast.error(type === 'complete' ? m.routines_complete_error() : m.routines_postpone_error());
 		} finally {
 			pendingRoutineIds.delete(routine.id);
 		}
@@ -332,7 +334,7 @@
 						{data.stats.completedTodayCount}
 					</p>
 					<p class="mt-0.5 text-xs text-muted-foreground">
-						{data.stats.completedThisWeekCount} this week
+						{m.routines_completed_this_week({ count: String(data.stats.completedThisWeekCount) })}
 					</p>
 				</div>
 
@@ -348,7 +350,7 @@
 
 			<FilterBar
 				bind:search={searchQuery}
-				searchPlaceholder="Search routines..."
+				searchPlaceholder={m.routines_search_placeholder()}
 				groups={data.groups.map((g) => ({
 					id: g.id,
 					name: g.name,
@@ -394,9 +396,11 @@
 					{#if filteredStandaloneDue.length > 0}
 						<section class="space-y-3">
 							<div class="flex items-center gap-2">
-								<h3 class="text-sm font-semibold tracking-tight">Standalone Routines</h3>
+								<h3 class="text-sm font-semibold tracking-tight">
+									{m.routines_standalone_heading()}
+								</h3>
 								<Badge variant="secondary" class="font-mono tabular-nums">
-									{filteredStandaloneDue.length} due
+									{m.today_due_count({ count: String(filteredStandaloneDue.length) })}
 								</Badge>
 							</div>
 							<div class="border-t">
@@ -423,7 +427,10 @@
 			{#if filteredStandaloneUpcoming.length > 0}
 				<section class="space-y-2.5 pt-2">
 					<h3 class="text-xs font-medium text-muted-foreground">
-						Standalone — {m.routines_upcoming_soon()} ({filteredStandaloneUpcoming.length})
+						{m.routines_standalone_upcoming({
+							label: m.routines_upcoming_soon(),
+							count: String(filteredStandaloneUpcoming.length)
+						})}
 					</h3>
 					<div class="space-y-2">
 						{#each filteredStandaloneUpcoming as up (up.id)}
@@ -439,7 +446,7 @@
 									</a>
 									<Badge variant="outline" class="font-normal text-muted-foreground">
 										{up.daysUntilDue === 1
-											? 'Tomorrow'
+											? m.nav_tomorrow()
 											: m.routines_status_upcoming({ days: String(up.daysUntilDue) })}
 									</Badge>
 									<span class="font-mono text-xs text-muted-foreground tabular-nums">
@@ -455,9 +462,13 @@
 										return async ({ result, update }) => {
 											if (result.type === 'success') {
 												toastWithUndo(
-													`Pulled "${upName}" to today`,
+													m.routines_pulled_today_toast({ name: upName }),
 													() => postJson(`/api/routines/${upId}/clear-schedule`),
-													{ undoSuccessMessage: `Restored "${upName}" schedule` }
+													{
+														undoSuccessMessage: m.routines_restored_schedule_toast({
+															name: upName
+														})
+													}
 												);
 											}
 											await update();
@@ -492,7 +503,7 @@
 										{pr.sessionGroup}
 									</Badge>
 									<span class="font-mono text-xs text-muted-foreground">
-										Until {pr.nextDueDate}
+										{m.routines_until_date({ date: pr.nextDueDate })}
 									</span>
 								</div>
 								<form
@@ -504,9 +515,13 @@
 										return async ({ result, update }) => {
 											if (result.type === 'success') {
 												toastWithUndo(
-													`Brought "${prName}" back to today`,
+													m.routines_brought_back_toast({ name: prName }),
 													() => postJson(`/api/routines/${prId}/clear-schedule`),
-													{ undoSuccessMessage: `Restored "${prName}" schedule` }
+													{
+														undoSuccessMessage: m.routines_restored_schedule_toast({
+															name: prName
+														})
+													}
 												);
 											}
 											await update();
@@ -613,7 +628,7 @@
 			<Card.Root>
 				<Card.Header class="pb-2">
 					<Card.Title class="text-base font-medium">
-						Completions by Routine Group (This Week)
+						{m.routines_chart_group_completions()}
 					</Card.Title>
 				</Card.Header>
 				<Card.Content>
@@ -688,7 +703,7 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						deletingRoutine = null;
-						if (result.type === 'success') toast.success('Routine deleted');
+						if (result.type === 'success') toast.success(m.routines_deleted_toast());
 						await update();
 					};
 				}}

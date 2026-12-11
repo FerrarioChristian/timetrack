@@ -28,10 +28,10 @@
 	let otherGroups = $derived(deletingGroup ? groups.filter((g) => g.id !== deletingGroup!.id) : []);
 
 	let reassignOptions = $derived<ComboboxOption[]>([
-		{ value: '__keep__', label: 'Keep routines (remove from this group)' },
+		{ value: '__keep__', label: m.routines_group_keep_option() },
 		...otherGroups.map((g) => ({
 			value: g.id,
-			label: `Also move routines into "${g.name}"`
+			label: m.routines_group_move_option({ name: g.name })
 		}))
 	]);
 
@@ -52,7 +52,7 @@
 				</Button>
 			</div>
 			<Dialog.Description>
-				Rename groups, link them to categories, or reassign routines cleanly.
+				{m.routines_groups_manage_desc()}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -63,10 +63,10 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						if (result.type === 'success') {
-							toast.success(`Deleted group "${deletingGroup?.name}"`);
+							toast.success(m.routines_group_deleted_toast({ name: deletingGroup?.name ?? '' }));
 							deletingGroup = null;
 						} else if (result.type === 'failure') {
-							toast.error(String(result.data?.error ?? 'Could not delete group'));
+							toast.error(String(result.data?.error ?? m.routines_group_delete_error()));
 						}
 						await update();
 					};
@@ -81,17 +81,19 @@
 				/>
 
 				<div class="space-y-1">
-					<p class="text-sm font-medium">Delete group "{deletingGroup.name}"?</p>
+					<p class="text-sm font-medium">
+						{m.routines_group_delete_confirm_title({ name: deletingGroup.name })}
+					</p>
 					{#if deletingGroup.routineCount > 0}
 						<p class="text-sm text-muted-foreground">
-							This group includes {deletingGroup.routineCount} routine{deletingGroup.routineCount ===
-							1
-								? ''
-								: 's'}. Routines are never deleted — they will remain standalone or in their other
-							groups unless you move them below.
+							{deletingGroup.routineCount === 1
+								? m.routines_group_delete_has_routines_one()
+								: m.routines_group_delete_has_routines_many({
+										count: String(deletingGroup.routineCount)
+									})}
 						</p>
 					{:else}
-						<p class="text-sm text-muted-foreground">This group has no routines.</p>
+						<p class="text-sm text-muted-foreground">{m.routines_group_delete_empty()}</p>
 					{/if}
 				</div>
 
@@ -99,8 +101,8 @@
 					<Combobox
 						bind:value={reassignTargetId}
 						options={reassignOptions}
-						placeholder="Choose destination..."
-						searchPlaceholder="Search groups..."
+						placeholder={m.routines_group_choose_dest()}
+						searchPlaceholder={m.filter_search_groups()}
 						class="w-full"
 					/>
 				{/if}
@@ -115,7 +117,7 @@
 				</div>
 			</form>
 		{:else if groups.length === 0}
-			<p class="py-8 text-center text-sm text-muted-foreground">No routine groups yet.</p>
+			<p class="py-8 text-center text-sm text-muted-foreground">{m.routines_groups_empty()}</p>
 		{:else}
 			<div class="divide-y">
 				{#each groups as group (group.id)}

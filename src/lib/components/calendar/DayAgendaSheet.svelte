@@ -23,9 +23,10 @@
 	import ShortcutHint from '#lib/components/shared/ShortcutHint.svelte';
 	import { SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { createModalKeymap, shortcutChords } from '#lib/shortcuts/dialog.js';
-	import { addMinutesToHm, parseDateString } from '#lib/utils/date.js';
+	import { addMinutesToHm } from '#lib/utils/date.js';
 	import { formatDuration, formatMinutes } from '#lib/utils/duration.js';
 	import { getFocusMeta } from '#lib/utils/focus.js';
+	import { formatLocalizedDate } from '#lib/utils/i18n.js';
 	import type { CalendarDayView } from '#lib/server/services/calendar.service.js';
 	import type { ActivityTodoView } from '#lib/server/services/todo.service.js';
 	import {
@@ -81,13 +82,12 @@
 
 	let formattedDate = $derived.by(() => {
 		if (!day) return '';
-		return new Intl.DateTimeFormat('en-US', {
+		return formatLocalizedDate(day.date, {
 			weekday: 'long',
 			month: 'long',
 			day: 'numeric',
-			year: 'numeric',
-			timeZone: 'UTC'
-		}).format(parseDateString(day.date));
+			year: 'numeric'
+		});
 	});
 
 	let daySections = $derived.by(() => {
@@ -293,7 +293,7 @@
 									</Badge>
 								{:else if item.kind === 'ROUTINE'}
 									<Badge variant="outline" class="h-5 px-1.5 text-xs font-normal">
-										{item.rawRoutine?.sessionGroup ?? 'Routine'}
+										{item.rawRoutine?.sessionGroup ?? m.active_sessions_routine_badge()}
 									</Badge>
 								{:else if item.kind === 'EVENT'}
 									<Badge
@@ -318,10 +318,14 @@
 									class="inline-flex items-center gap-1 rounded px-1 py-0.5 tabular-nums transition-colors hover:bg-muted hover:text-foreground"
 								>
 									<Clock class="size-3" />
-									{item.durationMinutes ? `~${item.durationMinutes}m` : '+ Duration'}
+									{item.durationMinutes
+										? `~${item.durationMinutes}m`
+										: m.tomorrow_row_add_duration()}
 								</button>
 								{#if item.isOverdue}
-									<span class="font-medium text-amber-600 dark:text-amber-400">Overdue</span>
+									<span class="font-medium text-amber-600 dark:text-amber-400">
+										{m.today_agenda_overdue()}
+									</span>
 								{/if}
 							</div>
 						</div>
@@ -383,7 +387,7 @@
 								<DropdownMenu.Separator />
 								<DropdownMenu.Item onclick={() => onOpenDetails(item)}>
 									<ExternalLink class="size-4" />
-									Open details
+									{m.common_open_details()}
 								</DropdownMenu.Item>
 							{/if}
 							{#if item.kind === 'WORK_BLOCK' || item.kind === 'EVENT'}
@@ -441,7 +445,7 @@
 				<ContextMenu.Separator />
 				<ContextMenu.Item onclick={() => onOpenDetails(item)}>
 					<ExternalLink class="size-4" />
-					Open details
+					{m.common_open_details()}
 				</ContextMenu.Item>
 			{/if}
 			{#if item.kind === 'WORK_BLOCK' || item.kind === 'EVENT'}
@@ -513,12 +517,17 @@
 				<div class="space-y-1.5">
 					<div class="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
 						<span>
-							Planned {formatMinutes(day.plannedTotalMinutes)} of
-							{formatMinutes(day.wakingCapacityMinutes)} awake ({day.utilizationPercent}%)
+							{m.calendar_sheet_planned_summary({
+								planned: formatMinutes(day.plannedTotalMinutes),
+								capacity: formatMinutes(day.wakingCapacityMinutes),
+								percent: String(day.utilizationPercent)
+							})}
 						</span>
 						{#if day.trackedSeconds > 0}
 							<span class="font-medium text-blue-600 dark:text-blue-400">
-								Tracked {formatDuration(day.trackedSeconds, { showSeconds: false })}
+								{m.calendar_sheet_tracked({
+									duration: formatDuration(day.trackedSeconds, { showSeconds: false })
+								})}
 							</span>
 						{/if}
 					</div>
@@ -573,7 +582,7 @@
 								bind:value={selectedBacklogId}
 								options={backlogOptions}
 								placeholder={m.calendar_backlog_placeholder()}
-								searchPlaceholder="Search todos..."
+								searchPlaceholder={m.calendar_search_todos()}
 								class="flex-1"
 							/>
 							<Button

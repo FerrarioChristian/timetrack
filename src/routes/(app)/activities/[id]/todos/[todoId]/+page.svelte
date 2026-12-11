@@ -40,6 +40,7 @@
 	} from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { addDays } from '#lib/utils/date.js';
+	import { formatLocalizedDateTime } from '#lib/utils/i18n.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
 	import { timerFlow } from '#lib/stores/timer-flow.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -65,19 +66,21 @@
 	let postponeUntilDate = $state('');
 	let toggleForm: HTMLFormElement | undefined = $state();
 
-	async function rescheduleTo(targetDate: string, label: string) {
+	async function rescheduleTo(targetDate: string, isTomorrow = false) {
 		const prevDate = todo.plannedDate;
 		const ok = await postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: targetDate });
 		if (ok) {
 			postponeDialogOpen = false;
 			await invalidateAll();
 			toastWithUndo(
-				`Scheduled "${todo.title}" for ${label}`,
+				isTomorrow
+					? m.todos_scheduled_tomorrow_toast({ title: todo.title })
+					: m.todos_scheduled_for_toast({ title: todo.title, date: targetDate }),
 				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: prevDate }),
-				{ undoSuccessMessage: `Restored schedule for "${todo.title}"` }
+				{ undoSuccessMessage: m.todos_restored_schedule_toast({ title: todo.title }) }
 			);
 		} else {
-			toast.error('Could not reschedule todo');
+			toast.error(m.todos_reschedule_error());
 		}
 	}
 
@@ -86,7 +89,7 @@
 
 	let focusSelectLabel = $derived(
 		focusLevelOverride === '__inherit__'
-			? `Inherit (${inheritedMeta.label})`
+			? m.todos_focus_inherit({ level: inheritedMeta.label })
 			: getFocusMeta(focusLevelOverride).label
 	);
 
@@ -96,13 +99,7 @@
 	});
 
 	function formatDateTime(iso: string): string {
-		return new Intl.DateTimeFormat('en-GB', {
-			day: '2-digit',
-			month: 'short',
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).format(new Date(iso));
+		return formatLocalizedDateTime(iso);
 	}
 
 	let toggling = $state(false);
@@ -143,7 +140,7 @@
 			when: () => todo.status !== 'DONE'
 		},
 		'today.postponeTomorrow': {
-			run: () => void rescheduleTo(addDays(data.todayStr, 1), 'tomorrow'),
+			run: () => void rescheduleTo(addDays(data.todayStr, 1), true),
 			when: () => todo.status !== 'DONE'
 		},
 		'today.postponeDate': {
@@ -173,9 +170,15 @@
 			toggling = false;
 			if (result.type === 'success') {
 				toastWithUndo(
-					wasDone ? `Reopened "${todoTitle}"` : `Completed "${todoTitle}"`,
+					wasDone
+						? m.todos_reopened_toast({ title: todoTitle })
+						: m.todos_completed_toast({ title: todoTitle }),
 					() => postJson(`/api/todos/${todoId}/toggle`),
-					{ undoSuccessMessage: wasDone ? `Marked "${todoTitle}" done` : `Reopened "${todoTitle}"` }
+					{
+						undoSuccessMessage: wasDone
+							? m.todos_marked_done_again_toast({ title: todoTitle })
+							: m.todos_reopened_toast({ title: todoTitle })
+					}
 				);
 			}
 			await update();
@@ -206,11 +209,11 @@
 						{focus.label}
 					</Badge>
 					{#if todo.status === 'DONE'}
-						<Badge variant="secondary">Done</Badge>
+						<Badge variant="secondary">{m.todos_status_done()}</Badge>
 					{/if}
 				</div>
 				<p class="text-sm text-muted-foreground">
-					Part of
+					{m.todos_part_of()}
 					<a
 						href="/activities/{todo.activityId}"
 						class="font-medium text-foreground hover:underline"
@@ -248,7 +251,7 @@
 						})}
 				>
 					<Play class="size-3.5" />
-					Start Timer
+					{m.todos_start_timer()}
 				</Button>
 				<Button
 					variant="outline"
@@ -280,19 +283,19 @@
 					<DropdownMenu.Item onclick={() => toggleForm?.requestSubmit()}>
 						{#if todo.status === 'DONE'}
 							<RotateCcw class="size-4" />
-							Reopen todo
+							{m.todos_reopen_btn()}
 						{:else}
 							<Check class="size-4 text-emerald-600" />
-							Mark done
+							{m.todos_mark_done()}
 						{/if}
 						<DropdownMenu.Shortcut>
 							<ShortcutHint id="today.complete" variant="menu" />
 						</DropdownMenu.Shortcut>
 					</DropdownMenu.Item>
 					{#if todo.status !== 'DONE'}
-						<DropdownMenu.Item onclick={() => rescheduleTo(addDays(data.todayStr, 1), 'tomorrow')}>
+						<DropdownMenu.Item onclick={() => rescheduleTo(addDays(data.todayStr, 1), true)}>
 							<CalendarArrowUp class="size-4" />
-							Postpone to tomorrow
+							{m.routines_postpone_tomorrow()}
 							<DropdownMenu.Shortcut>
 								<ShortcutHint id="today.postponeTomorrow" variant="menu" />
 							</DropdownMenu.Shortcut>
@@ -304,7 +307,7 @@
 							}}
 						>
 							<CalendarDays class="size-4" />
-							Postpone until date...
+							{m.todos_postpone_date()}
 							<DropdownMenu.Shortcut>
 								<ShortcutHint id="today.postponeDate" variant="menu" />
 							</DropdownMenu.Shortcut>
@@ -330,9 +333,9 @@
 				return async ({ result, update }) => {
 					saving = false;
 					if (result.type === 'success') {
-						toast('Todo saved');
+						toast(m.todos_saved_toast());
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save todo'));
+						toast.error(String(result.data?.error ?? m.todos_save_error()));
 					}
 					await update({ reset: false });
 				};
@@ -359,20 +362,20 @@
 					rows={6}
 					maxlength={1000}
 					bind:value={notes}
-					placeholder="Write specs, checklist thoughts, links, or reminders for the next session..."
+					placeholder={m.todos_notes_placeholder()}
 				/>
 			</div>
 
 			<div class="grid gap-4 sm:grid-cols-2">
 				<div class="space-y-1.5">
-					<Label for="td-est">Estimated Time (minutes)</Label>
+					<Label for="td-est">{m.todos_estimated_minutes_label()}</Label>
 					<Input
 						id="td-est"
 						name="estimatedMinutes"
 						type="number"
 						min={1}
 						max={720}
-						placeholder="e.g. 45"
+						placeholder={m.todos_estimated_placeholder()}
 						bind:value={estimatedMinutes}
 					/>
 				</div>
@@ -384,7 +387,10 @@
 							<span data-slot="select-value">{focusSelectLabel}</span>
 						</Select.Trigger>
 						<Select.Content>
-							<Select.Item value="__inherit__" label={`Inherit (${inheritedMeta.label})`} />
+							<Select.Item
+								value="__inherit__"
+								label={m.todos_focus_inherit({ level: inheritedMeta.label })}
+							/>
 							{#each FOCUS_LEVELS as lvl (lvl)}
 								<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
 									<span class="flex items-center gap-2">
@@ -400,12 +406,12 @@
 
 			<div class="grid gap-4 sm:grid-cols-3">
 				<div class="space-y-1.5">
-					<Label for="td-date">Planned Date</Label>
+					<Label for="td-date">{m.session_wrap_planned_date()}</Label>
 					<DatePicker
 						id="td-date"
 						name="plannedDate"
 						bind:value={plannedDate}
-						placeholder="Pick a date"
+						placeholder={m.common_pick_date()}
 						class="w-full"
 					/>
 				</div>
@@ -430,7 +436,7 @@
 						id="td-time"
 						name="preferredTime"
 						bind:value={preferredTime}
-						placeholder="Optional"
+						placeholder={m.common_optional()}
 						class="w-full"
 					/>
 				</div>
@@ -447,14 +453,17 @@
 		<!-- Right: Tracked time progress -->
 		<div class="space-y-6 lg:pl-6">
 			<div class="space-y-3">
-				<h2 class="text-sm font-semibold text-muted-foreground">Time Progress</h2>
+				<h2 class="text-sm font-semibold text-muted-foreground">{m.todos_time_progress()}</h2>
 				<div class="flex items-baseline justify-between">
 					<p class="font-mono text-2xl font-semibold tabular-nums">
 						{formatDuration(todo.trackedSeconds)}
 					</p>
 					{#if todo.estimatedMinutes}
 						<span class="font-mono text-xs text-muted-foreground tabular-nums">
-							of {formatDuration(todo.estimatedMinutes * 60)} ({progressPercent}%)
+							{m.todos_of_estimated({
+								duration: formatDuration(todo.estimatedMinutes * 60),
+								percent: String(progressPercent)
+							})}
 						</span>
 					{/if}
 				</div>
@@ -462,7 +471,9 @@
 					<Progress value={progressPercent} />
 				{/if}
 				<p class="text-xs text-muted-foreground">
-					{sessions.length} session{sessions.length === 1 ? '' : 's'} linked to this todo
+					{sessions.length === 1
+						? m.todos_sessions_linked_one()
+						: m.todos_sessions_linked_many({ count: String(sessions.length) })}
 				</p>
 			</div>
 
@@ -470,12 +481,12 @@
 
 			<div class="space-y-2 text-xs text-muted-foreground">
 				<div class="flex justify-between">
-					<span>Created</span>
+					<span>{m.todos_meta_created()}</span>
 					<span class="font-mono tabular-nums">{formatDateTime(todo.createdAt)}</span>
 				</div>
 				{#if todo.completedAt}
 					<div class="flex justify-between">
-						<span>Completed</span>
+						<span>{m.todos_meta_completed()}</span>
 						<span class="font-mono tabular-nums">{formatDateTime(todo.completedAt)}</span>
 					</div>
 				{/if}
@@ -484,19 +495,19 @@
 	</div>
 
 	<section class="space-y-3">
-		<h2 class="text-base font-semibold tracking-tight">Linked Work Sessions</h2>
+		<h2 class="text-base font-semibold tracking-tight">{m.todos_linked_sessions_title()}</h2>
 		{#if sessions.length === 0}
 			<p class="py-8 text-center text-sm text-muted-foreground">
-				No work sessions linked to this todo yet. Click "Start Timer" above to begin tracking.
+				{m.todos_linked_sessions_empty()}
 			</p>
 		{:else}
 			<div>
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>Start</Table.Head>
-							<Table.Head>End</Table.Head>
-							<Table.Head>Duration</Table.Head>
+							<Table.Head>{m.todos_col_start()}</Table.Head>
+							<Table.Head>{m.todos_col_end()}</Table.Head>
+							<Table.Head>{m.activity_details_duration()}</Table.Head>
 							<Table.Head class="hidden sm:table-cell">{m.common_notes()}</Table.Head>
 						</Table.Row>
 					</Table.Header>
@@ -505,7 +516,7 @@
 							<Table.Row>
 								<Table.Cell class="font-mono tabular-nums">{formatDateTime(s.startAt)}</Table.Cell>
 								<Table.Cell class="font-mono tabular-nums">
-									{s.endAt ? formatDateTime(s.endAt) : 'Running'}
+									{s.endAt ? formatDateTime(s.endAt) : m.activity_details_running()}
 								</Table.Cell>
 								<Table.Cell class="font-mono font-medium tabular-nums">
 									{formatDuration(s.durationSeconds)}
@@ -524,20 +535,20 @@
 
 <DatePromptDialog
 	open={postponeDialogOpen}
-	title={`Reschedule "${todo.title}"`}
-	description="Choose the planned date for this todo."
-	label="Planned date"
+	title={m.todos_reschedule_title({ title: todo.title })}
+	description={m.todos_reschedule_desc()}
+	label={m.session_wrap_planned_date()}
 	bind:value={postponeUntilDate}
-	onSubmit={() => rescheduleTo(postponeUntilDate, postponeUntilDate)}
+	onSubmit={() => rescheduleTo(postponeUntilDate, false)}
 	onClose={() => (postponeDialogOpen = false)}
 />
 
 <AlertDialog.Root bind:open={deleteOpen}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>Delete todo?</AlertDialog.Title>
+			<AlertDialog.Title>{m.todos_delete_confirm_title()}</AlertDialog.Title>
 			<AlertDialog.Description>
-				This todo will be removed. Any tracked work sessions will remain on {todo.activityName}.
+				{m.todos_delete_confirm_desc({ activity: todo.activityName })}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

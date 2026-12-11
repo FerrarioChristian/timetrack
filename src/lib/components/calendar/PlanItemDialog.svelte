@@ -198,16 +198,16 @@
 					if (result.type === 'success') {
 						toast.success(
 							editing?.id
-								? 'Plan item updated'
+								? m.calendar_plan_updated_toast()
 								: mode === 'TODO'
-									? 'Activity todo scheduled'
+									? m.calendar_plan_todo_toast()
 									: mode === 'WORK_BLOCK'
-										? 'Activity block added'
-										: 'Event added'
+										? m.calendar_plan_block_toast()
+										: m.calendar_plan_event_toast()
 						);
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save item'));
+						toast.error(String(result.data?.error ?? m.calendar_plan_save_error()));
 					}
 					await update();
 				};
@@ -233,7 +233,7 @@
 			<div
 				role="radiogroup"
 				tabindex={-1}
-				aria-label="Item type"
+				aria-label={m.tomorrow_quick_add_item_type()}
 				onkeydown={(e) => handleRovingRadioKeydown(e, modeOptions, mode, selectMode, getModeButton)}
 				class="grid gap-2 {editing?.id ? 'grid-cols-2' : 'grid-cols-3'}"
 			>
@@ -290,18 +290,18 @@
 
 			{#if mode === 'WORK_BLOCK' || mode === 'TODO'}
 				<div class="space-y-1.5">
-					<Label for="plan-act">Activity</Label>
+					<Label for="plan-act">{m.tomorrow_activity_label()}</Label>
 					{#if activities.length === 0}
 						<p class="text-xs text-muted-foreground">
-							Create an activity first in the Activities section.
+							{m.tomorrow_create_activity_first()}
 						</p>
 					{:else}
 						<Combobox
 							id="plan-act"
 							bind:value={activityId}
 							options={activityOptions}
-							placeholder="Select activity..."
-							searchPlaceholder="Search activities..."
+							placeholder={m.tomorrow_select_activity()}
+							searchPlaceholder={m.tomorrow_search_activities()}
 							class="w-full"
 						/>
 					{/if}
@@ -319,21 +319,23 @@
 						maxlength={140}
 						bind:value={title}
 						placeholder={mode === 'TODO'
-							? 'e.g. Build Calendar dialog'
-							: 'e.g. Dentist appointment / Team sync'}
+							? m.calendar_plan_todo_placeholder()
+							: m.calendar_plan_event_placeholder()}
 					/>
 				</div>
 			{/if}
 
 			{#if mode === 'EVENT' && categories.length > 0}
 				<div class="space-y-1.5">
-					<Label for="plan-cat">Category ({m.common_optional()})</Label>
+					<Label for="plan-cat">
+						{m.tomorrow_category_optional({ optional: m.common_optional() })}
+					</Label>
 					<Combobox
 						id="plan-cat"
 						bind:value={categoryId}
 						options={categoryOptions}
 						placeholder={m.common_none()}
-						searchPlaceholder="Search categories..."
+						searchPlaceholder={m.filter_search_categories()}
 						class="w-full"
 					/>
 				</div>
@@ -353,7 +355,7 @@
 
 				<div class="space-y-1.5">
 					<Label for="plan-duration">
-						{mode === 'WORK_BLOCK' ? 'Duration (min)' : 'Duration (opt.)'}
+						{mode === 'WORK_BLOCK' ? m.picker_duration_label() : m.calendar_duration_optional()}
 					</Label>
 					<Input
 						bind:ref={durationInputEl}
@@ -369,7 +371,7 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="plan-time">Start time (opt.)</Label>
+					<Label for="plan-time">{m.calendar_start_time_short_opt()}</Label>
 					<TimePicker
 						id="plan-time"
 						name="startTime"

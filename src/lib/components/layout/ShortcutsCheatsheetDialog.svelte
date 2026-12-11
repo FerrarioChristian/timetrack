@@ -77,7 +77,7 @@
 							search = '';
 							searchInputEl?.focus();
 						}}
-						aria-label="Clear search"
+						aria-label={m.common_clear_search()}
 						class="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
 					>
 						<X class="size-3.5" />

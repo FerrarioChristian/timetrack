@@ -184,9 +184,11 @@
 		});
 		if (res.ok) {
 			updatedEstimateIds = { ...updatedEstimateIds, [step.routineId]: suggestedMin };
-			toast.success(`Updated estimate for "${step.name}" to ${suggestedMin}m`);
+			toast.success(
+				m.runner_updated_estimate_toast({ name: step.name, minutes: String(suggestedMin) })
+			);
 		} else {
-			toast.error('Could not update estimate');
+			toast.error(m.runner_update_estimate_error());
 		}
 	}
 
@@ -204,19 +206,16 @@
 					items: completedResults.map((r) => ({
 						routineId: r.routineId,
 						actualDurationSeconds: r.actualDurationSeconds,
-						notes:
-							mode === 'calibration'
-								? 'Completed via Session Runner (Calibration)'
-								: 'Completed via Session Runner (Flow)'
+						notes: mode === 'calibration' ? m.runner_note_calibration() : m.runner_note_flow()
 					}))
 				})
 			});
 			if (res.ok) {
-				toast.success(`Saved ${completedResults.length} routine completions!`);
+				toast.success(m.runner_saved_completions_toast({ count: String(completedResults.length) }));
 				onClose();
 				await invalidateAll();
 			} else {
-				toast.error('Failed to save session');
+				toast.error(m.runner_save_error());
 			}
 		} finally {
 			saving = false;
@@ -248,19 +247,22 @@
 					<div class="flex items-center gap-2">
 						<Badge variant="secondary">{session.sessionGroup}</Badge>
 						<span class="font-mono text-xs text-muted-foreground">
-							{queue.length} tasks · ~{session.totalEstimatedMinutesDue}m
+							{m.runner_tasks_summary({
+								count: String(queue.length),
+								minutes: String(session.totalEstimatedMinutesDue)
+							})}
 						</span>
 					</div>
 					<Dialog.Title class="pt-1">{m.runner_title()}</Dialog.Title>
 					<Dialog.Description>
-						Choose how you want to advance through the {queue.length} due routines in this session.
+						{m.runner_setup_desc({ count: String(queue.length) })}
 					</Dialog.Description>
 				</Dialog.Header>
 
 				<div
 					role="radiogroup"
 					tabindex={-1}
-					aria-label="Session runner mode"
+					aria-label={m.runner_mode_aria()}
 					onkeydown={(e) =>
 						handleRovingRadioKeydown(
 							e,
@@ -311,7 +313,7 @@
 				</div>
 
 				<div class="rounded-xl border p-3">
-					<p class="mb-2 text-xs font-medium text-muted-foreground">Session Queue</p>
+					<p class="mb-2 text-xs font-medium text-muted-foreground">{m.runner_session_queue()}</p>
 					<ol class="space-y-1.5 text-sm">
 						{#each queue as r, idx (r.id)}
 							<li class="flex items-center justify-between gap-2">
@@ -339,7 +341,7 @@
 						<div class="flex items-center gap-2">
 							<Badge variant="secondary">{session.sessionGroup}</Badge>
 							<Badge variant="outline">
-								{mode === 'calibration' ? 'Calibration' : 'Flow Auto'}
+								{mode === 'calibration' ? m.runner_badge_calibration() : m.runner_badge_flow()}
 							</Badge>
 						</div>
 						<span class="font-mono text-xs text-muted-foreground tabular-nums">
@@ -362,7 +364,7 @@
 							{formatMinSec(mode === 'flow' ? flowRemainingSeconds : elapsedSeconds)}
 						</span>
 						<span class="text-sm text-muted-foreground">
-							Estimated: {currentTask.estimatedMinutes}m
+							{m.runner_estimated_line({ minutes: String(currentTask.estimatedMinutes) })}
 							{#if mode === 'calibration' && elapsedSeconds > currentTask.estimatedMinutes * 60}
 								<span class="ml-1.5 font-medium text-amber-600 dark:text-amber-400">
 									({formatDeltaSeconds(elapsedSeconds - currentTask.estimatedMinutes * 60)})
@@ -480,7 +482,7 @@
 									<Table.Head class="text-right">{m.runner_col_estimated()}</Table.Head>
 									<Table.Head class="text-right">{m.runner_col_actual()}</Table.Head>
 									<Table.Head class="text-right">{m.runner_col_delta()}</Table.Head>
-									<Table.Head class="text-right">Calibrate</Table.Head>
+									<Table.Head class="text-right">{m.runner_col_calibrate()}</Table.Head>
 								</Table.Row>
 							</Table.Header>
 							<Table.Body>
@@ -494,7 +496,7 @@
 											{step.estimatedMinutes}m
 										</Table.Cell>
 										<Table.Cell class="text-right font-mono tabular-nums">
-											{step.skipped ? 'Skipped' : formatMinSec(step.actualDurationSeconds)}
+											{step.skipped ? m.runner_skipped() : formatMinSec(step.actualDurationSeconds)}
 										</Table.Cell>
 										<Table.Cell
 											class="text-right font-mono font-medium tabular-nums {step.skipped
@@ -517,7 +519,7 @@
 														variant="outline"
 														onclick={() => applyCalibratedEstimate(step)}
 													>
-														Set {suggestedMin}m
+														{m.runner_set_minutes({ minutes: String(suggestedMin) })}
 													</Button>
 												{/if}
 											{:else}

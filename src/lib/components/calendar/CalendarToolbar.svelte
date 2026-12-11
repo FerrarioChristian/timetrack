@@ -13,6 +13,7 @@
 	import { formatHotkeyInline } from '#lib/shortcuts/format.js';
 	import { SHORTCUT_DEFS } from '#lib/shortcuts/registry.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { formatCalendarPeriodLabel } from '#lib/utils/i18n.js';
 	import type { CalendarTypeFilter } from './calendar-dnd.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -47,13 +48,15 @@
 	}: Props = $props();
 
 	let categoryOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All categories' },
+		{ value: 'all', label: m.common_all_categories() },
 		...categories.map((c) => ({
 			value: c.id,
 			label: c.name,
 			dotClass: getCategoryColor(c.color).dotClass
 		}))
 	]);
+
+	let localizedPeriodLabel = $derived(formatCalendarPeriodLabel(view, anchorDate) || periodLabel);
 
 	let typeLabel = $derived(
 		selectedType === 'all'
@@ -145,7 +148,7 @@
 		</div>
 
 		<Select.Root type="single" bind:value={selectedType}>
-			<Select.Trigger class="min-w-30" aria-label="Filter by type">
+			<Select.Trigger class="min-w-30" aria-label={m.filter_by_type()}>
 				<span data-slot="select-value">{typeLabel}</span>
 			</Select.Trigger>
 			<Select.Content>
@@ -160,16 +163,16 @@
 			<Combobox
 				bind:value={selectedCategoryId}
 				options={categoryOptions}
-				placeholder="All categories"
-				searchPlaceholder="Filter category..."
+				placeholder={m.common_all_categories()}
+				searchPlaceholder={m.filter_search_categories()}
 				class="h-8 min-w-34"
-				ariaLabel="Filter by category"
+				ariaLabel={m.filter_by_category()}
 			/>
 		{/if}
 
 		<label
 			class="flex h-8 cursor-pointer items-center gap-2 px-1 text-sm select-none"
-			title="Toggle routines visibility"
+			title={m.calendar_toggle_routines_tooltip()}
 		>
 			<Switch bind:checked={showRoutines} aria-label={m.calendar_show_routines()} />
 			<span class="text-muted-foreground">{m.calendar_show_routines()}</span>
@@ -178,13 +181,13 @@
 		{#if hasActiveFilters}
 			<Button variant="ghost" size="xs" onclick={onResetFilters}>
 				<RotateCcw class="size-3" />
-				Reset
+				{m.common_reset()}
 			</Button>
 		{/if}
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
-		<h2 class="mr-1 text-base font-semibold tracking-tight">{periodLabel}</h2>
+		<h2 class="mr-1 text-base font-semibold tracking-tight">{localizedPeriodLabel}</h2>
 
 		<div class="flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5">
 			<Button
@@ -220,7 +223,7 @@
 				variant="outline"
 				size="icon-sm"
 				title={`${m.shortcut_calendar_prev()} (${prevHint})`}
-				aria-label="Previous"
+				aria-label={m.common_nav_previous()}
 			>
 				<ChevronLeft class="size-4" />
 			</Button>
@@ -229,7 +232,7 @@
 				variant="outline"
 				size="icon-sm"
 				title={`${m.shortcut_calendar_next()} (${nextHint})`}
-				aria-label="Next"
+				aria-label={m.common_nav_next()}
 			>
 				<ChevronRight class="size-4" />
 			</Button>

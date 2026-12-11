@@ -168,28 +168,28 @@
 				<div
 					class="h-full bg-blue-500 transition-all"
 					style="width: {workPct}%"
-					title="Work & Projects: {formatDuration(budget.workMinutes * 60)}"
+					title={m.tomorrow_bar_work({ duration: formatDuration(budget.workMinutes * 60) })}
 				></div>
 			{/if}
 			{#if routinePct > 0}
 				<div
 					class="h-full bg-emerald-500 transition-all"
 					style="width: {routinePct}%"
-					title="Routines: {formatDuration(budget.routineMinutes * 60)}"
+					title={m.tomorrow_bar_routines({ duration: formatDuration(budget.routineMinutes * 60) })}
 				></div>
 			{/if}
 			{#if eventPct > 0}
 				<div
 					class="h-full bg-violet-500 transition-all"
 					style="width: {eventPct}%"
-					title="Events: {formatDuration(budget.eventMinutes * 60)}"
+					title={m.tomorrow_bar_events({ duration: formatDuration(budget.eventMinutes * 60) })}
 				></div>
 			{/if}
 			{#if freePct > 0}
 				<div
 					class="h-full bg-muted transition-all"
 					style="width: {freePct}%"
-					title="Free buffer: {formatDuration(budget.freeBufferMinutes * 60)}"
+					title={`${m.tomorrow_free_buffer()}: ${formatDuration(budget.freeBufferMinutes * 60)}`}
 				></div>
 			{/if}
 		</div>

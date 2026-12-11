@@ -1,6 +1,7 @@
 import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { toast } from 'svelte-sonner';
+import * as m from '#lib/paraglide/messages.js';
 import { checkFocusCompatibility, type FocusLevel } from '#lib/utils/focus.js';
 import type { ActiveSessionView } from '#lib/server/services/session.service.js';
 import type { ActiveRoutineTimerView } from '#lib/server/services/routine-timer.service.js';
@@ -261,11 +262,11 @@ class TimerFlowStore {
 				})
 			});
 			if (res.ok) {
-				toast.success(`Tracking ${payload.activityName}`);
+				toast.success(m.timer_tracking_toast({ name: payload.activityName }));
 				await invalidateAll();
 			} else {
 				const err = await res.json().catch(() => ({}));
-				toast.error(String(err.error ?? 'Could not start session'));
+				toast.error(String(err.error ?? m.timer_start_error()));
 			}
 		} finally {
 			this.busy = false;
@@ -344,12 +345,12 @@ class TimerFlowStore {
 				body: JSON.stringify(opts ?? {})
 			});
 			if (res.ok) {
-				toast.success(`Stopped ${session.activityName}`);
+				toast.success(m.timer_stopped_toast({ name: session.activityName }));
 				this.wrapUpDialogOpen = false;
 				this.stoppingSession = null;
 				await invalidateAll();
 			} else {
-				toast.error('Could not stop session');
+				toast.error(m.timer_stop_error());
 			}
 		} finally {
 			this.busy = false;

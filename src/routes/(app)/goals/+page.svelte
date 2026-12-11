@@ -147,7 +147,7 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						deleting = null;
-						if (result.type === 'success') toast.success('Goal deleted');
+						if (result.type === 'success') toast.success(m.goals_deleted_toast());
 						await update();
 					};
 				}}

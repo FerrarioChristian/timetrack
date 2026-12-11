@@ -9,12 +9,12 @@
 
 	let { data }: Props = $props();
 
-	const chartConfig = {
+	const chartConfig = $derived({
 		count: {
-			label: 'Completions',
+			label: m.routines_chart_completions(),
 			color: 'var(--chart-2)'
 		}
-	} satisfies Chart.ChartConfig;
+	} satisfies Chart.ChartConfig);
 </script>
 
 {#if data.length === 0}
@@ -27,7 +27,7 @@
 			{data}
 			x="group"
 			y="count"
-			series={[{ key: 'count', label: 'Completions', color: 'var(--chart-2)' }]}
+			series={[{ key: 'count', label: m.routines_chart_completions(), color: 'var(--chart-2)' }]}
 			props={{
 				bars: { radius: 8, rounded: 'top', strokeWidth: 0, fillOpacity: 0.9 },
 				grid: { y: true, x: false }

@@ -16,7 +16,7 @@
 	let colorToken = $derived(getCategoryColor(categoryColor));
 	let chartConfig = $derived({
 		hours: {
-			label: 'Tracked (h)',
+			label: m.stats_chart_tracked_hours(),
 			color: colorToken.hex
 		}
 	} satisfies Chart.ChartConfig);
@@ -34,7 +34,7 @@
 			{data}
 			x="label"
 			y="hours"
-			series={[{ key: 'hours', label: 'Hours', color: colorToken.hex }]}
+			series={[{ key: 'hours', label: m.stats_chart_hours(), color: colorToken.hex }]}
 			props={{
 				bars: { radius: 6, rounded: 'top', strokeWidth: 0, fillOpacity: 0.9 },
 				grid: { y: true, x: false },
@@ -47,7 +47,7 @@
 					{#snippet formatter({ item })}
 						{@const hours = Number(item.value ?? 0)}
 						<div class="flex w-full items-center justify-between gap-4">
-							<span class="text-muted-foreground">Tracked</span>
+							<span class="text-muted-foreground">{m.stats_chart_tracked()}</span>
 							<span class="font-mono font-medium tabular-nums">
 								{formatDuration(Math.round(hours * 3600))}
 							</span>

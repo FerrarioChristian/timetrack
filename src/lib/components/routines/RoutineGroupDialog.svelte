@@ -79,10 +79,12 @@
 				return async ({ result, update }) => {
 					submitting = false;
 					if (result.type === 'success') {
-						toast.success(editing ? 'Routine group updated' : 'Routine group created');
+						toast.success(
+							editing ? m.routines_group_updated_toast() : m.routines_group_created_toast()
+						);
 						onClose();
 					} else if (result.type === 'failure') {
-						toast.error(String(result.data?.error ?? 'Could not save routine group'));
+						toast.error(String(result.data?.error ?? m.routines_group_save_error()));
 					}
 					await update();
 				};
@@ -101,7 +103,7 @@
 					required
 					maxlength={80}
 					bind:value={name}
-					placeholder="House — Bathroom"
+					placeholder={m.routines_group_name_placeholder()}
 				/>
 			</div>
 
@@ -113,7 +115,7 @@
 					rows={2}
 					maxlength={300}
 					bind:value={description}
-					placeholder="What belongs in this routine group..."
+					placeholder={m.routines_group_desc_placeholder()}
 				/>
 			</div>
 
@@ -134,7 +136,9 @@
 				</div>
 
 				<div class="space-y-1.5">
-					<Label for="rg-time">Suggested start time ({m.common_optional()})</Label>
+					<Label for="rg-time">
+						{m.routines_group_suggested_time({ optional: m.common_optional() })}
+					</Label>
 					<TimePicker
 						id="rg-time"
 						name="preferredTime"
@@ -157,7 +161,7 @@
 					bind:value={categoryId}
 					options={categoryOptions}
 					placeholder={m.common_uncategorized()}
-					searchPlaceholder="Search categories..."
+					searchPlaceholder={m.filter_search_categories()}
 					class="w-full"
 				/>
 			</div>

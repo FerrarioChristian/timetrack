@@ -123,7 +123,7 @@
 							</Label>
 							{#if completedTodoIds.size > 0}
 								<Badge variant="secondary" class="shrink-0 tabular-nums">
-									{completedTodoIds.size} selected
+									{m.session_wrap_selected_count({ count: String(completedTodoIds.size) })}
 								</Badge>
 							{/if}
 						</div>
@@ -143,7 +143,9 @@
 										{t.title}
 									</span>
 									{#if t.id === timerFlow.stoppingSession.todoId}
-										<Badge variant="outline" class="shrink-0 text-xs font-normal">Current</Badge>
+										<Badge variant="outline" class="shrink-0 text-xs font-normal">
+											{m.session_wrap_current()}
+										</Badge>
 									{/if}
 								</label>
 							{/each}

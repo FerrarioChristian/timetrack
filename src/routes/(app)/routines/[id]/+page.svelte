@@ -27,6 +27,7 @@
 	import { getFocusMeta, getTimeSlotMeta } from '#lib/utils/focus.js';
 	import { formatDeltaSeconds, formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
+	import { formatLocalizedDateTime, formatRecurrenceLabel } from '#lib/utils/i18n.js';
 	import { routineTimer } from '#lib/stores/routine-timer.svelte.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
@@ -87,21 +88,14 @@
 	);
 
 	function formatDateTime(iso: string): string {
-		return new Intl.DateTimeFormat('en-GB', {
-			day: '2-digit',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		}).format(new Date(iso));
+		return formatLocalizedDateTime(iso, true);
 	}
 
 	let lastDoneLabel = $derived.by(() => {
-		if (stats.lastCompletedDaysAgo === null) return 'Never';
-		if (stats.lastCompletedDaysAgo === 0) return 'Today';
-		if (stats.lastCompletedDaysAgo === 1) return 'Yesterday';
-		return `${stats.lastCompletedDaysAgo}d ago`;
+		if (stats.lastCompletedDaysAgo === null) return m.routines_last_never();
+		if (stats.lastCompletedDaysAgo === 0) return m.common_today();
+		if (stats.lastCompletedDaysAgo === 1) return m.routines_last_yesterday();
+		return m.routines_last_days_ago({ days: String(stats.lastCompletedDaysAgo) });
 	});
 </script>
 
@@ -123,10 +117,10 @@
 				postponeDialogOpen = false;
 				toastWithUndo(
 					targetDate
-						? `Postponed "${routineName}" until ${targetDate}`
-						: `Postponed "${routineName}" to tomorrow`,
+						? m.routines_postponed_date_toast({ name: routineName, date: targetDate })
+						: m.routines_postponed_tomorrow_toast({ name: routineName }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routineName}" to today` }
+					{ undoSuccessMessage: m.routines_restored_today_toast({ name: routineName }) }
 				);
 			}
 			await update();
@@ -149,9 +143,9 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Skipped occurrence of "${routineName}"`,
+					m.routines_skipped_toast({ name: routineName }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routineName}"` }
+					{ undoSuccessMessage: m.common_restored_toast({ title: routineName }) }
 				);
 			}
 			await update();
@@ -170,9 +164,13 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Pulled "${routineName}" to today`,
+					m.routines_pulled_today_toast({ name: routineName }),
 					() => postJson(`/api/routines/${routineId}/clear-schedule`),
-					{ undoSuccessMessage: `Restored original schedule for "${routineName}"` }
+					{
+						undoSuccessMessage: m.routines_restored_original_schedule_toast({
+							name: routineName
+						})
+					}
 				);
 			}
 			await update();
@@ -187,7 +185,9 @@
 	class="hidden"
 	use:enhance={() => {
 		return async ({ result, update }) => {
-			if (result.type === 'success') toast(`Undid last completion of "${routine.name}"`);
+			if (result.type === 'success') {
+				toast(m.routines_undid_last_toast({ name: routine.name }));
+			}
 			await update();
 		};
 	}}
@@ -203,7 +203,9 @@
 						<Badge variant="secondary">{grp.name}</Badge>
 					{/each}
 				{:else}
-					<Badge variant="outline" class="font-normal text-muted-foreground">Standalone</Badge>
+					<Badge variant="outline" class="font-normal text-muted-foreground">
+						{m.routines_standalone_badge()}
+					</Badge>
 				{/if}
 				{#if routine.categoryName}
 					<Badge variant="outline" class="gap-1.5 font-normal {color.badgeClass}">
@@ -231,9 +233,11 @@
 			{/if}
 
 			<div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-				<span>{routine.recurrenceLabel}</span>
+				<span>{formatRecurrenceLabel(routine)}</span>
 				<span>·</span>
-				<span class="font-mono tabular-nums">Est. ~{routine.estimatedMinutes}m</span>
+				<span class="font-mono tabular-nums">
+					{m.routines_est_short({ minutes: String(routine.estimatedMinutes) })}
+				</span>
 				{#if routine.preferredTime}
 					<span>·</span>
 					<span class="font-mono tabular-nums">{routine.preferredTime}</span>
@@ -265,9 +269,9 @@
 					return async ({ result, update }) => {
 						if (result.type === 'success') {
 							toastWithUndo(
-								`Completed "${routineName}"`,
+								m.routines_completed_toast({ name: routineName }),
 								() => postJson(`/api/routines/${routineId}/undo`),
-								{ undoSuccessMessage: `Undid completion of "${routineName}"` }
+								{ undoSuccessMessage: m.routines_undid_toast({ name: routineName }) }
 							);
 						}
 						await update();
@@ -289,7 +293,7 @@
 				onclick={() => routineTimer.openForRoutine(routine)}
 			>
 				<Timer class="size-4" />
-				{routineTimer.isTracking(routine.id) ? 'Active timer' : m.routines_timer()}
+				{routineTimer.isTracking(routine.id) ? m.timer_pill_active() : m.routines_timer()}
 			</Button>
 
 			<DropdownMenu.Root>
@@ -316,7 +320,7 @@
 							}}
 						>
 							<CalendarDays class="size-4" />
-							Postpone until date...
+							{m.todos_postpone_date()}
 						</DropdownMenu.Item>
 						<DropdownMenu.Item onclick={() => skipForm?.requestSubmit()}>
 							<FastForward class="size-4" />
@@ -353,9 +357,9 @@
 
 	<DatePromptDialog
 		open={postponeDialogOpen}
-		title={`Postpone "${routine.name}"`}
-		description="Choose the date when this routine should next become due. Once completed on that day, its cycle will continue from there."
-		label="Next due date"
+		title={m.routines_postpone_dialog_title({ name: routine.name })}
+		description={m.routines_postpone_dialog_desc()}
+		label={m.routines_next_due_date_label()}
 		bind:value={postponeUntilDate}
 		onSubmit={() => submitPostpone(postponeUntilDate)}
 		onClose={() => (postponeDialogOpen = false)}
@@ -364,13 +368,13 @@
 	<!-- Clean flat stat bar (no excessive card boxing) -->
 	<div class="grid grid-cols-2 gap-6 sm:grid-cols-5">
 		<div>
-			<p class="text-xs text-muted-foreground">Last Completed</p>
+			<p class="text-xs text-muted-foreground">{m.routines_detail_last_completed()}</p>
 			<p class="mt-1 font-mono text-xl font-semibold tabular-nums">{lastDoneLabel}</p>
 			<p class="text-xs text-muted-foreground">{routine.lastCompletedDate ?? '—'}</p>
 		</div>
 
 		<div>
-			<p class="text-xs text-muted-foreground">Next Due</p>
+			<p class="text-xs text-muted-foreground">{m.routines_detail_next_due()}</p>
 			<p class="mt-1 font-mono text-xl font-semibold tabular-nums">{routine.nextDueDate}</p>
 			<p class="text-xs text-muted-foreground">
 				{#if routine.status === 'OVERDUE'}
@@ -388,7 +392,7 @@
 		</div>
 
 		<div>
-			<p class="text-xs text-muted-foreground">Avg Actual Time</p>
+			<p class="text-xs text-muted-foreground">{m.routines_detail_avg_actual()}</p>
 			<p class="mt-1 font-mono text-xl font-semibold tabular-nums">
 				{stats.averageDurationMinutes !== null ? `${stats.averageDurationMinutes}m` : '—'}
 			</p>
@@ -400,7 +404,7 @@
 					use:enhance={() => {
 						return async ({ result, update }) => {
 							if (result.type === 'success') {
-								toast(`Updated estimate to ${suggestedCalibrationMin}m`);
+								toast(m.routines_calibrated_toast({ minutes: String(suggestedCalibrationMin) }));
 							}
 							await update();
 						};
@@ -409,30 +413,36 @@
 					<input type="hidden" name="estimatedMinutes" value={suggestedCalibrationMin} />
 					<Button type="submit" variant="outline" size="xs">
 						<SlidersHorizontal class="size-3" />
-						Set {suggestedCalibrationMin}m
+						{m.routines_detail_set_minutes({ minutes: String(suggestedCalibrationMin) })}
 					</Button>
 				</form>
 			{:else}
-				<p class="text-xs text-muted-foreground">vs {routine.estimatedMinutes}m est.</p>
+				<p class="text-xs text-muted-foreground">
+					{m.routines_detail_vs_est({ minutes: String(routine.estimatedMinutes) })}
+				</p>
 			{/if}
 		</div>
 
 		<div>
-			<p class="text-xs text-muted-foreground">On-Time Rate</p>
+			<p class="text-xs text-muted-foreground">{m.routines_detail_on_time_rate()}</p>
 			<p
 				class="mt-1 font-mono text-xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
 			>
 				{stats.onTimeRatePercent}%
 			</p>
-			<p class="text-xs text-muted-foreground">{stats.totalCompletions} logged</p>
+			<p class="text-xs text-muted-foreground">
+				{m.routines_detail_logged_count({ count: String(stats.totalCompletions) })}
+			</p>
 		</div>
 
 		<div>
-			<p class="text-xs text-muted-foreground">Streak</p>
+			<p class="text-xs text-muted-foreground">{m.routines_detail_streak()}</p>
 			<p class="mt-1 font-mono text-xl font-semibold tabular-nums">
 				{stats.currentStreak}d
 			</p>
-			<p class="text-xs text-muted-foreground">Best: {stats.longestStreak}d</p>
+			<p class="text-xs text-muted-foreground">
+				{m.routines_detail_best_streak({ days: String(stats.longestStreak) })}
+			</p>
 		</div>
 	</div>
 
@@ -453,9 +463,9 @@
 	<section class="space-y-3">
 		<div class="flex items-center justify-between gap-2">
 			<div>
-				<h2 class="text-base font-semibold tracking-tight">Recent Occurrences</h2>
+				<h2 class="text-base font-semibold tracking-tight">{m.routines_detail_recent_title()}</h2>
 				<p class="text-sm text-muted-foreground">
-					Latest completions, real durations, and variance against estimate
+					{m.routines_detail_recent_desc()}
 				</p>
 			</div>
 
@@ -465,7 +475,7 @@
 					action="?/undo"
 					use:enhance={() => {
 						return async ({ result, update }) => {
-							if (result.type === 'success') toast('Removed latest completion');
+							if (result.type === 'success') toast(m.routines_removed_latest_toast());
 							await update();
 						};
 					}}
@@ -480,16 +490,16 @@
 
 		{#if data.detail.completions.length === 0}
 			<p class="py-10 text-center text-sm text-muted-foreground">
-				No completions recorded for this routine yet.
+				{m.routines_detail_no_completions()}
 			</p>
 		{:else}
 			<div>
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>Completed At</Table.Head>
-							<Table.Head>Duration</Table.Head>
-							<Table.Head>Delta vs Est.</Table.Head>
+							<Table.Head>{m.routines_detail_col_completed_at()}</Table.Head>
+							<Table.Head>{m.activity_details_duration()}</Table.Head>
+							<Table.Head>{m.routines_detail_col_delta()}</Table.Head>
 							<Table.Head>{m.common_status()}</Table.Head>
 							<Table.Head class="hidden md:table-cell">{m.common_notes()}</Table.Head>
 						</Table.Row>
@@ -525,14 +535,14 @@
 								<Table.Cell>
 									{#if comp.onTime}
 										<Badge variant="secondary" class="text-emerald-600 dark:text-emerald-400">
-											On time
+											{m.routines_detail_status_on_time()}
 										</Badge>
 									{:else}
 										<Badge
 											variant="outline"
 											class="border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"
 										>
-											Late
+											{m.routines_detail_status_late()}
 										</Badge>
 									{/if}
 								</Table.Cell>

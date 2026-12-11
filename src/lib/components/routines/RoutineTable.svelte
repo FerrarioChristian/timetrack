@@ -30,6 +30,7 @@
 	import { useShortcuts } from '#lib/stores/commands.svelte.js';
 	import { createListNavigation, SHORTCUT_ROW_CLASS } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
+	import { formatRecurrenceLabel } from '#lib/utils/i18n.js';
 	import {
 		FOCUS_LEVELS,
 		FOCUS_LEVEL_META,
@@ -70,8 +71,8 @@
 	let selectedTagId = $state<string>('all');
 
 	let groupOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All groups' },
-		{ value: '__standalone__', label: 'Standalone (no group)' },
+		{ value: 'all', label: m.common_all_groups() },
+		{ value: '__standalone__', label: m.common_standalone_no_group() },
 		...groups.map((g) => ({
 			value: g.id,
 			label: g.name,
@@ -81,7 +82,7 @@
 	]);
 
 	let tagOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All tags' },
+		{ value: 'all', label: m.common_all_tags() },
 		...tags.map((t) => ({
 			value: t.id,
 			label: `#${t.name}`,
@@ -91,7 +92,7 @@
 	]);
 
 	let selectedFocusLabel = $derived(
-		selectedFocus === 'all' ? 'All focus levels' : FOCUS_LEVEL_META[selectedFocus].label
+		selectedFocus === 'all' ? m.common_all_focus_levels() : FOCUS_LEVEL_META[selectedFocus].label
 	);
 
 	let filtered = $derived.by(() => {
@@ -134,42 +135,42 @@
 				ok = await postFormAction(`?/${type}`, { id: routine.id, untilDate });
 			}
 			if (!ok) {
-				toast.error('Action failed');
+				toast.error(m.common_action_failed());
 				return;
 			}
 			if (type === 'postpone') postponeTarget = null;
 			await invalidateAll();
 			if (type === 'complete') {
 				toastWithUndo(
-					`Completed "${routine.name}"`,
+					m.routines_completed_toast({ name: routine.name }),
 					() => postJson(`/api/routines/${routine.id}/undo`),
-					{ undoSuccessMessage: `Undid "${routine.name}"` }
+					{ undoSuccessMessage: m.routines_undid_toast({ name: routine.name }) }
 				);
 			} else if (type === 'undo') {
-				toast(`Undid completion: ${routine.name}`);
+				toast(m.routines_undid_label_toast({ name: routine.name }));
 			} else if (type === 'postpone') {
 				toastWithUndo(
 					untilDate
-						? `Postponed "${routine.name}" until ${untilDate}`
-						: `Postponed "${routine.name}" to tomorrow`,
+						? m.routines_postponed_date_toast({ name: routine.name, date: untilDate })
+						: m.routines_postponed_tomorrow_toast({ name: routine.name }),
 					() => postJson(`/api/routines/${routine.id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routine.name}" to today` }
+					{ undoSuccessMessage: m.routines_restored_today_toast({ name: routine.name }) }
 				);
 			} else if (type === 'skip') {
 				toastWithUndo(
-					`Skipped occurrence of "${routine.name}"`,
+					m.routines_skipped_toast({ name: routine.name }),
 					() => postJson(`/api/routines/${routine.id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routine.name}"` }
+					{ undoSuccessMessage: m.common_restored_toast({ title: routine.name }) }
 				);
 			} else if (type === 'pullToToday') {
 				toastWithUndo(
-					`Pulled "${routine.name}" to today`,
+					m.routines_pulled_today_toast({ name: routine.name }),
 					() => postJson(`/api/routines/${routine.id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${routine.name}" schedule` }
+					{ undoSuccessMessage: m.routines_restored_schedule_toast({ name: routine.name }) }
 				);
 			}
 		} catch {
-			toast.error('Action failed');
+			toast.error(m.common_action_failed());
 		} finally {
 			pendingRoutineIds.delete(routine.id);
 		}
@@ -288,10 +289,10 @@
 		<Combobox
 			bind:value={selectedGroupId}
 			options={groupOptions}
-			placeholder="All groups"
-			searchPlaceholder="Search groups..."
+			placeholder={m.common_all_groups()}
+			searchPlaceholder={m.filter_search_groups()}
 			class="min-w-44"
-			ariaLabel="Filter by routine group"
+			ariaLabel={m.filter_by_group()}
 		/>
 
 		<Select.Root type="single" bind:value={selectedFocus}>
@@ -299,7 +300,7 @@
 				<span data-slot="select-value">{selectedFocusLabel}</span>
 			</Select.Trigger>
 			<Select.Content>
-				<Select.Item value="all" label="All focus levels" />
+				<Select.Item value="all" label={m.common_all_focus_levels()} />
 				{#each FOCUS_LEVELS as lvl (lvl)}
 					<Select.Item value={lvl} label={FOCUS_LEVEL_META[lvl].label}>
 						<span class="flex items-center gap-2">
@@ -315,10 +316,10 @@
 			<Combobox
 				bind:value={selectedTagId}
 				options={tagOptions}
-				placeholder="All tags"
-				searchPlaceholder="Search tags..."
+				placeholder={m.common_all_tags()}
+				searchPlaceholder={m.filter_search_tags()}
 				class="min-w-40"
-				ariaLabel="Filter by tag"
+				ariaLabel={m.filter_by_tag()}
 			/>
 		{/if}
 	</div>
@@ -332,10 +333,10 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						<Table.Head>Routine</Table.Head>
+						<Table.Head>{m.routines_col_routine()}</Table.Head>
 						<Table.Head class="hidden lg:table-cell">{m.routines_session_group()}</Table.Head>
 						<Table.Head class="hidden md:table-cell">{m.routines_recurrence()}</Table.Head>
-						<Table.Head class="text-right">Est.</Table.Head>
+						<Table.Head class="text-right">{m.routines_col_est()}</Table.Head>
 						<Table.Head>{m.common_status()}</Table.Head>
 						<Table.Head class="w-28 text-right">{m.common_actions()}</Table.Head>
 					</Table.Row>
@@ -394,11 +395,13 @@
 													{/each}
 												</div>
 											{:else}
-												<span class="text-xs text-muted-foreground">Standalone</span>
+												<span class="text-xs text-muted-foreground">
+													{m.routines_standalone_badge()}
+												</span>
 											{/if}
 										</Table.Cell>
 										<Table.Cell class="hidden text-muted-foreground md:table-cell">
-											<span>{r.recurrenceLabel}</span>
+											<span>{formatRecurrenceLabel(r)}</span>
 											{#if r.preferredTime}
 												<span class="ml-1.5 font-mono text-xs tabular-nums">{r.preferredTime}</span>
 											{/if}
@@ -448,9 +451,13 @@
 														return async ({ result, update }) => {
 															if (result.type === 'success') {
 																toastWithUndo(
-																	`Completed "${routineName}"`,
+																	m.routines_completed_toast({ name: routineName }),
 																	() => postJson(`/api/routines/${routineId}/undo`),
-																	{ undoSuccessMessage: `Undid "${routineName}"` }
+																	{
+																		undoSuccessMessage: m.routines_undid_toast({
+																			name: routineName
+																		})
+																	}
 																);
 															}
 															await update();
@@ -514,7 +521,7 @@
 																}}
 															>
 																<CalendarDays class="size-4" />
-																Postpone until date...
+																{m.todos_postpone_date()}
 															</DropdownMenu.Item>
 															<DropdownMenu.Item onclick={() => triggerRowAction('skip', r)}>
 																<FastForward class="size-4" />
@@ -563,14 +570,14 @@
 								</ContextMenu.Item>
 								<ContextMenu.Item onclick={() => void routineTimer.startDirect(r, 'countdown')}>
 									<Timer class="size-4 text-amber-500" />
-									Start countdown
+									{m.timer_start_countdown()}
 									<ContextMenu.Shortcut>
 										<ShortcutHint id="workspace.countdown" variant="menu" />
 									</ContextMenu.Shortcut>
 								</ContextMenu.Item>
 								<ContextMenu.Item onclick={() => goto(`/routines/${r.id}`)}>
 									<ExternalLink class="size-4" />
-									Open details
+									{m.common_open_details()}
 									<ContextMenu.Shortcut>
 										<ShortcutHint id="list.open" variant="menu" />
 									</ContextMenu.Shortcut>
@@ -597,7 +604,7 @@
 										}}
 									>
 										<CalendarDays class="size-4" />
-										Postpone until date...
+										{m.todos_postpone_date()}
 									</ContextMenu.Item>
 									<ContextMenu.Item onclick={() => triggerRowAction('skip', r)}>
 										<FastForward class="size-4" />
@@ -633,9 +640,9 @@
 
 <DatePromptDialog
 	open={postponeTarget !== null}
-	title={`Postpone "${postponeTarget?.name ?? ''}"`}
-	description="Choose the date when this routine should next become due. Once completed on that day, its cycle will continue from there."
-	label="Next due date"
+	title={m.routines_postpone_dialog_title({ name: postponeTarget?.name ?? '' })}
+	description={m.routines_postpone_dialog_desc()}
+	label={m.routines_next_due_date_label()}
 	bind:value={postponeDialogDate}
 	onSubmit={() => {
 		if (postponeTarget && postponeDialogDate) {

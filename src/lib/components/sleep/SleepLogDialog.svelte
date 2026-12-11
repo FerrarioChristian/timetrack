@@ -76,12 +76,12 @@
 				})
 			});
 			if (res.ok) {
-				toast.success(`Logged ${formatDuration(computedMinutes * 60)} sleep`);
+				toast.success(m.sleep_logged_toast({ duration: formatDuration(computedMinutes * 60) }));
 				onClose();
 				await invalidateAll();
 			} else {
 				const err = await res.json().catch(() => ({}));
-				toast.error(String(err.error ?? 'Could not save sleep log'));
+				toast.error(String(err.error ?? m.sleep_save_error()));
 			}
 		} finally {
 			saving = false;
@@ -97,31 +97,31 @@
 				{existing ? m.sleep_edit() : m.sleep_log()}
 			</Dialog.Title>
 			<Dialog.Description>
-				Log sleep for {dateStr}. Your daily waking budget updates automatically.
+				{m.sleep_dialog_desc({ date: dateStr })}
 			</Dialog.Description>
 		</Dialog.Header>
 
 		<form bind:this={formEl} onsubmit={handleSubmit} class="space-y-4 pt-1">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="sleep-bed">Bedtime</Label>
+					<Label for="sleep-bed">{m.sleep_bedtime()}</Label>
 					<TimePicker id="sleep-bed" bind:value={bedTime} clearable={false} class="w-full" />
 				</div>
 				<div class="space-y-1.5">
-					<Label for="sleep-wake">Wake time</Label>
+					<Label for="sleep-wake">{m.sleep_wake_time()}</Label>
 					<TimePicker id="sleep-wake" bind:value={wakeTime} clearable={false} class="w-full" />
 				</div>
 			</div>
 
 			<div class="flex items-center justify-between rounded-xl border bg-muted/25 px-3.5 py-2.5">
-				<span class="text-sm text-muted-foreground">Total sleep</span>
+				<span class="text-sm text-muted-foreground">{m.sleep_total()}</span>
 				<span class="font-mono text-base font-semibold tabular-nums">
 					{formatDuration(computedMinutes * 60)}
 				</span>
 			</div>
 
 			<div class="space-y-1.5">
-				<Label>Sleep quality ({m.common_optional()})</Label>
+				<Label>{m.sleep_quality({ optional: m.common_optional() })}</Label>
 				<div class="flex items-center gap-1.5">
 					{#each [1, 2, 3, 4, 5] as q (q)}
 						<Button
@@ -143,7 +143,7 @@
 					rows={2}
 					maxlength={400}
 					bind:value={notes}
-					placeholder="Restful night, woke up early, etc."
+					placeholder={m.sleep_notes_placeholder()}
 				/>
 			</div>
 

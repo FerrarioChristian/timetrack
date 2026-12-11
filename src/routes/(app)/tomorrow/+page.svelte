@@ -30,6 +30,7 @@
 	import { createListNavigation } from '#lib/stores/list-navigation.svelte.js';
 	import { getCategoryColor } from '#lib/utils/colors.js';
 	import { addDays, addMinutesToHm } from '#lib/utils/date.js';
+	import { formatLocalizedDate } from '#lib/utils/i18n.js';
 	import { getFocusMeta, type FocusLevel } from '#lib/utils/focus.js';
 	import { formatDuration } from '#lib/utils/duration.js';
 	import { postJson, toastWithUndo } from '#lib/utils/toast.js';
@@ -88,22 +89,22 @@
 	let deletePlanTitle = $state('');
 
 	let formattedTomorrow = $derived(
-		new Intl.DateTimeFormat('en-US', {
+		formatLocalizedDate(data.tomorrow.tomorrowStr, {
 			weekday: 'long',
 			month: 'long',
 			day: 'numeric'
-		}).format(new Date(`${data.tomorrow.tomorrowStr}T12:00:00Z`))
+		})
 	);
 
-	const TOMORROW_TYPE_OPTIONS = [
-		{ value: 'all', label: 'All types' },
-		{ value: 'WORK', label: 'Work & Todos' },
-		{ value: 'ROUTINE', label: 'Routines' },
-		{ value: 'EVENT', label: 'Events' }
-	];
+	const TOMORROW_TYPE_OPTIONS = $derived([
+		{ value: 'all', label: m.common_all_types() },
+		{ value: 'WORK', label: m.calendar_filter_work() },
+		{ value: 'ROUTINE', label: m.calendar_filter_routines() },
+		{ value: 'EVENT', label: m.calendar_filter_events() }
+	]);
 
 	let backlogActivityOptions = $derived<ComboboxOption[]>([
-		{ value: 'all', label: 'All activities' },
+		{ value: 'all', label: m.tomorrow_all_activities() },
 		...data.tomorrow.activities.map((a) => ({
 			value: a.id,
 			label: a.name,
@@ -324,8 +325,8 @@
 			await invalidateAll();
 			toastWithUndo(
 				nextTime
-					? `Scheduled "${target.title}" at ${nextTime}`
-					: `Moved "${target.title}" to Anytime`,
+					? m.tomorrow_scheduled_at_toast({ title: target.title, time: nextTime })
+					: m.tomorrow_moved_anytime_toast({ title: target.title }),
 				() => {
 					if (target.kind === 'ROUTINE' && target.routineId) {
 						return postJson(`/api/routines/${target.routineId}/reschedule-time`, {
@@ -341,10 +342,10 @@
 						startTime: prevTime
 					});
 				},
-				{ undoSuccessMessage: `Restored time for "${target.title}"` }
+				{ undoSuccessMessage: m.today_restored_time_toast({ title: target.title }) }
 			);
 		} else {
-			toast.error('Could not update time');
+			toast.error(m.common_update_time_error());
 		}
 	}
 
@@ -382,13 +383,13 @@
 		if (ok) {
 			editEstimateTarget = null;
 			await invalidateAll();
-			toast(`Updated "${target.title}" to ~${mins}m`);
+			toast(m.common_updated_duration_toast({ title: target.title, minutes: String(mins) }));
 		} else {
-			toast.error('Could not update estimate');
+			toast.error(m.common_update_estimate_error());
 		}
 	}
 
-	async function moveItemToDate(item: TomorrowPlanItem, targetDate: string, label: string) {
+	async function moveItemToDate(item: TomorrowPlanItem, targetDate: string) {
 		if (item.kind === 'ROUTINE' && item.routineId) {
 			postponeRoutineId = item.routineId;
 			postponeRoutineTitle = item.title;
@@ -406,12 +407,12 @@
 				postponeTarget = null;
 				await invalidateAll();
 				toastWithUndo(
-					`Moved "${item.title}" to ${label}`,
+					m.common_moved_date_toast({ title: item.title, date: targetDate }),
 					() => postJson(`/api/todos/${item.todoId}/reschedule`, { plannedDate: prevDate }),
-					{ undoSuccessMessage: `Restored "${item.title}" to tomorrow` }
+					{ undoSuccessMessage: m.tomorrow_restored_toast({ title: item.title }) }
 				);
 			} else {
-				toast.error('Could not reschedule todo');
+				toast.error(m.todos_reschedule_error());
 			}
 			return;
 		}
@@ -424,19 +425,19 @@
 				postponeTarget = null;
 				await invalidateAll();
 				toastWithUndo(
-					`Moved "${item.title}" to ${label}`,
+					m.common_moved_date_toast({ title: item.title, date: targetDate }),
 					() => postJson(`/api/plan-items/${item.planItemId}/reschedule`, { date: prevDate }),
-					{ undoSuccessMessage: `Restored "${item.title}" to tomorrow` }
+					{ undoSuccessMessage: m.tomorrow_restored_toast({ title: item.title }) }
 				);
 			} else {
-				toast.error('Could not reschedule item');
+				toast.error(m.common_reschedule_item_error());
 			}
 		}
 	}
 
 	function handlePostponePlusOne(item: TomorrowPlanItem) {
 		const dayAfter = addDays(data.tomorrow.tomorrowStr, 1);
-		moveItemToDate(item, dayAfter, dayAfter);
+		moveItemToDate(item, dayAfter);
 	}
 
 	function handleOpenPostponeDate(item: TomorrowPlanItem) {
@@ -450,15 +451,15 @@
 		if (ok) {
 			await invalidateAll();
 			toastWithUndo(
-				`Moved "${item.title}" back to backlog`,
+				m.todos_moved_backlog_toast({ title: item.title }),
 				() =>
 					postJson(`/api/todos/${item.todoId}/reschedule`, {
 						plannedDate: data.tomorrow.tomorrowStr
 					}),
-				{ undoSuccessMessage: `Restored "${item.title}" to tomorrow` }
+				{ undoSuccessMessage: m.tomorrow_restored_toast({ title: item.title }) }
 			);
 		} else {
-			toast.error('Could not unplan todo');
+			toast.error(m.todos_unplan_error());
 		}
 	}
 
@@ -495,7 +496,7 @@
 		if (ok) {
 			await invalidateAll();
 		} else {
-			toast.error('Could not reorder items');
+			toast.error(m.tomorrow_reorder_error());
 		}
 	}
 
@@ -508,12 +509,12 @@
 			if (ok) {
 				await invalidateAll();
 				toastWithUndo(
-					`Moved "${item.title}" to tomorrow`,
+					m.common_moved_tomorrow_toast({ title: item.title }),
 					() =>
 						postJson(`/api/todos/${item.entityId}/reschedule`, {
 							plannedDate: data.tomorrow.todayStr
 						}),
-					{ undoSuccessMessage: `Restored "${item.title}" to today` }
+					{ undoSuccessMessage: m.routines_restored_today_toast({ name: item.title }) }
 				);
 			}
 		} else {
@@ -539,12 +540,12 @@
 		if (ok) {
 			await invalidateAll();
 			toastWithUndo(
-				`Added "${todo.title}" to tomorrow`,
+				m.tomorrow_added_todo_toast({ title: todo.title }),
 				() => postJson(`/api/todos/${todo.id}/reschedule`, { plannedDate: null }),
-				{ undoSuccessMessage: `Returned "${todo.title}" to backlog` }
+				{ undoSuccessMessage: m.todos_returned_backlog_toast({ title: todo.title }) }
 			);
 		} else {
-			toast.error('Could not plan todo');
+			toast.error(m.todos_plan_error());
 		}
 	}
 
@@ -571,9 +572,11 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Moved "${title}" to ${until === data.tomorrow.tomorrowStr ? 'tomorrow' : until}`,
+					until === data.tomorrow.tomorrowStr
+						? m.common_moved_tomorrow_toast({ title })
+						: m.common_moved_date_toast({ title, date: until }),
 					() => postJson(`/api/routines/${id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored schedule for "${title}"` }
+					{ undoSuccessMessage: m.routines_restored_schedule_toast({ name: title }) }
 				);
 			}
 			await update();
@@ -594,9 +597,13 @@
 		const title = skipRoutineTitle;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
-				toastWithUndo(`Skipped "${title}"`, () => postJson(`/api/routines/${id}/clear-schedule`), {
-					undoSuccessMessage: `Restored "${title}"`
-				});
+				toastWithUndo(
+					m.tomorrow_skipped_toast({ title }),
+					() => postJson(`/api/routines/${id}/clear-schedule`),
+					{
+						undoSuccessMessage: m.common_restored_toast({ title })
+					}
+				);
 			}
 			await update();
 		};
@@ -617,9 +624,9 @@
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
 				toastWithUndo(
-					`Pulled "${title}" into tomorrow`,
+					m.tomorrow_pulled_toast({ title }),
 					() => postJson(`/api/routines/${id}/clear-schedule`),
-					{ undoSuccessMessage: `Restored "${title}" schedule` }
+					{ undoSuccessMessage: m.routines_restored_schedule_toast({ name: title }) }
 				);
 			}
 			await update();
@@ -637,7 +644,7 @@
 	use:enhance={() => {
 		const title = deletePlanTitle;
 		return async ({ result, update }) => {
-			if (result.type === 'success') toast(`Removed "${title}"`);
+			if (result.type === 'success') toast(m.common_removed_toast({ title }));
 			await update();
 		};
 	}}
@@ -808,7 +815,9 @@
 										<span class="truncate text-sm font-medium">{item.title}</span>
 									</div>
 									<div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-										<span>{item.kind === 'ROUTINE' ? 'Routine' : item.subtitle}</span>
+										<span>
+											{item.kind === 'ROUTINE' ? m.active_sessions_routine_badge() : item.subtitle}
+										</span>
 										{#if item.estimatedMinutes}
 											<span class="tabular-nums">· ~{item.estimatedMinutes}m</span>
 										{/if}
@@ -1022,10 +1031,10 @@
 
 <TimePromptDialog
 	open={changeTimeTarget !== null}
-	title={`Set start time for "${changeTimeTarget?.title ?? ''}"`}
-	description="Assign a start time for tomorrow, or clear it to move the item to Anytime Tomorrow."
-	label="Start time"
-	submitLabel="Save start time"
+	title={m.calendar_set_time_title({ title: changeTimeTarget?.title ?? '' })}
+	description={m.tomorrow_set_time_desc()}
+	label={m.calendar_start_time_label()}
+	submitLabel={m.calendar_save_start_time()}
 	bind:value={changeTimeValue}
 	onSubmit={submitChangeTime}
 	onClose={() => (changeTimeTarget = null)}
@@ -1033,8 +1042,8 @@
 
 <DurationPromptDialog
 	open={editEstimateTarget !== null}
-	title={`Edit duration for "${editEstimateTarget?.title ?? ''}"`}
-	description="Adjust the duration in minutes to keep tomorrow's workload realistic."
+	title={m.calendar_edit_duration_title({ title: editEstimateTarget?.title ?? '' })}
+	description={m.tomorrow_edit_duration_desc()}
 	inputId="edit-est-min"
 	bind:value={editEstimateMinutes}
 	onSubmit={submitEditEstimate}
@@ -1043,12 +1052,12 @@
 
 <DatePromptDialog
 	open={postponeTarget !== null}
-	title={`Move "${postponeTarget?.title ?? ''}"`}
-	description="Choose another date for this item."
+	title={m.calendar_move_title({ title: postponeTarget?.title ?? '' })}
+	description={m.calendar_move_desc()}
 	bind:value={postponeDateValue}
 	onSubmit={() => {
 		if (postponeTarget && postponeDateValue) {
-			return moveItemToDate(postponeTarget, postponeDateValue, postponeDateValue);
+			return moveItemToDate(postponeTarget, postponeDateValue);
 		}
 	}}
 	onClose={() => (postponeTarget = null)}

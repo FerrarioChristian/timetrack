@@ -111,8 +111,8 @@
 								type="button"
 								onclick={() => onChangeTime(item)}
 								title={endTime
-									? `Change start time (${item.time}–${endTime})`
-									: 'Change start time'}
+									? m.tomorrow_row_change_start_time_span({ start: item.time ?? '', end: endTime })
+									: m.tomorrow_row_change_start_time_label()}
 								class="mt-0.5 w-12 shrink-0 text-left leading-tight tabular-nums transition-colors hover:text-foreground hover:underline {item
 									.overlappingWith.length > 0
 									? 'text-amber-600 dark:text-amber-400'
@@ -174,7 +174,7 @@
 											variant="outline"
 											class="h-5 px-1.5 text-xs font-normal text-muted-foreground"
 										>
-											Routine
+											{m.active_sessions_routine_badge()}
 										</Badge>
 									{/if}
 								{:else if item.kind === 'TODO'}
@@ -189,14 +189,14 @@
 										variant="outline"
 										class="h-5 border-blue-500/30 bg-blue-500/10 px-1.5 text-xs font-medium text-blue-700 dark:text-blue-300"
 									>
-										Activity Block
+										{m.calendar_type_work_target()}
 									</Badge>
 								{:else}
 									<Badge
 										variant="outline"
 										class="h-5 border-violet-500/30 bg-violet-500/10 px-1.5 text-xs font-medium text-violet-700 dark:text-violet-300"
 									>
-										Event
+										{m.calendar_type_event()}
 									</Badge>
 								{/if}
 							</div>

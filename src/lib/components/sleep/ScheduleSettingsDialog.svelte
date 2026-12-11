@@ -77,12 +77,12 @@
 				})
 			});
 			if (res.ok) {
-				toast.success('Daily schedule updated');
+				toast.success(m.schedule_updated_toast());
 				onClose();
 				await invalidateAll();
 			} else {
 				const err = await res.json().catch(() => ({}));
-				toast.error(String(err.error ?? 'Could not save schedule'));
+				toast.error(String(err.error ?? m.schedule_save_error()));
 			}
 		} finally {
 			saving = false;
@@ -98,29 +98,29 @@
 				{m.schedule_settings()}
 			</Dialog.Title>
 			<Dialog.Description>
-				Configure your typical waking window and target sleep to calibrate your daily time budget.
+				{m.schedule_dialog_desc()}
 			</Dialog.Description>
 		</Dialog.Header>
 
 		<form bind:this={formEl} onsubmit={handleSubmit} class="space-y-4 pt-1">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="sched-wake">Typical wake time</Label>
+					<Label for="sched-wake">{m.schedule_typical_wake()}</Label>
 					<TimePicker id="sched-wake" bind:value={wakeTime} clearable={false} class="w-full" />
 				</div>
 				<div class="space-y-1.5">
-					<Label for="sched-bed">Typical bedtime</Label>
+					<Label for="sched-bed">{m.schedule_typical_bed()}</Label>
 					<TimePicker id="sched-bed" bind:value={bedTime} clearable={false} class="w-full" />
 				</div>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
-					<Label for="sched-sh">{m.sleep_target()} (hours)</Label>
+					<Label for="sched-sh">{m.schedule_target_hours({ label: m.sleep_target() })}</Label>
 					<Input id="sched-sh" type="number" min={3} max={14} required bind:value={targetHours} />
 				</div>
 				<div class="space-y-1.5">
-					<Label for="sched-sm">{m.sleep_target()} (min)</Label>
+					<Label for="sched-sm">{m.schedule_target_min({ label: m.sleep_target() })}</Label>
 					<Input
 						id="sched-sm"
 						type="number"
@@ -135,16 +135,19 @@
 
 			<div class="space-y-1.5 rounded-xl border bg-muted/25 px-3.5 py-2.5">
 				<div class="flex items-center justify-between">
-					<span class="text-sm text-muted-foreground">Waking day budget</span>
+					<span class="text-sm text-muted-foreground">{m.schedule_waking_budget()}</span>
 					<span class="font-mono text-sm font-semibold tabular-nums">
-						{formatDuration(defaultWakingMins * 60)} awake · {formatDuration(totalTargetMins * 60)} sleep
+						{m.schedule_budget_summary({
+							awake: formatDuration(defaultWakingMins * 60),
+							sleep: formatDuration(totalTargetMins * 60)
+						})}
 					</span>
 				</div>
 				{#if overnightRolloverLabel}
 					<p class="text-xs text-muted-foreground">
-						Overnight schedule detected: Today's view stays active past midnight until
+						{m.schedule_overnight_notice_pre()}
 						<span class="font-mono font-medium text-foreground">{overnightRolloverLabel}</span>
-						and orders late-night tasks at the end of your day. Statistics always use real calendar dates.
+						{m.schedule_overnight_notice_post()}
 					</p>
 				{/if}
 			</div>

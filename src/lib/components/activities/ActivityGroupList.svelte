@@ -72,12 +72,12 @@
 			const data = await res.json().catch(() => ({}));
 			toast(
 				data.isFavorite
-					? `Pinned "${activity.name}" to Quick Start`
-					: `Removed "${activity.name}" from Quick Start`
+					? m.activities_pinned_toast({ name: activity.name })
+					: m.activities_unpinned_toast({ name: activity.name })
 			);
 			await invalidateAll();
 		} else {
-			toast.error('Could not update favorite');
+			toast.error(m.activities_favorite_error());
 		}
 	}
 
@@ -96,7 +96,7 @@
 		const isRestoring = archiveAction === 'restore';
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
-				toast.success(isRestoring ? 'Activity restored' : 'Activity archived');
+				toast.success(isRestoring ? m.activities_restored_toast() : m.activities_archived_toast());
 			}
 			await update();
 		};
@@ -128,7 +128,7 @@
 					</div>
 
 					<span class="font-mono text-xs text-muted-foreground tabular-nums">
-						{formatDuration(group.weekSeconds)} this week
+						{m.activities_group_week_total({ duration: formatDuration(group.weekSeconds) })}
 					</span>
 				</Collapsible.Trigger>
 
@@ -137,9 +137,9 @@
 						<Table.Root>
 							<Table.Header>
 								<Table.Row>
-									<Table.Head>Activity</Table.Head>
+									<Table.Head>{m.activities_col_activity()}</Table.Head>
 									<Table.Head class="hidden md:table-cell">{m.focus_level()}</Table.Head>
-									<Table.Head class="hidden sm:table-cell">Todos</Table.Head>
+									<Table.Head class="hidden sm:table-cell">{m.activities_col_todos()}</Table.Head>
 									<Table.Head class="text-right">{m.activities_total_week()}</Table.Head>
 									<Table.Head class="hidden text-right lg:table-cell">
 										{m.activities_total_all()}
@@ -178,7 +178,7 @@
 																	{#if activity.isFavorite}
 																		<Star
 																			class="size-3.5 shrink-0 fill-amber-400 text-amber-400"
-																			aria-label="Favorite"
+																			aria-label={m.activities_favorite_aria()}
 																		/>
 																	{/if}
 																</div>
@@ -309,8 +309,8 @@
 																				: ''}"
 																		/>
 																		{activity.isFavorite
-																			? 'Remove from Quick Start'
-																			: 'Pin to Quick Start'}
+																			? m.today_unpin_quick_start()
+																			: m.today_pin_quick_start()}
 																		<DropdownMenu.Shortcut>
 																			<ShortcutHint id="activities.favorite" variant="menu" />
 																		</DropdownMenu.Shortcut>
@@ -392,7 +392,7 @@
 											{/if}
 											<ContextMenu.Item onclick={() => goto(`/activities/${activity.id}`)}>
 												<ExternalLink class="size-4" />
-												Open details
+												{m.common_open_details()}
 												<ContextMenu.Shortcut>
 													<ShortcutHint id="list.open" variant="menu" />
 												</ContextMenu.Shortcut>
@@ -404,7 +404,9 @@
 														? 'fill-amber-400 text-amber-400'
 														: ''}"
 												/>
-												{activity.isFavorite ? 'Remove from Quick Start' : 'Pin to Quick Start'}
+												{activity.isFavorite
+													? m.today_unpin_quick_start()
+													: m.today_pin_quick_start()}
 												<ContextMenu.Shortcut>
 													<ShortcutHint id="activities.favorite" variant="menu" />
 												</ContextMenu.Shortcut>

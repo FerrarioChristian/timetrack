@@ -6,6 +6,7 @@
 	import { RangeCalendar } from '#lib/components/ui/range-calendar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
+	import { getIntlLocale } from '#lib/utils/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -49,9 +50,9 @@
 	let formattedLabel = $derived.by(() => {
 		const start = safeParse(from);
 		const end = safeParse(to);
-		if (!start || !end) return 'Custom range';
+		if (!start || !end) return m.picker_custom_range();
 		try {
-			const fmt = new Intl.DateTimeFormat('en-US', {
+			const fmt = new Intl.DateTimeFormat(getIntlLocale(), {
 				month: 'short',
 				day: 'numeric'
 			});
@@ -98,6 +99,7 @@
 			bind:value={draftRange}
 			numberOfMonths={2}
 			captionLayout="dropdown"
+			locale={getIntlLocale()}
 			weekStartsOn={1}
 		/>
 		<div class="flex items-center justify-between gap-2 border-t px-3 py-2">
@@ -120,7 +122,7 @@
 					disabled={!draftRange?.start || !draftRange?.end}
 					onclick={applyDraft}
 				>
-					Apply
+					{m.common_apply()}
 				</Button>
 			</div>
 		</div>

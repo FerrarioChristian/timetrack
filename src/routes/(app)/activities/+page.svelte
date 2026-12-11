@@ -107,12 +107,12 @@
 			const json = await res.json().catch(() => ({}));
 			toast(
 				json.isFavorite
-					? `Pinned "${activity.name}" to Quick Start`
-					: `Removed "${activity.name}" from Quick Start`
+					? m.activities_pinned_toast({ name: activity.name })
+					: m.activities_unpinned_toast({ name: activity.name })
 			);
 			await invalidateAll();
 		} else {
-			toast.error('Could not update favorite');
+			toast.error(m.activities_favorite_error());
 		}
 	}
 
@@ -301,7 +301,7 @@
 				use:enhance={() => {
 					return async ({ result, update }) => {
 						deleting = null;
-						if (result.type === 'success') toast.success('Activity deleted');
+						if (result.type === 'success') toast.success(m.activities_deleted_toast());
 						await update();
 					};
 				}}

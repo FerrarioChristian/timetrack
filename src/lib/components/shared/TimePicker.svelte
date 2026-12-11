@@ -226,7 +226,7 @@
 					<div class="grid grid-cols-2 gap-2">
 						<div class="space-y-1">
 							<div class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-								Hour
+								{m.picker_hour()}
 							</div>
 							<div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">
 								{#each HOURS as h (h)}
@@ -248,7 +248,7 @@
 
 						<div class="space-y-1">
 							<div class="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-								Min
+								{m.picker_min()}
 							</div>
 							<div class="grid max-h-44 grid-cols-2 gap-1 overflow-y-auto pr-1">
 								{#each MINUTES as min (min)}
@@ -277,7 +277,7 @@
 							class="h-7 px-2 text-xs"
 							onclick={setNow}
 						>
-							Now
+							{m.picker_now()}
 						</Button>
 						<div class="flex items-center gap-1">
 							{#if clearable && value}
@@ -302,7 +302,7 @@
 									open = false;
 								}}
 							>
-								Done
+								{m.common_done()}
 							</Button>
 						</div>
 					</div>

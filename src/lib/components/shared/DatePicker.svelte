@@ -7,6 +7,7 @@
 	import { Calendar } from '#lib/components/ui/calendar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
+	import { getIntlLocale } from '#lib/utils/i18n.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	interface Props {
@@ -50,7 +51,7 @@
 		if (!dateValue) return '';
 		try {
 			const d = dateValue.toDate(getLocalTimeZone());
-			return new Intl.DateTimeFormat('en-US', {
+			return new Intl.DateTimeFormat(getIntlLocale(), {
 				month: 'short',
 				day: 'numeric',
 				year: 'numeric'
@@ -145,6 +146,7 @@
 			value={dateValue}
 			onValueChange={handleCalendarChange}
 			captionLayout="dropdown"
+			locale={getIntlLocale()}
 			weekStartsOn={1}
 		/>
 		<div class="flex items-center justify-between gap-1 border-t px-3 py-2">

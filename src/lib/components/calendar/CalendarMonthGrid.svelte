@@ -88,7 +88,10 @@
 						{:else if day.plannedTotalMinutes > 0}
 							<span
 								class="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
-								title="{capMeta.label}: {formatMinutes(day.plannedTotalMinutes)} planned"
+								title={m.calendar_day_planned_tooltip({
+									status: capMeta.label,
+									duration: formatMinutes(day.plannedTotalMinutes)
+								})}
 							>
 								<span class="size-1.5 rounded-full {capMeta.dotClass}"></span>
 								{formatMinutes(day.plannedTotalMinutes)}
@@ -103,7 +106,7 @@
 								e.stopPropagation();
 								onAddForDate(day.date);
 							}}
-							aria-label="Add item"
+							aria-label={m.calendar_add_item_aria()}
 						>
 							<Plus class="size-3" />
 						</Button>
