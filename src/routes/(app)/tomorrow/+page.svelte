@@ -804,8 +804,8 @@
 							<div class="flex items-center justify-between gap-2 py-2">
 								<div class="min-w-0 flex-1">
 									<div class="flex items-center gap-1.5">
-										<span class="size-1.5 shrink-0 rounded-full {focus.dotClass}"></span>
-										<span class="truncate text-xs font-medium">{item.title}</span>
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
+										<span class="truncate text-sm font-medium">{item.title}</span>
 									</div>
 									<div class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
 										<span>{item.kind === 'ROUTINE' ? 'Routine' : item.subtitle}</span>
@@ -816,6 +816,18 @@
 								</div>
 
 								<div class="flex shrink-0 items-center gap-1">
+									{#if item.kind === 'ROUTINE'}
+										<Button
+											variant="ghost"
+											size="icon"
+											class="text-muted-foreground"
+											onclick={() => skipUnfinishedTodayRoutine(item)}
+											title={m.tomorrow_skip_today_title()}
+											aria-label={m.tomorrow_skip_today_title()}
+										>
+											<FastForward />
+										</Button>
+									{/if}
 									<Button
 										variant="outline"
 										size="xs"
@@ -825,17 +837,6 @@
 										<ArrowRight class="size-3" />
 										{m.tomorrow_move_btn()}
 									</Button>
-									{#if item.kind === 'ROUTINE'}
-										<Button
-											variant="ghost"
-											size="icon-sm"
-											class="size-6 text-muted-foreground"
-											onclick={() => skipUnfinishedTodayRoutine(item)}
-											title={m.tomorrow_skip_today_title()}
-										>
-											<FastForward class="size-3" />
-										</Button>
-									{/if}
 								</div>
 							</div>
 						{/each}
@@ -883,10 +884,10 @@
 							<div class="flex items-center justify-between gap-2 py-2">
 								<div class="min-w-0 flex-1">
 									<div class="flex items-center gap-1.5">
-										<span class="size-1.5 shrink-0 rounded-full {focus.dotClass}"></span>
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
 										<a
 											href="/activities/{todo.activityId}/todos/{todo.id}"
-											class="truncate text-xs font-medium hover:underline"
+											class="truncate text-sm font-medium hover:underline"
 										>
 											{todo.title}
 										</a>
@@ -937,10 +938,10 @@
 							<div class="flex items-center justify-between gap-2 py-2">
 								<div class="min-w-0 flex-1">
 									<div class="flex items-center gap-1.5">
-										<span class="size-1.5 shrink-0 rounded-full {focus.dotClass}"></span>
+										<span class="size-2 shrink-0 rounded-full {focus.dotClass}"></span>
 										<a
 											href="/routines/{up.id}"
-											class="truncate text-xs font-medium hover:underline"
+											class="truncate text-sm font-medium hover:underline"
 										>
 											{up.name}
 										</a>
@@ -989,7 +990,7 @@
 											icon={grp.categoryIcon}
 											class="size-3.5 shrink-0 text-muted-foreground"
 										/>
-										<span class="truncate text-xs font-medium">{grp.name}</span>
+										<span class="truncate text-sm font-medium">{grp.name}</span>
 										{#if grp.preferredTime}
 											<Badge variant="outline" class="h-4 px-1 text-xs font-normal tabular-nums">
 												{grp.preferredTime}

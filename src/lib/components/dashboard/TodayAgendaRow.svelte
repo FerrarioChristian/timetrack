@@ -121,9 +121,9 @@
 				data-shortcut-row={item.id}
 				data-selected={selected ? 'true' : undefined}
 				onclick={() => onSelect?.()}
-				class="-mx-2 px-2 py-3 transition-colors hover:bg-muted/20 {SHORTCUT_ROW_CLASS}"
+				class="group -mx-2 px-2 py-3 transition-colors hover:bg-muted/20 {SHORTCUT_ROW_CLASS}"
 			>
-				<div class="flex flex-wrap items-start justify-between gap-3">
+				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
 						{#if showTimeColumn}
 							{@const endTime = addMinutesToHm(item.time, item.estimatedMinutes)}
@@ -329,8 +329,8 @@
 									<Button
 										{...props}
 										variant="ghost"
-										size="icon-sm"
-										class="text-muted-foreground"
+										size="icon"
+										class="text-muted-foreground transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100 lg:data-[state=open]:opacity-100"
 										aria-label={m.common_actions()}
 									>
 										<MoreHorizontal class="size-4" />
