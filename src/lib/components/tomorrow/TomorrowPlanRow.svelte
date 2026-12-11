@@ -14,6 +14,7 @@
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Hash from '@lucide/svelte/icons/hash';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -35,6 +36,10 @@
 		showTimeColumn?: boolean;
 		selected?: boolean;
 		onSelect?: () => void;
+		isSwapSource?: boolean;
+		swapModeActive?: boolean;
+		onStartSwap?: (item: TomorrowPlanItem) => void;
+		onSwapWith?: (item: TomorrowPlanItem) => void;
 		snapAfterTime?: string | null;
 		canMoveUp?: boolean;
 		canMoveDown?: boolean;
@@ -56,6 +61,10 @@
 		showTimeColumn = false,
 		selected = false,
 		onSelect,
+		isSwapSource = false,
+		swapModeActive = false,
+		onStartSwap,
+		onSwapWith,
 		snapAfterTime = null,
 		canMoveUp = false,
 		canMoveDown = false,
@@ -101,8 +110,20 @@
 				{...props}
 				data-shortcut-row={item.id}
 				data-selected={selected ? 'true' : undefined}
-				onclick={() => onSelect?.()}
-				class="group -mx-2 px-2 py-2.5 transition-colors hover:bg-muted/20 {SHORTCUT_ROW_CLASS}"
+				onclick={(e) => {
+					if (swapModeActive && !isSwapSource && onSwapWith) {
+						e.preventDefault();
+						e.stopPropagation();
+						onSwapWith(item);
+						return;
+					}
+					onSelect?.();
+				}}
+				class="group -mx-2 px-2 py-2.5 transition-colors {isSwapSource
+					? 'bg-primary/10 ring-1 ring-primary/40'
+					: swapModeActive
+						? 'cursor-pointer hover:bg-primary/10'
+						: 'hover:bg-muted/20'} {SHORTCUT_ROW_CLASS}"
 			>
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
@@ -246,7 +267,9 @@
 						{/if}
 
 						{#if canMoveUp || canMoveDown}
-							<div class="flex items-center">
+							<div
+								class="flex items-center transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"
+							>
 								<Button
 									variant="ghost"
 									size="icon-sm"
@@ -303,6 +326,15 @@
 										<ShortcutHint id="tomorrow.changeTime" variant="menu" />
 									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
+								{#if onStartSwap}
+									<DropdownMenu.Item onclick={() => onStartSwap(item)}>
+										<ArrowLeftRight class="size-4" />
+										{m.schedule_swap_with()}
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="tomorrow.swap" variant="menu" />
+										</DropdownMenu.Shortcut>
+									</DropdownMenu.Item>
+								{/if}
 								<DropdownMenu.Item onclick={() => onEditEstimate(item)}>
 									<SlidersHorizontal class="size-4" />
 									{m.tomorrow_row_edit_duration_menu()}
@@ -388,6 +420,15 @@
 				<ShortcutHint id="tomorrow.changeTime" variant="menu" />
 			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
+		{#if onStartSwap}
+			<ContextMenu.Item onclick={() => onStartSwap(item)}>
+				<ArrowLeftRight class="size-4" />
+				{m.schedule_swap_with()}
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="tomorrow.swap" variant="menu" />
+				</ContextMenu.Shortcut>
+			</ContextMenu.Item>
+		{/if}
 		<ContextMenu.Item onclick={() => onEditEstimate(item)}>
 			<SlidersHorizontal class="size-4" />
 			{m.tomorrow_row_edit_duration_menu()}

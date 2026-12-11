@@ -63,6 +63,9 @@ export type ShortcutId =
 	| 'today.postponeTomorrow'
 	| 'today.postponeDate'
 	| 'today.skipRoutine'
+	| 'today.moveDown'
+	| 'today.moveUp'
+	| 'today.swap'
 	// Tomorrow selection actions
 	| 'tomorrow.snapAfterPrev'
 	| 'tomorrow.changeTime'
@@ -71,6 +74,7 @@ export type ShortcutId =
 	| 'tomorrow.moveDate'
 	| 'tomorrow.moveDown'
 	| 'tomorrow.moveUp'
+	| 'tomorrow.swap'
 	| 'tomorrow.removeOrUnplan'
 	// Workspace selection actions
 	| 'workspace.timer'
@@ -419,6 +423,33 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 		palette: true,
 		cheatsheet: true
 	},
+	'today.moveDown': {
+		id: 'today.moveDown',
+		hotkey: 'Shift+J',
+		scope: 'selection',
+		group: 'Today',
+		label: () => m.shortcut_today_move_down(),
+		palette: true,
+		cheatsheet: true
+	},
+	'today.moveUp': {
+		id: 'today.moveUp',
+		hotkey: 'Shift+K',
+		scope: 'selection',
+		group: 'Today',
+		label: () => m.shortcut_today_move_up(),
+		palette: true,
+		cheatsheet: true
+	},
+	'today.swap': {
+		id: 'today.swap',
+		hotkey: 'W',
+		scope: 'selection',
+		group: 'Today',
+		label: () => m.shortcut_schedule_swap(),
+		palette: true,
+		cheatsheet: true
+	},
 
 	// E2. Tomorrow Selection Actions
 	'tomorrow.snapAfterPrev': {
@@ -481,6 +512,15 @@ export const SHORTCUT_DEFS: Record<ShortcutId, ShortcutDef> = {
 		scope: 'selection',
 		group: 'Tomorrow',
 		label: () => m.shortcut_tomorrow_move_up(),
+		palette: true,
+		cheatsheet: true
+	},
+	'tomorrow.swap': {
+		id: 'tomorrow.swap',
+		hotkey: 'W',
+		scope: 'selection',
+		group: 'Tomorrow',
+		label: () => m.shortcut_schedule_swap(),
 		palette: true,
 		cheatsheet: true
 	},

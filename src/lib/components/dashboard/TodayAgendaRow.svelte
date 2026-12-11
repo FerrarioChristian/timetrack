@@ -12,6 +12,9 @@
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import Hash from '@lucide/svelte/icons/hash';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
@@ -35,6 +38,14 @@
 		showTimeColumn?: boolean;
 		selected?: boolean;
 		onSelect?: () => void;
+		isSwapSource?: boolean;
+		swapModeActive?: boolean;
+		canMoveUp?: boolean;
+		canMoveDown?: boolean;
+		onMoveUp?: (item: TodayAgendaItem) => void;
+		onMoveDown?: (item: TodayAgendaItem) => void;
+		onStartSwap?: (item: TodayAgendaItem) => void;
+		onSwapWith?: (item: TodayAgendaItem) => void;
 		onCompleteItem: (item: TodayAgendaItem) => void;
 		onLogDuration: (item: TodayAgendaItem) => void;
 		onOpenRoutineTimer: (item: TodayAgendaItem) => void;
@@ -52,6 +63,14 @@
 		showTimeColumn = false,
 		selected = false,
 		onSelect,
+		isSwapSource = false,
+		swapModeActive = false,
+		canMoveUp = false,
+		canMoveDown = false,
+		onMoveUp,
+		onMoveDown,
+		onStartSwap,
+		onSwapWith,
 		onCompleteItem,
 		onLogDuration,
 		onOpenRoutineTimer,
@@ -120,8 +139,20 @@
 				{...props}
 				data-shortcut-row={item.id}
 				data-selected={selected ? 'true' : undefined}
-				onclick={() => onSelect?.()}
-				class="group -mx-2 px-2 py-3 transition-colors hover:bg-muted/20 {SHORTCUT_ROW_CLASS}"
+				onclick={(e) => {
+					if (swapModeActive && !isSwapSource && onSwapWith) {
+						e.preventDefault();
+						e.stopPropagation();
+						onSwapWith(item);
+						return;
+					}
+					onSelect?.();
+				}}
+				class="group -mx-2 px-2 py-3 transition-colors {isSwapSource
+					? 'bg-primary/10 ring-1 ring-primary/40'
+					: swapModeActive
+						? 'cursor-pointer hover:bg-primary/10'
+						: 'hover:bg-muted/20'} {SHORTCUT_ROW_CLASS}"
 			>
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<div class="flex min-w-0 flex-1 items-start gap-2.5">
@@ -336,6 +367,35 @@
 					</div>
 
 					<div class="flex shrink-0 items-center gap-1">
+						{#if canMoveUp || canMoveDown}
+							<div
+								class="flex items-center transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"
+							>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 text-muted-foreground"
+									disabled={!canMoveUp}
+									onclick={() => onMoveUp?.(item)}
+									title={m.tomorrow_row_move_up()}
+									aria-label={m.tomorrow_row_move_up()}
+								>
+									<ArrowUp class="size-3.5" />
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="size-7 text-muted-foreground"
+									disabled={!canMoveDown}
+									onclick={() => onMoveDown?.(item)}
+									title={m.tomorrow_row_move_down()}
+									aria-label={m.tomorrow_row_move_down()}
+								>
+									<ArrowDown class="size-3.5" />
+								</Button>
+							</div>
+						{/if}
+
 						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
 								{#snippet child({ props })}
@@ -421,6 +481,15 @@
 										<ShortcutHint id="today.changeTime" variant="menu" />
 									</DropdownMenu.Shortcut>
 								</DropdownMenu.Item>
+								{#if onStartSwap}
+									<DropdownMenu.Item onclick={() => onStartSwap(item)}>
+										<ArrowLeftRight class="size-4" />
+										{m.schedule_swap_with()}
+										<DropdownMenu.Shortcut>
+											<ShortcutHint id="today.swap" variant="menu" />
+										</DropdownMenu.Shortcut>
+									</DropdownMenu.Item>
+								{/if}
 								<DropdownMenu.Item onclick={() => onPostponeTomorrow(item)}>
 									<CalendarArrowUp class="size-4" />
 									{m.routines_postpone_tomorrow()}
@@ -552,6 +621,15 @@
 				<ShortcutHint id="today.changeTime" variant="menu" />
 			</ContextMenu.Shortcut>
 		</ContextMenu.Item>
+		{#if onStartSwap}
+			<ContextMenu.Item onclick={() => onStartSwap(item)}>
+				<ArrowLeftRight class="size-4" />
+				{m.schedule_swap_with()}
+				<ContextMenu.Shortcut>
+					<ShortcutHint id="today.swap" variant="menu" />
+				</ContextMenu.Shortcut>
+			</ContextMenu.Item>
+		{/if}
 		<ContextMenu.Item onclick={() => onPostponeTomorrow(item)}>
 			<CalendarArrowUp class="size-4" />
 			{m.routines_postpone_tomorrow()}
